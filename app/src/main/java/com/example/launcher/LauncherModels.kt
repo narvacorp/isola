@@ -1,0 +1,171 @@
+package com.example.launcher
+
+import android.app.PendingIntent
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.DuskCoral
+import com.example.ui.theme.EmeraldMint
+import com.example.ui.theme.IrisViolet
+import com.example.ui.theme.SolarAmber
+
+enum class AppCategory(val label: String, val accent: Color) {
+    COMMUNICATION("Comunicazione", EmeraldMint),
+    MEDIA("Media e Foto", DuskCoral),
+    PRODUCTIVITY("Produttività", AuroraCyan),
+    TOOLS("Strumenti", SolarAmber),
+    SOCIAL("Social", IrisViolet),
+    GAMES("Giochi", Color(0xFFFF8F5E)),
+    OTHER("Altre App", Color(0xFF8EA1C7)),
+}
+
+@Immutable
+data class AppEntry(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val category: AppCategory,
+    val icon: ImageBitmap?,
+) {
+    val uniqueKey: String get() = "$packageName/$activityName"
+}
+
+enum class WidgetKind(val title: String, val description: String) {
+    CLOCK_DATE("Orologio & Data", "Ora digitale in stile pulito con giorno corrente"),
+    WEATHER("Meteo", "Temperatura e previsioni orarie rapide"),
+    BATTERY_CONTROLS("Batteria & Rete", "Stato batteria reale, ricarica e torcia"),
+    MUSIC("Musica Live", "Controllo brano sincronizzato con la Island"),
+    TIMER("Timer Rapido", "Avvia conto alla rovescia nella Dynamic Island"),
+    REMINDERS("Promemoria", "Lista interattiva salvata sul dispositivo"),
+    ISLAND_LAB("Notifiche Live", "Anteprima interattiva della Dynamic Island"),
+}
+
+enum class WidgetSize(val label: String, val columnSpan: Int) {
+    COMPACT("Compatto", 1),
+    MEDIUM("Medio", 2),
+    LARGE("Grande", 2);
+
+    fun next(): WidgetSize = when (this) {
+        COMPACT -> MEDIUM
+        MEDIUM -> LARGE
+        LARGE -> COMPACT
+    }
+}
+
+@Immutable
+data class WidgetItem(
+    val id: String,
+    val kind: WidgetKind,
+    val size: WidgetSize,
+)
+
+enum class WallpaperPreset(val id: String, val label: String) {
+    AURORA("aurora", "Aurora"),
+    DUSK("dusk", "Tramonto"),
+    EMERALD("emerald", "Smeraldo"),
+    CUSTOM("custom", "Galleria"),
+}
+
+@Immutable
+data class ReminderItem(
+    val id: String,
+    val text: String,
+    val isDone: Boolean,
+)
+
+@Immutable
+data class BatteryTelemetry(
+    val percent: Int = 84,
+    val isCharging: Boolean = false,
+)
+
+@Immutable
+data class MusicTrack(
+    val title: String,
+    val artist: String,
+    val durationSec: Int,
+)
+
+@Immutable
+data class IslandActivity(
+    val id: String,
+    val type: IslandType,
+    val title: String,
+    val subtitle: String,
+    val badgeText: String = "",
+    val accent: Color = AuroraCyan,
+    val progress: Float = 0f,
+    val isPlaying: Boolean = false,
+    val remainingSec: Int = 0,
+    val totalSec: Int = 60,
+    val callDurationSec: Int = 0,
+    val batteryPercent: Int = 0,
+    val isCharging: Boolean = false,
+    val packageName: String? = null,
+    val contentIntent: PendingIntent? = null,
+    val supportsReply: Boolean = false,
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
+enum class IslandType {
+    MUSIC,
+    TIMER,
+    MESSAGE,
+    INCOMING_CALL,
+    ACTIVE_CALL,
+    DELIVERY,
+    BATTERY,
+    REAL_NOTIFICATION,
+}
+
+enum class ThematicPage(val id: String, val label: String, val subtitle: String) {
+    GOOGLE("google", "Google", "Ricerca, Voice, Lens e Discover"),
+    AI_TOOLS("ai_tools", "Tool AI", "Assistenti e strumenti AI rapidi"),
+    NEWS("news", "Notizie", "Testate italiane, tech e ricerca news"),
+    MEDIA("media", "Media & Relax", "Musica, streaming, video e foto"),
+}
+
+@Immutable
+data class LauncherPrefs(
+    val wallpaperPreset: WallpaperPreset = WallpaperPreset.AURORA,
+    val customWallpaperUri: String = "",
+    val gridColumns: Int = 4,
+    val showLabels: Boolean = true,
+    val iconCornerPercent: Int = 28, // 18% = squadrata, 28% = morbida, 50% = tonda
+    val edgeSafeMarginDp: Int = 20, // Margine laterale per display curvo 6.67" 20:9
+    val darkTheme: Boolean = true,
+    val islandAlwaysVisible: Boolean = true,
+    val islandAutoExpand: Boolean = true,
+    val islandHaptics: Boolean = true,
+    val dockPackages: List<String> = emptyList(),
+    val dockHeightDp: Int = 74, // Altezza/spessore barra applicazioni (60..104 dp)
+    val dockBottomOffsetDp: Int = 10, // Distanza dal bordo inferiore (0..120 dp)
+    val homeAppOrder: List<String> = emptyList(),
+    val enabledThematicPages: Set<ThematicPage> = setOf(
+        ThematicPage.GOOGLE,
+        ThematicPage.AI_TOOLS,
+        ThematicPage.NEWS,
+    ),
+    val homeWidgets: List<WidgetItem> = defaultHomeWidgets(),
+    val hubWidgets: List<WidgetItem> = defaultHubWidgets(),
+    val reminders: List<ReminderItem> = defaultReminders(),
+)
+
+fun defaultHomeWidgets(): List<WidgetItem> = listOf(
+    WidgetItem("home_clock", WidgetKind.CLOCK_DATE, WidgetSize.COMPACT),
+    WidgetItem("home_weather", WidgetKind.WEATHER, WidgetSize.COMPACT),
+)
+
+fun defaultHubWidgets(): List<WidgetItem> = listOf(
+    WidgetItem("hub_music", WidgetKind.MUSIC, WidgetSize.MEDIUM),
+    WidgetItem("hub_battery", WidgetKind.BATTERY_CONTROLS, WidgetSize.COMPACT),
+    WidgetItem("hub_timer", WidgetKind.TIMER, WidgetSize.COMPACT),
+    WidgetItem("hub_reminders", WidgetKind.REMINDERS, WidgetSize.LARGE),
+)
+
+fun defaultReminders(): List<ReminderItem> = listOf(
+    ReminderItem("rem_1", "Provare risposta rapida nella Dynamic Island", false),
+    ReminderItem("rem_2", "Personalizzare i widget della Home", false),
+    ReminderItem("rem_3", "Scegliere la forma delle icone preferita", true),
+)

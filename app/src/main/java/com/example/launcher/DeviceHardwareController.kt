@@ -1,0 +1,207 @@
+package com.example.launcher
+
+import android.app.role.RoleManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Build
+import android.provider.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class DeviceHardwareController(private val context: Context) {
+
+    private val _battery = MutableStateFlow(readInitialBattery())
+    val battery: StateFlow<BatteryTelemetry> = _battery.asStateFlow()
+
+    private val _torchOn = MutableStateFlow(false)
+    val torchOn: StateFlow<Boolean> = _torchOn.asStateFlow()
+
+    private val _networkLabel = MutableStateFlow(readNetworkLabel())
+    val networkLabel: StateFlow<String> = _networkLabel.asStateFlow()
+
+    private val _volumeFraction = MutableStateFlow(readVolumeFraction())
+    val volumeFraction: StateFlow<Float> = _volumeFraction.asStateFlow()
+
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (intent == null) return
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+            val pct = if (level >= 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 84
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            _battery.value = BatteryTelemetry(percent = pct, isCharging = charging)
+        }
+    }
+
+    private var registered = false
+
+    fun register() {
+        if (registered) return
+        try {
+            val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(batteryReceiver, filter)
+            }
+            registered = true
+        } catch (_: Exception) {
+            registered = false
+        }
+        refreshTelemetry()
+    }
+
+    fun unregister() {
+        if (!registered) return
+        try {
+            context.unregisterReceiver(batteryReceiver)
+        } catch (_: Exception) {
+            // Safe cleanup
+        }
+        registered = false
+    }
+
+    fun refreshTelemetry() {
+        _battery.value = readInitialBattery()
+        _networkLabel.value = readNetworkLabel()
+        _volumeFraction.value = readVolumeFraction()
+    }
+
+    fun toggleTorch(): Boolean {
+        val next = !_torchOn.value
+        val toggledHardware = try {
+            val cm = cameraManager
+            val cameraId = cm?.cameraIdList?.firstOrNull { id ->
+                cm.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            if (cm != null && cameraId != null) {
+                cm.setTorchMode(cameraId, next)
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+        _torchOn.value = next
+        return toggledHardware
+    }
+
+    fun setVolume(fraction: Float) {
+        val clamped = fraction.coerceIn(0f, 1f)
+        _volumeFraction.value = clamped
+        try {
+            val am = audioManager ?: return
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            val target = (clamped * max).toInt().coerceIn(0, max)
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+        } catch (_: Exception) {
+            // Ignore on restricted audio devices
+        }
+    }
+
+    fun isDefaultLauncher(): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val resolve = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.resolveActivity(
+                    intent,
+                    android.content.pm.PackageManager.ResolveInfoFlags.of(0L),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.resolveActivity(intent, 0)
+            }
+            resolve?.activityInfo?.packageName == context.packageName
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun requestDefaultLauncher() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = context.getSystemService(RoleManager::class.java)
+                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                    !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+                ) {
+                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    return
+                }
+            }
+            val intent = Intent(Settings.ACTION_HOME_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(
+                    Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+                // Safe fallback
+            }
+        }
+    }
+
+    private fun readInitialBattery(): BatteryTelemetry {
+        return try {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+            val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                ?.takeIf { it in 0..100 } ?: 84
+            val charging = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                bm?.isCharging == true
+            } else {
+                false
+            }
+            BatteryTelemetry(percent = pct, isCharging = charging)
+        } catch (_: Exception) {
+            BatteryTelemetry()
+        }
+    }
+
+    private fun readNetworkLabel(): String {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return "Offline"
+            val network = cm.activeNetwork ?: return "Offline"
+            val caps = cm.getNetworkCapabilities(network) ?: return "Offline"
+            when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "5G / Dati"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Rete"
+                else -> "Connesso"
+            }
+        } catch (_: Exception) {
+            "Wi-Fi"
+        }
+    }
+
+    private fun readVolumeFraction(): Float {
+        return try {
+            val am = audioManager ?: return 0.6f
+            val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            (cur.toFloat() / max.toFloat()).coerceIn(0f, 1f)
+        } catch (_: Exception) {
+            0.6f
+        }
+    }
+}

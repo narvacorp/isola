@@ -1,0 +1,570 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.launcher.LauncherUiState
+import com.example.launcher.LauncherViewModel
+import com.example.launcher.ThematicPage
+import com.example.launcher.WidgetBoardTarget
+import com.example.ui.components.FloatingGlassDock
+import com.example.ui.components.WallpaperBackdrop
+import com.example.ui.island.DynamicIslandOverlay
+import com.example.ui.screens.AiToolsPage
+import com.example.ui.screens.ControlCenterOverlay
+import com.example.ui.screens.DockSlotPickerSheet
+import com.example.ui.screens.GoogleFeedPage
+import com.example.ui.screens.HomeMainPage
+import com.example.ui.screens.MediaHubPage
+import com.example.ui.screens.NewsHubPage
+import com.example.ui.screens.SettingsBottomSheet
+import com.example.ui.screens.SwipeAppDrawerOverlay
+import com.example.ui.screens.WidgetHubPage
+import com.example.ui.screens.WidgetPickerSheet
+import com.example.ui.theme.IsolaLauncherTheme
+import com.example.ui.theme.IsolaTheme
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: LauncherViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        setContent {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            IsolaLauncherTheme(darkTheme = uiState.prefs.darkTheme) {
+                IsolaLauncherRoot(
+                    state = uiState,
+                    viewModel = viewModel,
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResumeRefresh()
+    }
+}
+
+private enum class LauncherPage { GOOGLE, HOME, WIDGETS, AI_TOOLS, NEWS, MEDIA }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun IsolaLauncherRoot(
+    state: LauncherUiState,
+    viewModel: LauncherViewModel,
+) {
+    val activePages = remember(state.prefs.enabledThematicPages) {
+        buildList {
+            if (ThematicPage.GOOGLE in state.prefs.enabledThematicPages) add(LauncherPage.GOOGLE)
+            add(LauncherPage.HOME)
+            add(LauncherPage.WIDGETS)
+            if (ThematicPage.AI_TOOLS in state.prefs.enabledThematicPages) add(LauncherPage.AI_TOOLS)
+            if (ThematicPage.NEWS in state.prefs.enabledThematicPages) add(LauncherPage.NEWS)
+            if (ThematicPage.MEDIA in state.prefs.enabledThematicPages) add(LauncherPage.MEDIA)
+        }
+    }
+    val homePageIndex = remember(activePages) {
+        activePages.indexOf(LauncherPage.HOME).coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(initialPage = homePageIndex, pageCount = { activePages.size })
+    val scope = rememberCoroutineScope()
+    val glass = IsolaTheme.glass
+
+    LaunchedEffect(activePages.size) {
+        if (pagerState.currentPage >= activePages.size) {
+            pagerState.scrollToPage(homePageIndex)
+        }
+    }
+
+    BackHandler(enabled = state.isEditMode || pagerState.currentPage != homePageIndex || state.isIslandExpanded) {
+        when {
+            state.isIslandExpanded -> viewModel.collapseIsland()
+            state.isEditMode -> viewModel.setEditMode(false)
+            pagerState.currentPage != homePageIndex -> scope.launch { pagerState.animateScrollToPage(homePageIndex) }
+        }
+    }
+
+    val dockApps = remember(state.apps, state.prefs.dockPackages) {
+        state.prefs.dockPackages.map { pkg ->
+            state.apps.firstOrNull { it.packageName == pkg }
+        }
+    }
+
+    val activePackages = remember(state.activities) {
+        state.activities.mapNotNull { it.packageName }.toSet()
+    }
+
+    val topActionAlpha by animateFloatAsState(
+        targetValue = if (state.isIslandExpanded) 0f else 1f,
+        label = "topActionFade",
+    )
+
+    var dockSwipeDragY by remember { mutableFloatStateOf(0f) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        WallpaperBackdrop(
+            preset = state.prefs.wallpaperPreset,
+            customUri = state.prefs.customWallpaperUri,
+            darkTheme = state.prefs.darkTheme,
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+        ) {
+            // Ultra-minimal top strip: single Control Center trigger on the right flanking the centered Dynamic Island
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(horizontal = (state.prefs.edgeSafeMarginDp - 6).coerceAtLeast(8).dp)
+                    .graphicsLayer { alpha = topActionAlpha },
+            ) {
+                IconButton(
+                    onClick = { viewModel.setControlCenterOpen(true) },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .testTag("open_control_center_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = "Apri Centro Controllo",
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+            }
+
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) { pageIndex ->
+                when (activePages.getOrNull(pageIndex) ?: LauncherPage.HOME) {
+                    LauncherPage.GOOGLE -> GoogleFeedPage(
+                        state = state,
+                        activePackages = activePackages,
+                        onLaunchApp = viewModel::launchApp,
+                        onSearch = viewModel::openGoogleSearch,
+                        onVoiceSearch = viewModel::openGoogleVoiceSearch,
+                        onOpenLens = viewModel::openGoogleLens,
+                        onOpenDiscover = viewModel::openGoogleDiscover,
+                        onOpenService = viewModel::openGoogleService,
+                    )
+                    LauncherPage.HOME -> HomeMainPage(
+                        state = state,
+                        activePackages = activePackages,
+                        onLaunchApp = viewModel::launchApp,
+                        onSwapHomeApps = viewModel::swapHomeApps,
+                        onToggleTorch = viewModel::toggleTorch,
+                        onPlayPause = viewModel::toggleMusicPlayPause,
+                        onSkipNext = { viewModel.skipTrack(1) },
+                        onSkipPrev = { viewModel.skipTrack(-1) },
+                        onStartTimer = { viewModel.startTimer(it, autoExpand = false) },
+                        onToggleTimerPause = viewModel::toggleTimerPause,
+                        onStopTimer = { viewModel.dismissActivity("timer_live") },
+                        onTriggerIsland = viewModel::triggerLivePreview,
+                        onAddReminder = viewModel::addReminder,
+                        onToggleReminder = viewModel::toggleReminder,
+                        onDeleteReminder = viewModel::deleteReminder,
+                        onCycleWidgetSize = { id -> viewModel.cycleWidgetSize(WidgetBoardTarget.HOME, id) },
+                        onRemoveWidget = { id -> viewModel.removeWidget(WidgetBoardTarget.HOME, id) },
+                        onMoveWidget = { id, d -> viewModel.moveWidget(WidgetBoardTarget.HOME, id, d) },
+                        onEnterEditMode = { viewModel.setEditMode(true) },
+                        onExitEditMode = { viewModel.setEditMode(false) },
+                        onOpenWidgetPicker = { viewModel.openWidgetPicker(WidgetBoardTarget.HOME) },
+                        onOpenSettings = { viewModel.setSettingsOpen(true) },
+                    )
+                    LauncherPage.WIDGETS -> WidgetHubPage(
+                        state = state,
+                        onToggleTorch = viewModel::toggleTorch,
+                        onPlayPause = viewModel::toggleMusicPlayPause,
+                        onSkipNext = { viewModel.skipTrack(1) },
+                        onSkipPrev = { viewModel.skipTrack(-1) },
+                        onStartTimer = { viewModel.startTimer(it, autoExpand = false) },
+                        onToggleTimerPause = viewModel::toggleTimerPause,
+                        onStopTimer = { viewModel.dismissActivity("timer_live") },
+                        onTriggerIsland = viewModel::triggerLivePreview,
+                        onAddReminder = viewModel::addReminder,
+                        onToggleReminder = viewModel::toggleReminder,
+                        onDeleteReminder = viewModel::deleteReminder,
+                        onCycleWidgetSize = { id -> viewModel.cycleWidgetSize(WidgetBoardTarget.HUB, id) },
+                        onRemoveWidget = { id -> viewModel.removeWidget(WidgetBoardTarget.HUB, id) },
+                        onMoveWidget = { id, d -> viewModel.moveWidget(WidgetBoardTarget.HUB, id, d) },
+                        onOpenWidgetPicker = { viewModel.openWidgetPicker(WidgetBoardTarget.HUB) },
+                        onToggleEditMode = { viewModel.setEditMode(!state.isEditMode) },
+                    )
+                    LauncherPage.AI_TOOLS -> AiToolsPage(
+                        state = state,
+                        activePackages = activePackages,
+                        onLaunchApp = viewModel::launchApp,
+                        onOpenService = viewModel::openGoogleService,
+                        onOpenAiPrompt = viewModel::openAiPrompt,
+                    )
+                    LauncherPage.NEWS -> NewsHubPage(
+                        state = state,
+                        activePackages = activePackages,
+                        onLaunchApp = viewModel::launchApp,
+                        onSearchNews = viewModel::openNewsSearch,
+                        onOpenService = viewModel::openGoogleService,
+                    )
+                    LauncherPage.MEDIA -> MediaHubPage(
+                        state = state,
+                        activePackages = activePackages,
+                        onLaunchApp = viewModel::launchApp,
+                        onOpenService = viewModel::openGoogleService,
+                    )
+                }
+            }
+
+            // Bottom area stacked cleanly below HorizontalPager so icons NEVER overlap indicators or Dock
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(state.isEditMode) {
+                        if (!state.isEditMode) {
+                            detectVerticalDragGestures(
+                                onDragEnd = {
+                                    if (dockSwipeDragY < -48f) {
+                                        viewModel.setAppDrawerOpen(true)
+                                    }
+                                    dockSwipeDragY = 0f
+                                },
+                                onDragCancel = { dockSwipeDragY = 0f },
+                                onVerticalDrag = { _, dragAmount -> dockSwipeDragY += dragAmount },
+                            )
+                        }
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .testTag("page_indicator_bar"),
+                ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    activePages.forEachIndexed { index, page ->
+                        val selected = pagerState.currentPage == index
+                        val tint = if (selected) Color.White else Color.White.copy(alpha = 0.44f)
+                        when (page) {
+                            LauncherPage.GOOGLE -> Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "G",
+                                    color = tint,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                )
+                            }
+                            LauncherPage.AI_TOOLS -> Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, "Tool AI", tint = tint, modifier = Modifier.size(13.dp))
+                            }
+                            LauncherPage.NEWS -> Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.Newspaper, "Notizie", tint = tint, modifier = Modifier.size(13.dp))
+                            }
+                            LauncherPage.MEDIA -> Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.PlayCircle, "Media", tint = tint, modifier = Modifier.size(13.dp))
+                            }
+                            else -> {
+                                val dotWidth by animateDpAsState(if (selected) 18.dp else 6.dp, spring(), label = "dotW")
+                                val dotColor by animateColorAsState(tint, label = "dotC")
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(6.dp)
+                                            .width(dotWidth)
+                                            .clip(CircleShape)
+                                            .background(dotColor),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable { viewModel.setAppDrawerOpen(true) }
+                            .semantics { contentDescription = "Scorri o tocca per aprire tutte le app" }
+                            .testTag("open_app_drawer_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.78f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                FloatingGlassDock(
+                    dockApps = dockApps,
+                    activePackages = activePackages,
+                    iconCornerPercent = state.prefs.iconCornerPercent,
+                    edgeSafeMarginDp = state.prefs.edgeSafeMarginDp,
+                    dockHeightDp = state.prefs.dockHeightDp,
+                    dockBottomOffsetDp = state.prefs.dockBottomOffsetDp,
+                    isEditMode = state.isEditMode,
+                    onLaunchApp = viewModel::launchApp,
+                    onEditSlot = { slot -> viewModel.openDockSlotEditor(slot) },
+                    onSwapSlots = viewModel::swapDockSlots,
+                    onChangeHeight = viewModel::setDockHeightDp,
+                    onChangeBottomOffset = viewModel::setDockBottomOffsetDp,
+                )
+            }
+        }
+
+        // Unified Swipe-Up App Drawer (search, category filters, full A-Z grid)
+        SwipeAppDrawerOverlay(
+            visible = state.isAppDrawerOpen,
+            apps = state.apps,
+            gridColumns = state.prefs.gridColumns,
+            iconCornerPercent = state.prefs.iconCornerPercent,
+            showLabels = state.prefs.showLabels,
+            edgeSafeMarginDp = state.prefs.edgeSafeMarginDp,
+            activePackages = activePackages,
+            onDismiss = { viewModel.setAppDrawerOpen(false) },
+            onLaunchApp = { app ->
+                viewModel.setAppDrawerOpen(false)
+                viewModel.launchApp(app)
+            },
+            onPinToDock = viewModel::pinAppToDock,
+            modifier = Modifier.zIndex(12f),
+        )
+
+        // Feedback Banner Toast above Dock
+        AnimatedVisibility(
+            visible = state.feedbackBanner != null,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = (state.prefs.dockBottomOffsetDp + state.prefs.dockHeightDp + 64).dp)
+                .zIndex(14f),
+        ) {
+            state.feedbackBanner?.let { msg ->
+                Surface(
+                    onClick = viewModel::dismissFeedback,
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xEB0A0D16),
+                    modifier = Modifier.border(1.dp, glass.accentCyan.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
+                ) {
+                    Text(
+                        text = msg,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+
+        // Full-screen edge-to-edge dimmed scrim when Dynamic Island is expanded
+        AnimatedVisibility(
+            visible = state.isIslandExpanded && state.activities.isNotEmpty(),
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.zIndex(18f),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.34f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = viewModel::collapseIsland,
+                    ),
+            )
+        }
+
+        // Centered pure-OLED Dynamic Island hugging front punch-hole camera
+        DynamicIslandOverlay(
+            activities = state.activities,
+            isExpanded = state.isIslandExpanded,
+            alwaysVisible = state.prefs.islandAlwaysVisible,
+            hapticsEnabled = state.prefs.islandHaptics,
+            musicState = state.musicState,
+            currentTrack = state.currentTrack,
+            onToggleExpand = viewModel::toggleIslandExpanded,
+            onCollapse = viewModel::collapseIsland,
+            onCycleActivity = viewModel::cyclePrimaryActivity,
+            onPromoteActivity = viewModel::promoteActivity,
+            onDismiss = viewModel::dismissActivity,
+            onPlayPause = viewModel::toggleMusicPlayPause,
+            onSkipNext = { viewModel.skipTrack(1) },
+            onSkipPrev = { viewModel.skipTrack(-1) },
+            onSeekMusic = viewModel::seekMusic,
+            onToggleTimerPause = viewModel::toggleTimerPause,
+            onAddMinuteTimer = viewModel::addMinuteToTimer,
+            onReplyMessage = viewModel::replyToMessage,
+            onAnswerCall = viewModel::answerCall,
+            onOpenActivity = viewModel::openIslandActivity,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 6.dp)
+                .zIndex(24f),
+        )
+
+        ControlCenterOverlay(
+            visible = state.isControlCenterOpen,
+            state = state,
+            onDismiss = { viewModel.setControlCenterOpen(false) },
+            onToggleTorch = viewModel::toggleTorch,
+            onToggleDarkTheme = { viewModel.setDarkTheme(!state.prefs.darkTheme) },
+            onToggleAutoExpand = { viewModel.setIslandAutoExpand(!state.prefs.islandAutoExpand) },
+            onVolumeChange = viewModel::setVolume,
+            onTriggerIsland = viewModel::triggerLivePreview,
+            onOpenNotifAccess = viewModel::openNotificationAccessSettings,
+            onRequestDefaultLauncher = viewModel::requestDefaultLauncher,
+            onOpenSettings = { viewModel.setSettingsOpen(true) },
+        )
+
+        if (state.isSettingsOpen) {
+            SettingsBottomSheet(
+                state = state,
+                onDismiss = { viewModel.setSettingsOpen(false) },
+                onSelectWallpaper = viewModel::setWallpaper,
+                onSetGridColumns = viewModel::setGridColumns,
+                onSetShowLabels = viewModel::setShowLabels,
+                onSetIconCorner = viewModel::setIconCornerPercent,
+                onSetEdgeMargin = viewModel::setEdgeSafeMarginDp,
+                onSetDockHeight = viewModel::setDockHeightDp,
+                onSetDockBottomOffset = viewModel::setDockBottomOffsetDp,
+                onToggleThematicPage = viewModel::toggleThematicPage,
+                onSetDarkTheme = viewModel::setDarkTheme,
+                onSetIslandAlways = viewModel::setIslandAlwaysVisible,
+                onSetIslandAutoExpand = viewModel::setIslandAutoExpand,
+                onSetIslandHaptics = viewModel::setIslandHaptics,
+                onOpenNotifAccess = viewModel::openNotificationAccessSettings,
+                onRequestDefaultLauncher = viewModel::requestDefaultLauncher,
+            )
+        }
+
+        state.widgetPickerTarget?.let { target ->
+            WidgetPickerSheet(
+                onDismiss = { viewModel.openWidgetPicker(null) },
+                onPick = { kind, size -> viewModel.addWidget(target, kind, size) },
+            )
+        }
+
+        state.editingDockSlot?.let { slot ->
+            DockSlotPickerSheet(
+                apps = state.apps,
+                iconCornerPercent = state.prefs.iconCornerPercent,
+                onDismiss = { viewModel.openDockSlotEditor(null) },
+                onPickApp = { pkg -> viewModel.assignDockSlot(slot, pkg) },
+            )
+        }
+    }
+}
