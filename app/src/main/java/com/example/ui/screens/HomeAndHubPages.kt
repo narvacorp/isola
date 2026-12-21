@@ -158,6 +158,7 @@ fun HomeMainPage(
     onOpenNotifications: () -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
+    systemWidgets: @Composable () -> Unit = {},
 ) {
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
@@ -229,6 +230,7 @@ fun HomeMainPage(
                         }
                     }
                 }
+                if (state.prefs.systemWidgets.isNotEmpty()) systemWidgets()
                 if (state.prefs.homeWidgets.isNotEmpty()) PageWidgetBoard(state, state.prefs.homeWidgets, widgetActions)
                 if (!state.usageAccessGranted && !dismissedUsage) {
                     Surface(color = glass.fill, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {

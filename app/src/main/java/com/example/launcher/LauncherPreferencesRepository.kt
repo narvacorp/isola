@@ -36,6 +36,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         val WALLPAPER_ACCENT = booleanPreferencesKey("wallpaper_accent")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val ENABLED_THEMATIC_PAGES = stringPreferencesKey("enabled_thematic_pages")
+        val SYSTEM_WIDGETS = stringPreferencesKey("system_widgets")
         val HOME_WIDGETS = stringPreferencesKey("home_widgets")
         val HUB_WIDGETS = stringPreferencesKey("hub_widgets")
         val REMINDERS = stringPreferencesKey("reminders")
@@ -74,6 +75,7 @@ class LauncherPreferencesRepository(private val context: Context) {
                     .mapNotNull { id -> ThematicPage.entries.firstOrNull { it.id == id } }
                     .toSet()
             } ?: ThematicPage.entries.toSet(),
+            systemWidgets = decodeSystemWidgets(prefs[Keys.SYSTEM_WIDGETS]),
             homeWidgets = prefs[Keys.HOME_WIDGETS]?.let(::decodeWidgets) ?: defaultHomeWidgets(),
             hubWidgets = prefs[Keys.HUB_WIDGETS]?.let(::decodeWidgets) ?: defaultHubWidgets(),
             reminders = prefs[Keys.REMINDERS]?.let(::decodeReminders) ?: defaultReminders(),
@@ -172,6 +174,18 @@ class LauncherPreferencesRepository(private val context: Context) {
         context.isolaDataStore.edit {
             it[Keys.ENABLED_THEMATIC_PAGES] = pages.joinToString("|") { p -> p.id }
         }
+    }
+
+    suspend fun editSystemWidgets(change: (List<SystemWidget>) -> List<SystemWidget>) {
+        context.isolaDataStore.edit { prefs ->
+            prefs[Keys.SYSTEM_WIDGETS] = change(decodeSystemWidgets(prefs[Keys.SYSTEM_WIDGETS]))
+                .joinToString("|") { "${it.id}:${it.heightDp}" }
+        }
+    }
+
+    private fun decodeSystemWidgets(raw: String?): List<SystemWidget> = raw.orEmpty().split("|").mapNotNull {
+        val id = it.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
+        SystemWidget(id, (it.substringAfter(':').toIntOrNull() ?: 180).coerceIn(60, 600))
     }
 
     suspend fun setHomeWidgets(widgets: List<WidgetItem>) {

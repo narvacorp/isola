@@ -166,6 +166,7 @@ data class LauncherPrefs(
     val homeHidden: Set<String> = emptySet(),
     val enabledThematicPages: Set<ThematicPage> = ThematicPage.entries.toSet(),
     val homeWidgets: List<WidgetItem> = defaultHomeWidgets(),
+    val systemWidgets: List<SystemWidget> = emptyList(),
     val hubWidgets: List<WidgetItem> = defaultHubWidgets(),
     val reminders: List<ReminderItem> = defaultReminders(),
 )

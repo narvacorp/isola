@@ -864,6 +864,7 @@ private fun ActionSettingCard(
 fun WidgetPickerSheet(
     onDismiss: () -> Unit,
     onPick: (WidgetKind, WidgetSize) -> Unit,
+    onOpenAppWidgets: (() -> Unit)? = null,
 ) {
     var selectedSize by remember { mutableStateOf(WidgetSize.COMPACT) }
     ModalBottomSheet(
@@ -878,6 +879,9 @@ fun WidgetPickerSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Aggiungi widget", style = MaterialTheme.typography.headlineMedium)
+            if (onOpenAppWidgets != null) Button(onClick = onOpenAppWidgets, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                Text("Widget delle app installate")
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WidgetSize.entries.forEach { size ->
                     Surface(

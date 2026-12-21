@@ -772,7 +772,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!IsolaNotificationListener.openAccessSettings(getApplication())) showFeedback("Impostazione non disponibile")
     }
 
-    fun requestDefaultLauncher() = hardware.requestDefaultLauncher()
+    fun homeRoleRequest() = hardware.homeRoleRequest()
+
+    fun openHomeSettings() = hardware.openHomeSettings()
 
     // ---- Overlays ----
 
@@ -879,6 +881,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setWallpaperAccent(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setWallpaperAccent(enabled) }
+    }
+
+    fun addSystemWidget(widget: SystemWidget, info: android.appwidget.AppWidgetProviderInfo) {
+        viewModelScope.launch {
+            val weather = info.provider.packageName == "com.Meteosolutions.Meteo3b"
+            prefsRepo.editSystemWidgets { it + if (weather) widget.copy(heightDp = 380) else widget }
+            // 3B Meteo mostra gia ora e previsioni: quelli di Isola sarebbero doppioni.
+            if (weather) {
+                prefsRepo.setHomeWidgets(_prefs.value.homeWidgets.filterNot { it.kind == WidgetKind.CLOCK_DATE || it.kind == WidgetKind.WEATHER })
+            }
+        }
+    }
+
+    fun resizeSystemWidget(id: Int, heightDp: Int) {
+        viewModelScope.launch {
+            prefsRepo.editSystemWidgets { list -> list.map { if (it.id == id) it.copy(heightDp = heightDp.coerceIn(60, 600)) else it } }
+        }
+    }
+
+    fun removeSystemWidget(id: Int) {
+        viewModelScope.launch { prefsRepo.editSystemWidgets { list -> list.filterNot { it.id == id } } }
     }
 
     fun addWidget(target: WidgetBoardTarget, kind: WidgetKind, size: WidgetSize = WidgetSize.COMPACT) {

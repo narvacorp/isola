@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,7 +78,11 @@ import com.example.launcher.LauncherViewModel
 import com.example.launcher.ThematicPage
 import com.example.launcher.WidgetBoardTarget
 import com.example.ui.components.FloatingGlassDock
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.launcher.SystemWidgets
 import com.example.ui.components.NewsFeed
+import com.example.ui.components.SystemWidgetBoard
+import com.example.ui.components.SystemWidgetPicker
 import com.example.ui.components.WallpaperBackdrop
 import com.example.ui.island.DynamicIslandOverlay
 import com.example.ui.island.IslandStatusStrip
@@ -112,9 +117,25 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
     private val homePresses = mutableIntStateOf(0)
+    private val systemWidgets = SystemWidgets(this) { widget, info -> viewModel.addSystemWidget(widget, info) }
+    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.onStart() }
+
+    private fun requestDefaultLauncher() {
+        val request = viewModel.homeRoleRequest() ?: return viewModel.openHomeSettings()
+        runCatching { homeRole.launch(request) }.onFailure { viewModel.openHomeSettings() }
+    }
+
+    // La configurazione dei widget passa ancora dal vecchio meccanismo dei risultati.
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        systemWidgets.onActivityResult(requestCode, resultCode)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        systemWidgets.restore()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -131,6 +152,8 @@ class MainActivity : ComponentActivity() {
                     state = uiState,
                     viewModel = viewModel,
                     homePresses = homePresses.intValue,
+                    widgetHost = systemWidgets,
+                    onRequestDefaultLauncher = ::requestDefaultLauncher,
                 )
             }
         }
@@ -139,10 +162,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.onStart()
+        systemWidgets.start()
     }
 
     override fun onStop() {
         viewModel.onStop()
+        systemWidgets.stop()
         super.onStop()
     }
 
@@ -163,6 +188,8 @@ private fun IsolaLauncherRoot(
     state: LauncherUiState,
     viewModel: LauncherViewModel,
     homePresses: Int,
+    widgetHost: SystemWidgets,
+    onRequestDefaultLauncher: () -> Unit,
 ) {
     val activePages = remember(state.prefs.enabledThematicPages) {
         buildList {
@@ -223,6 +250,7 @@ private fun IsolaLauncherRoot(
         onRemoveWidget = { viewModel.removeWidget(target, it) },
         onMoveWidget = { id, delta -> viewModel.moveWidget(target, id, delta) },
     )
+    var pickingAppWidget by remember { mutableStateOf(false) }
     val newsContent: @Composable () -> Unit = {
         val news by viewModel.news.collectAsStateWithLifecycle()
         NewsFeed(news, viewModel::showNews, onOpen = { viewModel.openGoogleService(null, it.link, "Notizie") })
@@ -299,6 +327,16 @@ private fun IsolaLauncherRoot(
                         onOpenUsageAccess = viewModel::openUsageAccessSettings,
                         onOpenNotifications = viewModel::openNotificationShade,
                         onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
+                        systemWidgets = {
+                            SystemWidgetBoard(
+                                widgets = state.prefs.systemWidgets,
+                                host = widgetHost,
+                                isEditMode = state.isEditMode,
+                                onEnterEditMode = { viewModel.setEditMode(true) },
+                                onResize = viewModel::resizeSystemWidget,
+                                onRemove = { viewModel.removeSystemWidget(it); widgetHost.delete(it) },
+                            )
+                        },
                         onEnterEditMode = { viewModel.setEditMode(true) },
                         onExitEditMode = { viewModel.setEditMode(false) },
                         onOpenWidgetPicker = { viewModel.openWidgetPicker(WidgetBoardTarget.HOME) },
@@ -600,7 +638,7 @@ private fun IsolaLauncherRoot(
             onOpenSystem = viewModel::openSystemScreen,
             onOpenUsageAccess = viewModel::openUsageAccessSettings,
             onOpenNotifAccess = viewModel::openNotificationAccessSettings,
-            onRequestDefaultLauncher = viewModel::requestDefaultLauncher,
+            onRequestDefaultLauncher = onRequestDefaultLauncher,
             onOpenSettings = { viewModel.setSettingsOpen(true) },
         )
 
@@ -626,7 +664,7 @@ private fun IsolaLauncherRoot(
                 onChooseCity = viewModel::openCitySearch,
                 onOpenUsageAccess = viewModel::openUsageAccessSettings,
                 onOpenNotifAccess = viewModel::openNotificationAccessSettings,
-                onRequestDefaultLauncher = viewModel::requestDefaultLauncher,
+                onRequestDefaultLauncher = onRequestDefaultLauncher,
             )
         }
 
@@ -634,7 +672,17 @@ private fun IsolaLauncherRoot(
             WidgetPickerSheet(
                 onDismiss = { viewModel.openWidgetPicker(null) },
                 onPick = { kind, size -> viewModel.addWidget(target, kind, size) },
+                onOpenAppWidgets = if (target != WidgetBoardTarget.HOME) null else ({
+                    viewModel.openWidgetPicker(null)
+                    pickingAppWidget = true
+                }),
             )
+        }
+        if (pickingAppWidget) {
+            SystemWidgetPicker(widgetHost, onDismiss = { pickingAppWidget = false }) {
+                pickingAppWidget = false
+                widgetHost.add(it)
+            }
         }
 
         state.appMenu?.let { menu ->

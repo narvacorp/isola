@@ -29,7 +29,9 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | da fare |
 | I-29 | Island in orizzontale | iOS 27 | S | P2 | da fare |
 | I-30 | Badge separati per profilo di lavoro | Pixel | M | P2 | da fare |
-| I-10 | Widget Android veri, anche nel formato molto grande | iOS 27 e Pixel | L | P2 | da fare |
+| I-10 | Widget Android veri nella home, con altezza regolabile (primo: 3B Meteo) | iOS 27 e Pixel | L | P1 | scritto; in attesa del consenso sul telefono |
+| I-31 | Notizie di Google News in home e nel cassetto | Motorola, Discover | M | P1 | da collaudare; Discover incorporato chiuso da Google ai launcher esterni dal 17/12/2026 |
+| I-32 | Suggerimenti in cima al cassetto e cartelle per produttore | Motorola | M | P2 | da fare |
 | I-13 | Baseline Profile per l'avvio a freddo | | M | P3 | da fare solo se serve: oggi circa 0,33 s |
 | I-14 | Pacchetti di icone di terze parti | | M | P3 | da fare |
 | I-11 | Sfondo di sistema (non animato) | | S | P3 | da fare |
