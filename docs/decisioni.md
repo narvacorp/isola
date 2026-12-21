@@ -20,3 +20,4 @@
 16. **Home di emergenza dopo due avvii falliti** in tre minuti: due, perche dopo il secondo Android mostra gia il proprio blocco.
 17. **Schermata solo in verticale:** in orizzontale il foro e di lato. Rivedere con I-29.
 18. **Vecchie chiavi di home e barra:** nessuna migrazione aggiuntiva; l'unico telefono in uso e gia convertito.
+19. **Cartelle come caselle fissate:** la classifica d'uso non le sposta e le app al loro interno non occupano altre caselle. Home e cartelle si salvano insieme.

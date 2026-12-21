@@ -1,5 +1,6 @@
 package com.example.launcher
 
+import com.example.launcher.apps.HomeFolder
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -168,6 +169,7 @@ data class LauncherPrefs(
     val dockBottomOffsetDp: Int = 10, // Distanza dal bordo inferiore (0..120 dp)
     /** Chiavi delle app sulla home; null = mai configurata. */
     val homeApps: List<String>? = null,
+    val homeFolders: List<HomeFolder> = emptyList(),
     /** true: le tre righe seguono le app piu usate. */
     val homeAuto: Boolean = true,
     val homePinned: Set<String> = emptySet(),

@@ -48,13 +48,16 @@ internal fun refreshedHome(
     previousHome: List<String>?,
 ): List<String>? {
     if (!prefs.homeAuto) return prefs.homeApps
+    // Una cartella tiene il suo posto; le app che contiene non occupano altre caselle.
+    val folders = prefs.homeFolders.filter { folder -> folder.apps.any { it in available } }.map { it.id }
+    val inFolders = prefs.homeFolders.flatMap { it.apps }
     val reset = fromScratch && prefs.homeApps == previousHome
     return refreshHome(
         current = if (reset) emptyList() else prefs.homeApps.orEmpty(),
         ranking = ranking,
-        available = available,
-        dock = prefs.dockPackages.orEmpty().toSet(),
-        pinned = prefs.homePinned,
+        available = available + folders,
+        dock = prefs.dockPackages.orEmpty().toSet() + inFolders,
+        pinned = folders.toSet() + prefs.homePinned,
         hidden = prefs.homeHidden,
         capacity = HOME_ROWS * prefs.gridColumns,
     )

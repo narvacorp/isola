@@ -54,6 +54,7 @@ data class AppMenuState(
     val app: AppEntry,
     val shortcuts: List<AppShortcut> = emptyList(),
     val onHome: Boolean,
+    val inFolder: Boolean = false,
     val inDock: Boolean,
     val canUninstall: Boolean,
 )
@@ -602,7 +603,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         menuJob?.cancel()
         _appMenu.value = AppMenuState(
             app = app,
-            onHome = app.uniqueKey in _prefs.value.homeApps.orEmpty(),
+            onHome = _prefs.value.isOnHome(app.uniqueKey),
+            inFolder = _prefs.value.homeFolders.any { app.uniqueKey in it.apps },
             inDock = app.uniqueKey in _prefs.value.dockPackages.orEmpty(),
             canUninstall = !appsRepo.isSystemApp(app),
         )
@@ -634,15 +636,42 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleHomeApp(app: AppEntry) {
         closeAppMenu()
-        val current = _prefs.value.homeApps.orEmpty()
         val key = app.uniqueKey
-        val adding = key !in current
+        val adding = !_prefs.value.isOnHome(key)
+        val capacity = HOME_ROWS * _prefs.value.gridColumns
         viewModelScope.launch {
             if (!prefsRepo.setHomeChoice(key, adding)) return@launch
-            if (_prefs.value.homeAuto) refreshHomeApps(force = true)
-            else if (!prefsRepo.setHomeApps(if (adding) (current + key).takeLast(HOME_ROWS * _prefs.value.gridColumns) else current - key)) return@launch
+            if (!prefsRepo.editHome { grid ->
+                if (adding) grid.add(key, capacity) else grid.takeOut(key, toHome = false).let { it.copy(home = it.home - key) }
+            }) return@launch
+            refillHome()
             showFeedback(if (adding) "${app.label} aggiunta alla home" else "${app.label} tolta dalla home")
         }
+    }
+
+    private fun LauncherPrefs.isOnHome(key: String) = key in homeApps.orEmpty() || homeFolders.any { key in it.apps }
+
+    private fun refillHome() {
+        if (_prefs.value.homeAuto) refreshHomeApps(force = true)
+    }
+
+    fun mergeHomeApps(from: String, onto: String) {
+        val categories = uiState.value.apps.filter { it.uniqueKey == from || it.uniqueKey == onto }.map { it.category }.distinct()
+        val title = categories.singleOrNull()?.takeIf { it != AppCategory.OTHER }?.label ?: "Cartella"
+        viewModelScope.launch { if (prefsRepo.editHome { it.merge(from, onto, title) }) refillHome() }
+    }
+
+    fun takeOutOfFolder(app: AppEntry) {
+        closeAppMenu()
+        viewModelScope.launch { if (prefsRepo.editHome { it.takeOut(app.uniqueKey, toHome = true) }) refillHome() }
+    }
+
+    fun dissolveFolder(id: String) {
+        viewModelScope.launch { if (prefsRepo.editHome { it.dissolve(id) }) refillHome() }
+    }
+
+    fun renameFolder(id: String, title: String) {
+        viewModelScope.launch { prefsRepo.editHome { it.rename(id, title) } }
     }
 
     fun toggleDockApp(app: AppEntry) {

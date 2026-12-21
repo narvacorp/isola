@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.screens.FolderOverlay
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -275,7 +276,9 @@ private fun IsolaLauncherRoot(
         }
     }
 
+    var openFolder by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(homePresses) {
+        openFolder = null
         if (homePresses > 0 && pagerState.currentPage != homePageIndex) pagerState.animateScrollToPage(homePageIndex)
     }
     // Un launcher non si chiude con Indietro; se e aperto come semplice app, invece, si puo uscire.
@@ -423,8 +426,9 @@ private fun IsolaLauncherRoot(
                         widgetActions = homeActions,
                         onLaunchApp = viewModel::launchApp,
                         onOpenAppMenu = viewModel::openAppMenu,
-                        onCloseAppMenu = viewModel::closeAppMenu,
                         onMoveHomeApp = viewModel::moveHomeApp,
+                        onMergeHomeApps = viewModel::mergeHomeApps,
+                        onOpenFolder = { openFolder = it },
                         onOpenUsageAccess = viewModel::openUsageAccessSettings,
                         onOpenNotifications = viewModel::openNotificationShade,
                         onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
@@ -635,6 +639,22 @@ private fun IsolaLauncherRoot(
             }
         }
 
+        state.prefs.homeFolders.firstOrNull { it.id == openFolder }?.let { folder ->
+            val inside = remember(folder, state.apps) { state.apps.associateBy { it.uniqueKey }.let { folder.apps.mapNotNull(it::get) } }
+            FolderOverlay(
+                folder = folder,
+                apps = inside,
+                corner = state.prefs.iconCornerPercent,
+                badges = state.badges,
+                onDismiss = { openFolder = null },
+                onLaunch = { app, bounds -> openFolder = null; viewModel.launchApp(app, bounds) },
+                onMenu = viewModel::openAppMenu,
+                onRename = { viewModel.renameFolder(folder.id, it) },
+                onDissolve = { openFolder = null; viewModel.dissolveFolder(folder.id) },
+                modifier = Modifier.zIndex(11f),
+            )
+        }
+
         // Unified Swipe-Up App Drawer (search, category filters, full A-Z grid)
         SwipeAppDrawerOverlay(
             visible = state.isAppDrawerOpen,
@@ -806,6 +826,7 @@ private fun IsolaLauncherRoot(
                 onLaunchShortcut = viewModel::launchShortcut,
                 onToggleHome = viewModel::toggleHomeApp,
                 onToggleDock = viewModel::toggleDockApp,
+                onTakeOut = viewModel::takeOutOfFolder,
                 onSetCategory = viewModel::setAppCategory,
                 onAppInfo = viewModel::openAppInfo,
                 onUninstall = viewModel::uninstall,

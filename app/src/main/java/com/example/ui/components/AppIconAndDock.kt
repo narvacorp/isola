@@ -192,14 +192,14 @@ fun AppIconTile(
             Spacer(Modifier.height(5.dp))
             Text(app.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.78f), blurRadius = 8f)))
+                style = iconLabelStyle)
         }
     }
 }
 
 /** Contatore delle notifiche: un piccolo rimbalzo quando il numero cambia, poi resta fermo. */
 @Composable
-private fun CountBadge(count: Int, modifier: Modifier) {
+internal fun CountBadge(count: Int, modifier: Modifier) {
     val scale = remember { Animatable(1f) }
     val shown = remember { intArrayOf(count) }
     LaunchedEffect(count) {
@@ -353,3 +353,5 @@ fun FloatingGlassDock(
         }
     }
 }
+
+internal val iconLabelStyle = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.78f), blurRadius = 8f))

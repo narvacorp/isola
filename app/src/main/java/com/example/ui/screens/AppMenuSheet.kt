@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.FilterChip
@@ -59,6 +60,7 @@ fun AppMenuSheet(
     onLaunchShortcut: (AppShortcut) -> Unit,
     onToggleHome: (AppEntry) -> Unit,
     onToggleDock: (AppEntry) -> Unit,
+    onTakeOut: (AppEntry) -> Unit,
     onSetCategory: (AppEntry, AppCategory) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
@@ -101,6 +103,7 @@ fun AppMenuSheet(
                     }
                     HorizontalDivider(color = glass.border)
                 }
+                if (menu.inFolder) MenuAction("Togli dalla cartella", Icons.Rounded.FolderOff) { onTakeOut(menu.app) }
                 MenuAction(
                     if (menu.onHome) "Rimuovi dalla Home" else "Aggiungi alla Home",
                     if (menu.onHome) Icons.Rounded.Remove else Icons.Rounded.Add,

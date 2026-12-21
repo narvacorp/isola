@@ -1,5 +1,8 @@
 package com.example.launcher
 
+import com.example.launcher.apps.encodeFolders
+import com.example.launcher.apps.decodeFolders
+import com.example.launcher.apps.HomeGrid
 import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -57,10 +60,11 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val REMINDERS = stringPreferencesKey("reminders")
         val INSTANT_SEARCH = booleanPreferencesKey("instant_search")
         val NIGHT_DIM = booleanPreferencesKey("night_dim")
+        val HOME_FOLDERS = stringPreferencesKey("home_folders")
         val APP_CATEGORIES = stringPreferencesKey("app_categories")
 
         val TEXTS = listOf(WALLPAPER, DOCK_PACKAGES, HOME_APPS, HOME_PINNED, HOME_HIDDEN, WEATHER_CITY,
-            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES).associateBy { it.name }
+            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS).associateBy { it.name }
         val NUMBERS = listOf(GRID_COLUMNS, ICON_CORNER, EDGE_SAFE_MARGIN, DOCK_HEIGHT_DP, DOCK_BOTTOM_OFFSET_DP).associateBy { it.name }
         val SWITCHES = listOf(SHOW_LABELS, DARK_THEME, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
             SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM).associateBy { it.name }
@@ -104,6 +108,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             homeApps = prefs[Keys.HOME_APPS]?.split("|")?.filter { it.isNotBlank() },
             systemStatusBar = prefs[Keys.SYSTEM_STATUS_BAR] ?: false,
             homeAuto = prefs[Keys.HOME_AUTO] ?: true,
+            homeFolders = decodeFolders(prefs[Keys.HOME_FOLDERS]),
             homePinned = prefs[Keys.HOME_PINNED].orEmpty().split("|").filter { it.isNotBlank() }.toSet(),
             homeHidden = prefs[Keys.HOME_HIDDEN].orEmpty().split("|").filter { it.isNotBlank() }.toSet(),
             wallpaperAccent = prefs[Keys.WALLPAPER_ACCENT] ?: true,
@@ -224,6 +229,14 @@ class LauncherPreferencesRepository(private val context: Context, private val on
 
     suspend fun setDockBottomOffsetDp(offsetDp: Int): Boolean {
         return edit { it[Keys.DOCK_BOTTOM_OFFSET_DP] = offsetDp.coerceIn(0, 120) }
+    }
+
+    /** Caselle e cartelle si scrivono insieme, partendo sempre da cio che e salvato. */
+    suspend fun editHome(change: (HomeGrid) -> HomeGrid): Boolean = edit { stored ->
+        val prefs = decode(stored)
+        val grid = change(HomeGrid(prefs.homeApps.orEmpty(), prefs.homeFolders))
+        stored[Keys.HOME_APPS] = grid.home.joinToString("|")
+        stored[Keys.HOME_FOLDERS] = encodeFolders(grid.folders)
     }
 
     suspend fun setHomeApps(keys: List<String>): Boolean {

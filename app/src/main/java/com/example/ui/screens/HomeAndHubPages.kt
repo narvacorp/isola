@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -16,7 +17,7 @@ import com.example.ui.components.ICON_SHAPES
 import android.graphics.Rect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import com.example.ui.components.detectHoldAndDrag
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
@@ -161,8 +162,9 @@ fun HomeMainPage(
     badges: Map<String, Int>,
     onLaunchApp: (AppEntry, Rect?) -> Unit,
     onOpenAppMenu: (AppEntry) -> Unit,
-    onCloseAppMenu: () -> Unit,
     onMoveHomeApp: (String, String) -> Unit,
+    onMergeHomeApps: (String, String) -> Unit,
+    onOpenFolder: (String) -> Unit,
     widgetActions: WidgetActions,
     onEnterEditMode: () -> Unit,
     onExitEditMode: () -> Unit,
@@ -180,14 +182,20 @@ fun HomeMainPage(
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
     val columns = state.prefs.gridColumns.coerceAtLeast(1)
-    val homeApps = remember(state.apps, state.prefs.homeApps, columns) {
+    val homeApps = remember(state.apps, state.prefs.homeApps, state.prefs.homeFolders, columns) {
         val index = state.apps.associateBy { it.uniqueKey }
-        state.prefs.homeApps.orEmpty().distinct().mapNotNull(index::get).take(HOME_ROWS * columns)
+        val folders = state.prefs.homeFolders.associateBy { it.id }
+        state.prefs.homeApps.orEmpty().distinct().mapNotNull { key ->
+            val folder = folders[key]
+            val apps = folder?.apps?.mapNotNull(index::get) ?: listOfNotNull(index[key])
+            if (apps.isEmpty()) null else HomeItem(key, folder, apps)
+        }.take(HOME_ROWS * columns)
     }
     val rows = remember(homeApps, columns) { homeApps.chunked(columns) }
     var dismissedUsage by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     var dragKey by remember { mutableStateOf<String?>(null) }
+    var mergeKey by remember { mutableStateOf<String?>(null) }
     var dragDelta by remember { mutableStateOf(Offset.Zero) }
     val centers = remember { mutableMapOf<String, Offset>() }
     val gridPosition = remember { arrayOf(Offset.Zero) }
@@ -196,7 +204,9 @@ fun HomeMainPage(
     val tileBounds = remember { mutableMapOf<String, ComposeRect>() }
     val activeApps by rememberUpdatedState(homeApps)
     val moveApp by rememberUpdatedState(onMoveHomeApp)
-    val closeMenu by rememberUpdatedState(onCloseAppMenu)
+    val mergeApps by rememberUpdatedState(onMergeHomeApps)
+    val openMenu by rememberUpdatedState { app: AppEntry -> if (!state.isEditMode) onOpenAppMenu(app) }
+    val touching = remember { booleanArrayOf(false) }
     val openNotifications by rememberUpdatedState(onOpenNotifications)
     val openDrawer by rememberUpdatedState(onOpenDrawer)
 
@@ -210,7 +220,7 @@ fun HomeMainPage(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val rootPoint = down.position + rootPosition[0]
                     if (topBounds[0]?.contains(rootPoint) == true ||
-                        activeApps.any { tileBounds[it.uniqueKey]?.contains(rootPoint - gridPosition[0]) == true }) return@awaitEachGesture
+                        activeApps.any { tileBounds[it.key]?.contains(rootPoint - gridPosition[0]) == true }) return@awaitEachGesture
                     var distance = 0f
                     val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
                         distance = overSlop
@@ -318,56 +328,81 @@ fun HomeMainPage(
                 }
                     .pointerInput(Unit) {
                         var candidate: String? = null
-                        var delta = Offset.Zero
                         var origin = Offset.Zero
-                        fun reset() { candidate = null; dragKey = null; dragDelta = Offset.Zero }
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { start ->
-                                candidate = activeApps.firstOrNull { tileBounds[it.uniqueKey]?.contains(start) == true }?.uniqueKey
+                        fun reset() { candidate = null; dragKey = null; mergeKey = null; dragDelta = Offset.Zero }
+                        // Al centro di un'altra icona si crea la cartella; appena di lato si cambia solo posto.
+                        fun nearest(point: Offset) = activeApps.minByOrNull { (centers[it.key]?.minus(point) ?: Offset(10000f, 10000f)).getDistance() }
+                        detectHoldAndDrag(
+                            onTouch = { touching[0] = it },
+                            onHold = { start ->
+                                candidate = activeApps.firstOrNull { tileBounds[it.key]?.contains(start) == true }?.key
                                 origin = candidate?.let(centers::get) ?: start
-                                delta = Offset.Zero
+                                if (candidate != null) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                candidate != null
                             },
-                            onDrag = { change, amount ->
-                                val from = candidate ?: return@detectDragGesturesAfterLongPress
-                                delta += amount
-                                if (dragKey == null && delta.getDistance() > viewConfiguration.touchSlop) {
-                                    closeMenu()
-                                    dragKey = from
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDrag = { delta ->
+                                val from = candidate
+                                if (dragKey == null && delta.getDistance() > viewConfiguration.touchSlop) dragKey = from
+                                if (dragKey != null) {
+                                    dragDelta = delta
+                                    val point = origin + delta
+                                    val over = nearest(point)?.key?.takeIf { key ->
+                                        key != from && activeApps.none { it.key == from && it.folder != null } &&
+                                            centers[key]?.let { (it - point).getDistance() < 26.dp.toPx() } == true
+                                    }
+                                    if (over != mergeKey) {
+                                        mergeKey = over
+                                        if (over != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
                                 }
-                                if (dragKey != null) { change.consume(); dragDelta = delta }
                             },
-                            onDragEnd = {
+                            onEnd = {
                                 val from = dragKey
-                                if (from != null) {
-                                    val end = origin + dragDelta
-                                    val target = activeApps.minByOrNull { (centers[it.uniqueKey]?.minus(end) ?: Offset(10000f, 10000f)).getDistance() }
-                                    if (target != null && target.uniqueKey != from) moveApp(from, target.uniqueKey)
+                                val over = mergeKey
+                                val target = nearest(origin + dragDelta)?.key
+                                val held = activeApps.firstOrNull { it.key == candidate }
+                                when {
+                                    // Rilasciata senza spostarla: menu dell'app.
+                                    from == null -> if (held != null && held.folder == null) openMenu(held.apps.first())
+                                    over != null -> mergeApps(from, over)
+                                    target != null && target != from -> moveApp(from, target)
                                 }
                                 reset()
-                            }, onDragCancel = { reset() },
+                            },
+                            onCancel = { reset() },
                         )
                     }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     rows.forEach { row ->
-                        Row(Modifier.fillMaxWidth().zIndex(if (row.any { it.uniqueKey == dragKey }) 1f else 0f),
+                        Row(Modifier.fillMaxWidth().zIndex(if (row.any { it.key == dragKey }) 1f else 0f),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { app -> key(app.uniqueKey) {
-                                val dragging = dragKey == app.uniqueKey
+                            row.forEach { item -> key(item.key) {
+                                val dragging = dragKey == item.key
+                                val receiving = mergeKey == item.key
+                                val grow by animateFloatAsState(if (receiving) 1.14f else 1f, label = "folderHint")
                                 Box(Modifier.weight(1f).zIndex(if (dragging) 1f else 0f)
                                     .onGloballyPositioned { coordinates ->
                                         val position = coordinates.positionInRoot() - gridPosition[0]
                                         val width = coordinates.size.width.toFloat()
                                         val height = coordinates.size.height.toFloat()
-                                        centers[app.uniqueKey] = position + Offset(width / 2f, height / 2f)
-                                        tileBounds[app.uniqueKey] = ComposeRect(position.x, position.y, position.x + width, position.y + height)
+                                        centers[item.key] = position + Offset(width / 2f, height / 2f)
+                                        tileBounds[item.key] = ComposeRect(position.x, position.y, position.x + width, position.y + height)
                                     }.graphicsLayer {
                                         translationX = if (dragging) dragDelta.x else 0f
                                         translationY = if (dragging) dragDelta.y else 0f
-                                    }) {
-                                    AppIconTile(app, if (columns >= 5) 50.dp else 58.dp, state.prefs.iconCornerPercent,
+                                        scaleX = grow
+                                        scaleY = grow
+                                    }.background(if (receiving) Color.White.copy(alpha = 0.18f) else Color.Transparent, RoundedCornerShape(22.dp))) {
+                                    val app = item.apps.first()
+                                    val size = if (columns >= 5) 50.dp else 58.dp
+                                    if (item.folder != null) FolderTile(item.folder, item.apps, size, state.prefs.iconCornerPercent, state.prefs.showLabels,
+                                        item.apps.distinctBy { badgeKey(it.packageName, it.userSerial) }.sumOf { badges[badgeKey(it.packageName, it.userSerial)] ?: 0 },
+                                        onOpen = { if (!state.isEditMode) onOpenFolder(item.key) }, modifier = Modifier.fillMaxWidth())
+                                    else
+                                    AppIconTile(app, size, state.prefs.iconCornerPercent,
                                         state.prefs.showLabels, state.isEditMode, dragging, badges[badgeKey(app.packageName, app.userSerial)] ?: 0,
                                         onClick = { bounds -> if (!state.isEditMode) onLaunchApp(app, bounds) },
-                                        onLongClick = { if (!state.isEditMode) onOpenAppMenu(app) },
+                                        // Col dito ci pensa il gesto della griglia; questo resta per TalkBack.
+                                        onLongClick = { if (!touching[0]) openMenu(app) },
                                         modifier = Modifier.fillMaxWidth())
                                 }
                             } }
