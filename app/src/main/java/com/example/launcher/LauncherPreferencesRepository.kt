@@ -76,7 +76,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI].orEmpty(),
             gridColumns = (prefs[Keys.GRID_COLUMNS] ?: 4).coerceIn(4, 5),
             showLabels = prefs[Keys.SHOW_LABELS] ?: true,
-            iconCornerPercent = (prefs[Keys.ICON_CORNER] ?: 28).coerceIn(14, 50),
+            iconCornerPercent = (prefs[Keys.ICON_CORNER] ?: 28).coerceIn(6, 50),
             edgeSafeMarginDp = (prefs[Keys.EDGE_SAFE_MARGIN] ?: 20).coerceIn(12, 28),
             darkTheme = prefs[Keys.DARK_THEME] ?: true,
             islandAlwaysVisible = prefs[Keys.ISLAND_ALWAYS_VISIBLE] ?: true,
@@ -145,7 +145,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     }
 
     suspend fun setIconCornerPercent(percent: Int): Boolean {
-        return edit { it[Keys.ICON_CORNER] = percent.coerceIn(14, 50) }
+        return edit { it[Keys.ICON_CORNER] = percent.coerceIn(6, 50) }
     }
 
     suspend fun setEdgeSafeMarginDp(marginDp: Int): Boolean {

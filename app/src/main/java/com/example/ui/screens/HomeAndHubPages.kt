@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import com.example.ui.components.ICON_SHAPES
 import android.graphics.Rect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -160,6 +164,7 @@ fun HomeMainPage(
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
     systemWidgets: @Composable () -> Unit = {},
+    onSetIconCorner: (Int) -> Unit = {},
 ) {
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
@@ -227,6 +232,22 @@ fun HomeMainPage(
                             modifier = Modifier.heightIn(min = 48.dp).testTag("home_edit_done_button")) {
                             Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                                 Text("Fine", color = Color(0xFF041C2B), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+                if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Text("Icone", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
+                    for ((percent, name) in ICON_SHAPES) {
+                        val active = kotlin.math.abs(state.prefs.iconCornerPercent - percent) <= 5
+                        Surface(onClick = { onSetIconCorner(percent) }, shape = RoundedCornerShape(18.dp),
+                            color = if (active) glass.accentCyan else glass.fillStrong,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("icon_shape_$percent")) {
+                            val ink = if (active) Color(0xFF041C2B) else Color.White
+                            Row(Modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
+                                Box(Modifier.size(15.dp).background(ink, RoundedCornerShape(percent)))
+                                Spacer(Modifier.width(6.dp))
+                                Text(name, color = ink, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }

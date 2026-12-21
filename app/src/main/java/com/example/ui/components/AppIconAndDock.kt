@@ -143,7 +143,7 @@ fun AppIconTile(
     )
     // La posizione non e stato UI: serve solo quando si avvia l'app.
     val sourceBounds = remember(app.uniqueKey) { arrayOfNulls<Rect>(1) }
-    val shape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
+    val shape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(6, 50))
     Column(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -218,6 +218,9 @@ private fun CountBadge(count: Int, modifier: Modifier) {
         )
     }
 }
+
+/** Forme rapide delle icone: arrotondamento in percentuale e nome. */
+val ICON_SHAPES = listOf(8 to "Squadrata", 28 to "Morbida", 50 to "Tonda")
 
 private val BadgeRed = Color(0xFFE11D48)
 private val BadgeBrush = Brush.linearGradient(listOf(Color(0xFFFF7A59), Color(0xFFF43F5E), BadgeRed))

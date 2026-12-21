@@ -108,6 +108,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.launcher.AppEntry
+import com.example.ui.components.ICON_SHAPES
 import com.example.launcher.LauncherUiState
 import com.example.launcher.ThematicPage
 import com.example.launcher.WallpaperPreset
@@ -619,7 +620,7 @@ fun SettingsBottomSheet(
             // Live Icon Shape Preview + Slider + Presets
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val shapeLabel = when {
-                    state.prefs.iconCornerPercent <= 21 -> "Squadrata"
+                    state.prefs.iconCornerPercent <= 16 -> "Squadrata"
                     state.prefs.iconCornerPercent <= 34 -> "Morbida"
                     else -> "Tonda"
                 }
@@ -643,7 +644,7 @@ fun SettingsBottomSheet(
                 ) {
                     val previewColors = listOf(AuroraCyan, IrisViolet, EmeraldMint, DuskCoral)
                     val previewIcons = listOf(Icons.Rounded.Wifi, Icons.Rounded.MusicNote, Icons.Rounded.Call, Icons.Rounded.Timer)
-                    val previewShape = RoundedCornerShape(percent = state.prefs.iconCornerPercent.coerceIn(14, 50))
+                    val previewShape = RoundedCornerShape(percent = state.prefs.iconCornerPercent.coerceIn(6, 50))
                     previewColors.forEachIndexed { idx, col ->
                         Box(
                             modifier = Modifier
@@ -660,12 +661,12 @@ fun SettingsBottomSheet(
                 Slider(
                     value = state.prefs.iconCornerPercent.toFloat(),
                     onValueChange = { onSetIconCorner(it.toInt()) },
-                    valueRange = 16f..50f,
+                    valueRange = 6f..50f,
                     modifier = Modifier.semantics { contentDescription = "Forma delle icone" },
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(18 to "Squadrata", 28 to "Morbida", 50 to "Tonda").forEach { (pct, label) ->
+                    ICON_SHAPES.forEach { (pct, label) ->
                         Surface(
                             onClick = { onSetIconCorner(pct) },
                             shape = RoundedCornerShape(12.dp),
@@ -952,7 +953,7 @@ fun DockSlotPickerSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(apps, key = { it.uniqueKey }) { app ->
-                    val shape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
+                    val shape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(6, 50))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

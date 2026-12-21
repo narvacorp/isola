@@ -359,6 +359,7 @@ private fun IsolaLauncherRoot(
                         onOpenUsageAccess = viewModel::openUsageAccessSettings,
                         onOpenNotifications = viewModel::openNotificationShade,
                         onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
+                        onSetIconCorner = viewModel::setIconCornerPercent,
                         systemWidgets = {
                             SystemWidgetBoard(
                                 widgets = state.prefs.systemWidgets,

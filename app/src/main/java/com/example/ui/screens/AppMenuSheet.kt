@@ -63,7 +63,7 @@ fun AppMenuSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Box(
-                        Modifier.size(60.dp).clip(RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50)))
+                        Modifier.size(60.dp).clip(RoundedCornerShape(percent = iconCornerPercent.coerceIn(6, 50)))
                             .background(glass.fillStrong),
                         contentAlignment = Alignment.Center,
                     ) {
