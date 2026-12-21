@@ -7,13 +7,13 @@ Analisi statica di Codex Astra sul commit `d082581`, poi verifiche sul Motorola.
 | Guasto | RPN | Stato |
 |---|---:|---|
 | Ricerca locale che finisce sul web | 384 | Corretto: serve il tasto "Cerca su Google" |
-| La X cancella la notifica di sistema | 294 | Corretto e provato sul telefono |
+| La X cancella la notifica di sistema | 294 | Corretto e provato; una voce nascosta torna libera quando la notifica finisce |
 | Dati personali nel backup nel cloud | 270 | Corretto: esclusi; restano nel passaggio a un telefono nuovo |
-| Widget orfani dopo un'aggiunta interrotta | 216 | Corretto: riconciliazione all'avvio |
+| Widget orfani dopo un'aggiunta interrotta | 216 | Corretto: riconciliazione all'avvio; non provato |
 | Attività promossa davanti a una chiamata | 196 | Corretto, con test |
 | Ascolto dei widget fallito in silenzio | 192 | Corretto: tre nuovi tentativi e registro |
 | Notizie vecchie non segnalate | 175 | Corretto |
-| Vista di un widget disinstallato | 168 | Corretto: eliminata alla ripresa |
+| Vista di un widget disinstallato | 168 | Corretto: eliminata alla ripresa; non provato con una disinstallazione vera |
 | Risposta alla conversazione sbagliata | 162 | Corretto: senza identità certa si apre l'app |
 | Icone delle notifiche sul thread principale | 150 | Rinviato (I-40) |
 | Widget e preferenze incoerenti | 147 | Corretto: prima si salva, poi si elimina |
@@ -22,7 +22,7 @@ Analisi statica di Codex Astra sul commit `d082581`, poi verifiche sul Motorola.
 | Preferenze illeggibili o corrotte | 96 | In parte: errore visibile; copia recuperabile rinviata (I-42) |
 | Isola tagliata con caratteri grandi | 72 | Corretto: la scheda cresce con il testo; da provare dal vivo |
 | Catalogo app vuoto dopo il riavvio | 54 | Corretto: nuovi tentativi; da provare con un riavvio vero |
-| Discover aperto per sbaglio | 54 | Corretto: conta lo spostamento netto |
+| Discover aperto per sbaglio | 54 | Corretto: conta lo spostamento netto; provato |
 | Prima dello sblocco (Direct Boot) | 20 | Limite accettato |
 
 ## Analisi originale

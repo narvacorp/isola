@@ -18,6 +18,9 @@ import android.view.ViewConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlin.math.abs
 
 /** Widget di un'altra app ospitato nella home. */
@@ -34,6 +37,8 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
     private val manager by lazy { AppWidgetManager.getInstance(activity.applicationContext) }
     private val host by lazy { IsolaWidgetHost(activity.applicationContext) }
     private val views = mutableMapOf<Int, IsolaWidgetView>()
+    /** Letto da [view]: quando cambia, la home ridisegna i widget. */
+    private var generation by mutableIntStateOf(0)
     // In attesa di consenso o configurazione: sopravvive alla ricreazione della schermata.
     private var pending = AppWidgetManager.INVALID_APPWIDGET_ID
 
@@ -56,7 +61,9 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
 
     fun start() {
         // App aggiornate o disinstallate mentre la home era coperta: la vista vecchia non vale piu.
-        views.keys.filter { runCatching { manager.getAppWidgetInfo(it) }.getOrNull() == null }.forEach(views::remove)
+        val gone = views.keys.filter { runCatching { manager.getAppWidgetInfo(it) }.getOrNull() == null }
+        gone.forEach(views::remove)
+        if (gone.isNotEmpty()) generation++
         listen(attempt = 0)
     }
 
@@ -128,7 +135,7 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
     }
 
     /** null se l'app del widget e stata disinstallata o il widget non si lascia creare. */
-    fun view(id: Int): AppWidgetHostView? = views[id] ?: runCatching {
+    fun view(id: Int): AppWidgetHostView? = views[id].takeIf { generation >= 0 } ?: runCatching {
         manager.getAppWidgetInfo(id)?.let { info ->
             (host.createView(activity.applicationContext, id, info) as IsolaWidgetView).also {
                 it.setPadding(0, 0, 0, 0)

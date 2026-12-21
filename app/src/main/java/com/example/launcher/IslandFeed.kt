@@ -10,6 +10,16 @@ import com.example.ui.theme.SolarAmber
 internal const val MUSIC_ID = "music"
 internal const val BATTERY_ID = "battery"
 
+/** Un messaggio nuovo merita di tornare; un avanzamento o una navigazione cambiano testo di continuo e resterebbero tra i piedi. */
+internal val Kind.returnsWhenUpdated: Boolean
+    get() = this != Kind.PROGRESS && this != Kind.NAVIGATION && this != Kind.TIMER
+
+/** Toglie dalle voci nascoste le notifiche che non esistono piu. */
+internal fun stillDismissed(dismissed: Set<String>, items: List<LiveNotification>): Set<String> {
+    val alive = items.mapTo(mutableSetOf(MUSIC_ID, BATTERY_ID)) { it.key }
+    return dismissed.filterTo(mutableSetOf()) { it in alive }
+}
+
 /**
  * Decide cosa merita la Island e in che ordine. Messaggi e avvisi compaiono solo se appena arrivati ([fresh]);
  * chiamate, timer, navigazione e avanzamenti restano finche esistono.

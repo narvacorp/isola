@@ -8,6 +8,8 @@ import com.example.launcher.LiveNotification.Kind
 import com.example.launcher.MUSIC_ID
 import com.example.launcher.buildIslandActivities
 import com.example.launcher.live.NowPlaying
+import com.example.launcher.returnsWhenUpdated
+import com.example.launcher.stillDismissed
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -59,6 +61,12 @@ class IslandFeedTest {
     @Test fun chiamataInArrivoPrimaDellAttivitaPromossa() {
         val items = listOf(note(Kind.TIMER), note(Kind.CALL_INCOMING))
         assertEquals(listOf("CALL_INCOMING", "TIMER"), build(items, promoted = "TIMER"))
+    }
+
+    @Test fun nascosteSoloFincheEsistono() {
+        val hidden = setOf("TIMER", "PROGRESS", MUSIC_ID)
+        assertEquals(setOf("TIMER", MUSIC_ID), stillDismissed(hidden, listOf(note(Kind.TIMER))))
+        assertEquals(setOf(Kind.PROGRESS, Kind.NAVIGATION, Kind.TIMER), Kind.entries.filterNot { it.returnsWhenUpdated }.toSet())
     }
 
     @Test fun musicaInPausaPerUltima() {

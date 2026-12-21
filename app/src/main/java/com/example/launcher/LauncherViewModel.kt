@@ -336,13 +336,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 _fresh.value = emptySet()
                 return@collect
             }
+            // Le app riusano gli stessi identificativi: finito un timer, il prossimo deve ricomparire.
+            _dismissed.update { stillDismissed(it, items) }
             val signatures = items.associateBy { "${it.key}\u0000${it.title}\u0000${it.text}" }
             val before = known
             known = signatures.keys
             if (before == null) return@collect
             for ((signature, item) in signatures) {
                 if (signature in before) continue
-                _dismissed.update { it - item.key }
+                if (item.kind.returnsWhenUpdated) _dismissed.update { it - item.key }
                 if (item.kind != Kind.MESSAGE && item.kind != Kind.ALERT && item.kind != Kind.CALL_INCOMING) continue
                 // A home nascosta parlano gia le notifiche: qui non si avvia nulla.
                 if (!visible) continue

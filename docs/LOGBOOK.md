@@ -4,7 +4,7 @@
 
 - **Punto di partenza** (build di prova, a riposo, isola chiusa): 404 fotogrammi in 5 s, circa 18% di un core, 284 MB. Musica, meteo, risposte e chiamate simulate.
 - **Primo passo** (`fe02e0e`): 0 fotogrammi in 5 s a riposo; Island spostata sul foro.
-- **Sera:** integrate le correzioni del primo audit; contatori, forma delle icone, notizie, widget 3B Meteo. Avvocato del diavolo, premortem e FMECA in `FMECA.md`: 14 guasti corretti, 1 in parte, 2 rinviati, 1 accettato.
-- **Isola launcher predefinito.** Provati sul Motorola: tasto e gesto Home, Indietro, recenti, processo ucciso, arresti ripetuti con home di emergenza, timer con comandi dalla Island.
+- **Sera:** integrate le correzioni del primo audit; contatori, forma delle icone, notizie, widget 3B Meteo. Avvocato del diavolo, premortem e FMECA in `FMECA.md`: 15 guasti corretti (uno con una parte rinviata), 1 in parte, 1 rinviato, 1 accettato.
+- **Isola launcher predefinito.** Provati sul Motorola: tasto e gesto Home, Indietro, recenti, processo ucciso, arresti ripetuti, timer con comandi dalla Island. Dopo due arresti Android chiede quale Home usare; scegliendo Isola compare la home di emergenza, da cui si torna anche al launcher Motorola.
 - **Misure** (build `personal`, a riposo, con widget e notifiche): 0 fotogrammi in 5 s; memoria 175-207 MB (138 prima di widget e notizie); 60 ms per ricomparire dopo la chiusura del processo.
 - **Non ancora provati:** riavvio reale con primo sblocco, chiamata vera, risposta a un messaggio vero, consumo su una giornata.
