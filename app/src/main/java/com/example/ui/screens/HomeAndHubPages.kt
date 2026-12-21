@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -177,7 +176,6 @@ fun HomeMainPage(
     onSetIconCorner: (Int) -> Unit = {},
     onSelectWallpaper: (WallpaperPreset) -> Unit = {},
     onPickPhoto: () -> Unit = {},
-    onSetTintedIcons: (Boolean) -> Unit = {},
 ) {
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
@@ -284,14 +282,6 @@ fun HomeMainPage(
                                 Spacer(Modifier.width(6.dp))
                                 Text(name, color = ink, fontSize = 12.sp, maxLines = 1)
                             }
-                        }
-                    }
-                    val tinted = state.prefs.tintedIcons
-                    Surface(onClick = { onSetTintedIcons(!tinted) }, shape = RoundedCornerShape(18.dp),
-                        color = if (tinted) glass.accentCyan else glass.fillStrong, modifier = Modifier.size(48.dp).testTag("icon_tint")) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Palette, if (tinted) "Icone a colori originali" else "Icone in tinta con lo sfondo",
-                                tint = if (tinted) Color(0xFF041C2B) else Color.White)
                         }
                     }
                 }

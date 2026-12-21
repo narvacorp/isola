@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.LocalIconTint
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -143,7 +142,7 @@ private fun AppCell(
         .combinedClickable(onClick = { onLaunch(app, null) }, onLongClick = { onMenu(app) })
         .semantics { contentDescription = app.label },
 ) {
-    app.icon?.let { Image(it, null, Modifier.fillMaxSize(), colorFilter = LocalIconTint.current) }
+    app.icon?.let { Image(it, null, Modifier.fillMaxSize()) }
 }
 
 @Composable
@@ -154,7 +153,7 @@ private fun MoreCell(apps: List<AppEntry>, corner: Int, modifier: Modifier) = Co
     for (pair in apps.take(4).chunked(2)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
             for (app in pair) Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(corner))) {
-                app.icon?.let { Image(it, null, Modifier.fillMaxSize(), colorFilter = LocalIconTint.current) }
+                app.icon?.let { Image(it, null, Modifier.fillMaxSize()) }
             }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }

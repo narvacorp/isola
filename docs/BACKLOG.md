@@ -24,7 +24,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-23 | Nomi delle app: mostra o nascondi solo in home | Android 17 | S | P2 | da fare (oggi è un'unica scelta) |
 | I-24 | Scorciatoie delle app dentro la ricerca | Pixel | M | P2 | da fare |
 | I-25 | Cartelle trascinando un'app sull'altra, nome proposto dal catalogo | iOS e Pixel | M | P2 | da fare |
-| I-26 | Icone monocromatiche tinte dallo sfondo | iOS e Pixel | M | P2 | fatto: due toni, interruttore nel menu della home |
+| I-26 | Icone monocromatiche tinte dallo sfondo | iOS e Pixel | M | P2 | scartato: provate sul telefono, non piacciono (21/12) |
 | I-27 | Pile di widget, scorrimento solo manuale | iOS, Smart Stack | M | P2 | da fare |
 | I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | da fare |
 | I-29 | Island in orizzontale | iOS 27 | S | P2 | da fare |

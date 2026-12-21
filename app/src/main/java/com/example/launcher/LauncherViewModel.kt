@@ -903,8 +903,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setEnabledThematicPages(next) }
     }
 
-    fun setTintedIcons(enabled: Boolean) {
-        viewModelScope.launch { prefsRepo.setTintedIcons(enabled) }
+    fun setNightDim(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setNightDim(enabled) }
     }
 
     fun setAppCategory(app: AppEntry, category: AppCategory) {

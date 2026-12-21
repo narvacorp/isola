@@ -1,9 +1,6 @@
 package com.example
 
-import androidx.compose.runtime.CompositionLocalProvider
-import com.example.ui.theme.LocalIconTint
-import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.iconTint
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.Intent
@@ -186,9 +183,8 @@ class MainActivity : ComponentActivity() {
                 preset = uiState.prefs.wallpaperPreset,
                 customUri = uiState.prefs.customWallpaperUri,
             )
-            val tint = remember(uiState.prefs.tintedIcons, accent) { if (uiState.prefs.tintedIcons) iconTint(accent ?: AuroraCyan) else null }
             IsolaLauncherTheme(darkTheme = uiState.prefs.darkTheme, accent = accent) {
-                CompositionLocalProvider(LocalIconTint provides tint) { IsolaLauncherRoot(
+                IsolaLauncherRoot(
                     state = uiState,
                     viewModel = viewModel,
                     homePresses = homePresses.intValue,
@@ -200,7 +196,7 @@ class MainActivity : ComponentActivity() {
                         systemWidgets.start()
                     },
                     onRequestDefaultLauncher = ::requestDefaultLauncher,
-                ) }
+                )
             }
         }
     }
@@ -347,6 +343,7 @@ private fun IsolaLauncherRoot(
             preset = state.prefs.wallpaperPreset,
             customUri = state.prefs.customWallpaperUri,
             darkTheme = state.prefs.darkTheme,
+            dimmed = state.prefs.nightDim && isSystemInDarkTheme(),
         )
 
         if (!state.prefs.systemStatusBar) {
@@ -434,7 +431,6 @@ private fun IsolaLauncherRoot(
                         onSetIconCorner = viewModel::setIconCornerPercent,
                         onSelectWallpaper = { viewModel.setWallpaper(it) },
                         onPickPhoto = pickPhoto,
-                        onSetTintedIcons = viewModel::setTintedIcons,
                         systemWidgets = {
                             if (widgetsSuspended) SuspendedWidgets(onResumeWidgets) else SystemWidgetBoard(
                                 widgets = state.prefs.systemWidgets,
@@ -774,6 +770,7 @@ private fun IsolaLauncherRoot(
                 onSetHomeAuto = viewModel::setHomeAuto,
                 onSetSystemStatusBar = viewModel::setSystemStatusBar,
                 onSetInstantSearch = viewModel::setInstantSearch,
+                onSetNightDim = viewModel::setNightDim,
                 onExportConfig = viewModel::exportConfig,
                 onImportConfig = viewModel::importConfig,
                 onSetWallpaperAccent = viewModel::setWallpaperAccent,

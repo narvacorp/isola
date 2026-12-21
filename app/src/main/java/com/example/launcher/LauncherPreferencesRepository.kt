@@ -56,14 +56,14 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val HUB_WIDGETS = stringPreferencesKey("hub_widgets")
         val REMINDERS = stringPreferencesKey("reminders")
         val INSTANT_SEARCH = booleanPreferencesKey("instant_search")
-        val TINTED_ICONS = booleanPreferencesKey("tinted_icons")
+        val NIGHT_DIM = booleanPreferencesKey("night_dim")
         val APP_CATEGORIES = stringPreferencesKey("app_categories")
 
         val TEXTS = listOf(WALLPAPER, DOCK_PACKAGES, HOME_APPS, HOME_PINNED, HOME_HIDDEN, WEATHER_CITY,
             ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES).associateBy { it.name }
         val NUMBERS = listOf(GRID_COLUMNS, ICON_CORNER, EDGE_SAFE_MARGIN, DOCK_HEIGHT_DP, DOCK_BOTTOM_OFFSET_DP).associateBy { it.name }
         val SWITCHES = listOf(SHOW_LABELS, DARK_THEME, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
-            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, TINTED_ICONS).associateBy { it.name }
+            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM).associateBy { it.name }
     }
 
     val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data
@@ -84,7 +84,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
 
         return LauncherPrefs(
             instantSearch = prefs[Keys.INSTANT_SEARCH] ?: true,
-            tintedIcons = prefs[Keys.TINTED_ICONS] ?: false,
+            nightDim = prefs[Keys.NIGHT_DIM] ?: true,
             categories = CategoryChoices.decode(prefs[Keys.APP_CATEGORIES]),
             wallpaperPreset = wallpaper,
             customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI].orEmpty(),
@@ -159,7 +159,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         }.getOrDefault(false)
     }
 
-    suspend fun setTintedIcons(enabled: Boolean): Boolean = edit { it[Keys.TINTED_ICONS] = enabled }
+    suspend fun setNightDim(enabled: Boolean): Boolean = edit { it[Keys.NIGHT_DIM] = enabled }
 
     suspend fun setCategory(packageName: String, category: AppCategory): Boolean = edit {
         it[Keys.APP_CATEGORIES] = CategoryChoices.encode(CategoryChoices.decode(it[Keys.APP_CATEGORIES]) + (packageName to category))

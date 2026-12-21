@@ -424,6 +424,7 @@ fun SettingsBottomSheet(
     onSetHomeAuto: (Boolean) -> Unit,
     onSetSystemStatusBar: (Boolean) -> Unit,
     onSetInstantSearch: (Boolean) -> Unit,
+    onSetNightDim: (Boolean) -> Unit,
     onExportConfig: (Uri) -> Unit,
     onImportConfig: (Uri) -> Unit,
     onSetWallpaperAccent: (Boolean) -> Unit,
@@ -691,6 +692,7 @@ fun SettingsBottomSheet(
             SettingSwitchRow("Tema scuro vetro", state.prefs.darkTheme, onSetDarkTheme)
             SettingSwitchRow("Home con le app più usate", state.prefs.homeAuto, onSetHomeAuto)
             SettingSwitchRow("Tastiera subito nell'elenco app", state.prefs.instantSearch, onSetInstantSearch)
+            SettingSwitchRow("Sfondo più scuro di notte", state.prefs.nightDim, onSetNightDim)
             SettingSwitchRow("Colori dallo sfondo", state.prefs.wallpaperAccent, onSetWallpaperAccent)
             ActionSettingCard(
                 title = "Meteo",

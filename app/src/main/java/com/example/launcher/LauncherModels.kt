@@ -143,8 +143,8 @@ enum class ThematicPage(val id: String, val label: String, val subtitle: String)
 
 @Immutable
 data class LauncherPrefs(
-    /** Icone delle app in due toni del colore dello sfondo. */
-    val tintedIcons: Boolean = false,
+    /** Sfondo attenuato quando il telefono e nel tema scuro; icone e widget restano pieni. */
+    val nightDim: Boolean = true,
     /** Raccolte scelte a mano, per pacchetto. */
     val categories: Map<String, AppCategory> = emptyMap(),
     /** Elenco app con la tastiera gia aperta. */

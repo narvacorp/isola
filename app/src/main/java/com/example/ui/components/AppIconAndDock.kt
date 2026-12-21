@@ -1,6 +1,7 @@
 package com.example.ui.components
 
-import com.example.ui.theme.LocalIconTint
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.tween
 import android.graphics.Rect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -73,9 +74,11 @@ fun WallpaperBackdrop(
     preset: WallpaperPreset,
     customUri: String,
     darkTheme: Boolean,
+    dimmed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    val dim by animateFloatAsState(if (dimmed) 0.5f else 0f, tween(800), label = "nightDim")
+    Box(modifier = modifier.fillMaxSize().drawWithContent { drawContent(); if (dim > 0f) drawRect(Color.Black, alpha = dim) }) {
         if (preset == WallpaperPreset.CUSTOM && customUri.isNotBlank()) {
             AsyncImage(
                 model = customUri,
@@ -172,7 +175,7 @@ fun AppIconTile(
                 contentAlignment = Alignment.Center,
             ) {
                 if (app.icon != null) {
-                    Image(app.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = LocalIconTint.current)
+                    Image(app.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 } else {
                     Icon(Icons.Rounded.Android, null, Modifier.size(iconSize * 0.55f), tint = Color.White)
                 }
