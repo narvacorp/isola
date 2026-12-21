@@ -55,6 +55,12 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
 import com.example.launcher.apps.byUsage
@@ -88,6 +94,7 @@ fun SwipeAppDrawerOverlay(
     onSearchGoogle: (String) -> Unit,
     modifier: Modifier = Modifier,
     initialCategory: AppCategory? = null,
+    newsContent: @Composable () -> Unit = {},
 ) {
     if (!visible) return
     BackHandler(onBack = onDismiss)
@@ -98,6 +105,7 @@ fun SwipeAppDrawerOverlay(
     val edgePad = edgeSafeMarginDp.dp
     var query by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    var showNews by remember { mutableStateOf(false) }
     var category by remember(initialCategory) { mutableStateOf(initialCategory) }
     val inCategory = remember(apps, category) { if (category == null) apps else apps.filter { it.category == category } }
     val filtered = remember(inCategory, query, usageRanking) { search(inCategory, query, usageRanking) }
@@ -176,7 +184,7 @@ fun SwipeAppDrawerOverlay(
         val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
         Column(Modifier.fillMaxSize().graphicsLayer { translationY = dragOffset }
             .statusBarsPadding().padding(top = 48.dp).clip(shape).background(Color(0xFA0A0E19))
-            .border(1.dp, glass.border, shape).navigationBarsPadding().testTag("swipe_app_drawer")) {
+            .border(1.dp, glass.border, shape).navigationBarsPadding().imePadding().testTag("swipe_app_drawer")) {
             Column(Modifier.fillMaxWidth().draggable(
                 state = rememberDraggableState { amount -> dragOffset = (dragOffset + amount).coerceIn(0f, heightPx) },
                 orientation = Orientation.Vertical, onDragStopped = { settle(it) },
@@ -186,9 +194,14 @@ fun SwipeAppDrawerOverlay(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text(category?.label ?: "Tutte le app", fontFamily = DisplayFontFamily, fontSize = 24.sp,
-                            color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("${filtered.size} app", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                        if (category == null) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                            DrawerTab("App", !showNews) { showNews = false }
+                            DrawerTab("Notizie", showNews) { showNews = true }
+                        } else {
+                            Text(category!!.label, fontFamily = DisplayFontFamily, fontSize = 24.sp,
+                                color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("${filtered.size} app", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                        }
                     }
                     if (category != null) TextButton(onClick = { category = null }) {
                         Text("Mostra tutte", color = glass.accentCyan)
@@ -198,36 +211,10 @@ fun SwipeAppDrawerOverlay(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = edgePad).heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(22.dp)).background(glass.fillStrong).padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, tint = glass.accentCyan)
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Cerca tra le app installate…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
-                    BasicTextField(query, { query = it }, singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(glass.accentCyan),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = {
-                            val first = firstRow?.apps?.firstOrNull()
-                            if (first != null) {
-                                val bounds = iconBounds[first.uniqueKey]?.takeIf {
-                                    listState.layoutInfo.visibleItemsInfo.any { item -> item.key == firstRow?.key }
-                                }
-                                onLaunchApp(first, bounds)
-                            } else if (query.isNotBlank()) onSearchGoogle(query)
-                        }),
-                        decorationBox = { inner ->
-                            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Cerca app" }.testTag("drawer_search_input"))
-                }
-                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                    Icon(Icons.Rounded.Clear, "Cancella ricerca", tint = Color.White)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            if (filtered.isEmpty()) {
+            if (showNews) {
+                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
+                    .padding(horizontal = edgePad).padding(bottom = 24.dp)) { newsContent() }
+            } else if (filtered.isEmpty()) {
                 Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
                     Icon(Icons.Rounded.Search, null, tint = glass.accentCyan, modifier = Modifier.size(36.dp))
@@ -300,7 +287,48 @@ fun SwipeAppDrawerOverlay(
                     }
                 }
             }
+            if (!showNews) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = edgePad).heightIn(min = 52.dp)
+                    .clip(RoundedCornerShape(22.dp)).background(glass.fillStrong).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search, null, tint = glass.accentCyan)
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text("Cerca tra le app installate…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+                        BasicTextField(query, { query = it }, singleLine = true,
+                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(glass.accentCyan),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                val first = firstRow?.apps?.firstOrNull()
+                                if (first != null) {
+                                    val bounds = iconBounds[first.uniqueKey]?.takeIf {
+                                        listState.layoutInfo.visibleItemsInfo.any { item -> item.key == firstRow?.key }
+                                    }
+                                    onLaunchApp(first, bounds)
+                                } else if (query.isNotBlank()) onSearchGoogle(query)
+                            }),
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Cerca app" }.testTag("drawer_search_input"))
+                    }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Rounded.Clear, "Cancella ricerca", tint = Color.White)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun DrawerTab(label: String, active: Boolean, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab, onClick = onClick).semantics { selected = active },
+        contentAlignment = Alignment.Center) {
+        Text(label, fontFamily = DisplayFontFamily, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+            color = Color.White.copy(alpha = if (active) 1f else 0.45f))
     }
 }
 

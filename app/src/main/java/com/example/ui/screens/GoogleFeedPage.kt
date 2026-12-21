@@ -100,6 +100,7 @@ fun GoogleFeedPage(
     onOpenLens: () -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
+    newsContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val glass = IsolaTheme.glass
@@ -213,7 +214,7 @@ fun GoogleFeedPage(
                         fontFamily = DisplayFontFamily,
                     )
                     Text(
-                        text = "Ricerca e Discover",
+                        text = "Ricerca e notizie",
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 12.sp,
                     )
@@ -231,7 +232,7 @@ fun GoogleFeedPage(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        text = "Apri Feed",
+                        text = "Discover",
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -388,6 +389,16 @@ fun GoogleFeedPage(
                     }
                 }
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Notizie da Google News",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            newsContent()
         }
 
         // Google Services & Discover shortcuts grid

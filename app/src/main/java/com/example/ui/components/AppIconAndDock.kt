@@ -233,12 +233,6 @@ fun FloatingGlassDock(
     var draggingKey by remember { mutableStateOf<String?>(null) }
     var dragX by remember { mutableFloatStateOf(0f) }
     val centers = remember { mutableMapOf<String, Float>() }
-    // Niente bordo: una velatura che passa dall'accento dello sfondo al viola.
-    val dockBrush = remember(glass) {
-        Brush.linearGradient(listOf(
-            glass.accentCyan.copy(alpha = 0.40f), glass.accentViolet.copy(alpha = 0.40f), glass.accentCyan.copy(alpha = 0.22f),
-        ))
-    }
     val shape = RoundedCornerShape((dockHeightDp * 0.42f).coerceIn(24f, 38f).dp)
 
     Column(modifier.fillMaxWidth().navigationBarsPadding()
@@ -275,8 +269,8 @@ fun FloatingGlassDock(
             BoxWithConstraints(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
                 val iconSize = minOf(56.dp, (dockHeightDp - 12).dp, (maxWidth - 16.dp) / slots - 4.dp).coerceAtLeast(32.dp)
                 Row(Modifier.fillMaxWidth().height(dockHeightDp.dp).clip(shape)
-                    .background(dockBrush)
-                    .then(if (isEditMode) Modifier.border(1.dp, glass.accentCyan.copy(alpha = 0.5f), shape) else Modifier)
+                    // Trasparente: si vede solo mentre la si modifica.
+                    .then(if (isEditMode) Modifier.background(glass.dockFill).border(1.dp, glass.accentCyan.copy(alpha = 0.5f), shape) else Modifier)
                     .padding(horizontal = 8.dp).testTag("launcher_dock"),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     repeat(slots) { slot ->

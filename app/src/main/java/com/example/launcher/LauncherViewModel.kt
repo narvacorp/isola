@@ -20,6 +20,9 @@ import com.example.launcher.live.City
 import com.example.launcher.live.MediaSessionController
 import com.example.launcher.live.NowPlaying
 import com.example.launcher.live.Weather
+import com.example.launcher.live.NewsRepository
+import com.example.launcher.live.NewsState
+import com.example.launcher.live.NewsTopic
 import com.example.launcher.live.WeatherRepository
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.EmeraldMint
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -95,6 +99,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val hardware = DeviceHardwareController(application)
     private val media = MediaSessionController(application)
     private val weatherRepo = WeatherRepository(application)
+    private val newsRepo = NewsRepository(application)
+    private val _news = MutableStateFlow(NewsState())
+    val news: StateFlow<NewsState> = _news.asStateFlow()
+    private var newsJob: Job? = null
 
     private val _prefs = MutableStateFlow(LauncherPrefs())
     private val _prefsLoaded = MutableStateFlow(false)
@@ -488,6 +496,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }.isSuccess
 
     // ---- Meteo ----
+
+    /** Chiamata solo quando la sezione notizie e sullo schermo: nessun aggiornamento in sottofondo. */
+    fun showNews(topic: NewsTopic) {
+        if (newsJob?.isActive == true && _news.value.topic == topic) return
+        newsJob?.cancel()
+        newsJob = viewModelScope.launch {
+            val items = if (_news.value.topic == topic && _news.value.items.isNotEmpty()) _news.value.items else {
+                _news.value = NewsState(topic, loading = true)
+                newsRepo.cached(topic)
+            }
+            if (items.isNotEmpty() && !newsRepo.isStale(topic)) {
+                _news.value = NewsState(topic, items)
+                return@launch
+            }
+            _news.value = NewsState(topic, items, loading = true)
+            newsRepo.fetch(topic)
+                .onSuccess { _news.value = NewsState(topic, it) }
+                .onFailure { _news.value = NewsState(topic, items, failed = true) }
+        }
+    }
 
     private fun refreshWeather() {
         if (weatherJob?.isActive == true && _weather.value?.city == _prefs.value.weatherCity) return

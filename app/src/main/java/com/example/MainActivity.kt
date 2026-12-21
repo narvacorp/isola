@@ -77,6 +77,7 @@ import com.example.launcher.LauncherViewModel
 import com.example.launcher.ThematicPage
 import com.example.launcher.WidgetBoardTarget
 import com.example.ui.components.FloatingGlassDock
+import com.example.ui.components.NewsFeed
 import com.example.ui.components.WallpaperBackdrop
 import com.example.ui.island.DynamicIslandOverlay
 import com.example.ui.island.IslandStatusStrip
@@ -222,6 +223,10 @@ private fun IsolaLauncherRoot(
         onRemoveWidget = { viewModel.removeWidget(target, it) },
         onMoveWidget = { id, delta -> viewModel.moveWidget(target, id, delta) },
     )
+    val newsContent: @Composable () -> Unit = {
+        val news by viewModel.news.collectAsStateWithLifecycle()
+        NewsFeed(news, viewModel::showNews, onOpen = { viewModel.openGoogleService(null, it.link, "Notizie") })
+    }
     val homeActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HOME) }
     val hubActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HUB) }
     val islandGeometry = rememberIslandGeometry()
@@ -255,7 +260,7 @@ private fun IsolaLauncherRoot(
                 notificationCount = state.badges.values.sum(),
                 modifier = Modifier
                     .zIndex(20f)
-                    .graphicsLayer { alpha = if (state.isIslandExpanded) 0f else 1f },
+                    .graphicsLayer { alpha = if (state.isIslandExpanded || state.appMenu != null || state.citySearch != null) 0f else 1f },
             )
         }
 
@@ -281,6 +286,7 @@ private fun IsolaLauncherRoot(
                         onOpenLens = viewModel::openGoogleLens,
                         onOpenDiscover = viewModel::openGoogleDiscover,
                         onOpenService = viewModel::openGoogleService,
+                        newsContent = newsContent,
                     )
                     LauncherPage.HOME -> HomeMainPage(
                         state = state,
@@ -499,6 +505,7 @@ private fun IsolaLauncherRoot(
             onDismiss = { viewModel.setAppDrawerOpen(false) },
             usageRanking = state.usageRanking,
             initialCategory = state.drawerCategory,
+            newsContent = newsContent,
             onLaunchApp = { app, bounds ->
                 viewModel.launchApp(app, bounds)
                 viewModel.setAppDrawerOpen(false)
