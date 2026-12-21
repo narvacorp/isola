@@ -78,6 +78,8 @@ data class LauncherUiState(
     val isControlCenterOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val isAppDrawerOpen: Boolean = false,
+    /** Raccolta con cui aprire il cassetto; null = tutte le app. */
+    val drawerCategory: AppCategory? = null,
     val widgetPickerTarget: WidgetBoardTarget? = null,
     val editingDockSlot: Int? = null,
     val appMenu: AppMenuState? = null,
@@ -107,6 +109,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _isControlCenterOpen = MutableStateFlow(false)
     private val _isSettingsOpen = MutableStateFlow(false)
     private val _isAppDrawerOpen = MutableStateFlow(false)
+    private val _drawerCategory = MutableStateFlow<AppCategory?>(null)
     private val _widgetPickerTarget = MutableStateFlow<WidgetBoardTarget?>(null)
     private val _editingDockSlot = MutableStateFlow<Int?>(null)
     private val _appMenu = MutableStateFlow<AppMenuState?>(null)
@@ -169,11 +172,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private val panels = combine(
-        combine(_isEditMode, _isControlCenterOpen, _isSettingsOpen, _isAppDrawerOpen, _feedbackBanner) {
-                edit, control, settings, drawer, banner ->
+        combine(_isEditMode, _isControlCenterOpen, _isSettingsOpen,
+            combine(_isAppDrawerOpen, _drawerCategory, ::Pair), _feedbackBanner) {
+                edit, control, settings, (drawer, category), banner ->
             LauncherUiState(
                 isEditMode = edit, isControlCenterOpen = control, isSettingsOpen = settings,
-                isAppDrawerOpen = drawer, feedbackBanner = banner,
+                isAppDrawerOpen = drawer, drawerCategory = category, feedbackBanner = banner,
             )
         },
         _widgetPickerTarget, _editingDockSlot, _appMenu, _citySearch,
@@ -184,7 +188,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<LauncherUiState> = combine(content, panels) { c, p ->
         c.copy(
             isEditMode = p.isEditMode, isControlCenterOpen = p.isControlCenterOpen,
-            isSettingsOpen = p.isSettingsOpen, isAppDrawerOpen = p.isAppDrawerOpen,
+            isSettingsOpen = p.isSettingsOpen, isAppDrawerOpen = p.isAppDrawerOpen, drawerCategory = p.drawerCategory,
             feedbackBanner = p.feedbackBanner, widgetPickerTarget = p.widgetPickerTarget,
             editingDockSlot = p.editingDockSlot, appMenu = p.appMenu, citySearch = p.citySearch,
         )
@@ -214,7 +218,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val usageGranted = phoneUsage.isGranted()
         val justGranted = usageGranted && !_usageAccessGranted.value
         _usageAccessGranted.value = usageGranted
-        refreshHomeApps(force = justGranted)
+        refreshHomeApps(force = justGranted, fromScratch = justGranted)
         refreshWeather()
     }
 
@@ -264,7 +268,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var homeRefreshedAt = 0L
 
     /** Al massimo ogni 12 ore, salvo cambi espliciti: la memoria visiva conta piu della classifica del momento. */
-    private fun refreshHomeApps(force: Boolean = false) {
+    private fun refreshHomeApps(force: Boolean = false, fromScratch: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
         if (!force && homeRefreshedAt != 0L && now - homeRefreshedAt < 12 * 60 * 60 * 1000L) return
         homeRefreshedAt = now
@@ -280,7 +284,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 apps.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.uniqueKey
             }
             val keys = refreshHome(
-                current = prefs.homeApps.orEmpty(),
+                current = if (fromScratch) emptyList() else prefs.homeApps.orEmpty(),
                 ranking = byPhone + fallback,
                 available = apps.mapTo(mutableSetOf()) { it.uniqueKey },
                 dock = prefs.dockPackages.orEmpty().toSet(),
@@ -459,6 +463,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!startSystem(Intent(action))) showFeedback("Schermata non disponibile su questo telefono")
     }
 
+    /** Apre la tendina di sistema: gesto standard dei launcher, senza API pubblica. */
+    @Suppress("WrongConstant")
+    fun openNotificationShade() {
+        runCatching {
+            val service = getApplication<Application>().getSystemService("statusbar")
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(service)
+        }.onFailure { showFeedback("Scorri dal bordo superiore per le notifiche") }
+    }
+
     private fun startSystem(intent: Intent): Boolean = runCatching {
         getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess
@@ -574,9 +587,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val current = _prefs.value.dockPackages.orEmpty()
         val key = app.uniqueKey
         when {
-            key in current -> viewModelScope.launch { prefsRepo.setDockPackages(current - key) }
+            key in current -> saveDock(current - key)
             current.size >= DOCK_SLOTS -> showFeedback("Dock pieno: togli prima un'app")
-            else -> viewModelScope.launch { prefsRepo.setDockPackages(current + key) }
+            else -> saveDock(current + key)
         }
     }
 
@@ -602,7 +615,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val list = _prefs.value.dockPackages.orEmpty().filter { it != key }.toMutableList()
         if (slotIndex in list.indices) list[slotIndex] = key else list.add(key)
         _editingDockSlot.value = null
-        viewModelScope.launch { prefsRepo.setDockPackages(list.take(DOCK_SLOTS)) }
+        saveDock(list.take(DOCK_SLOTS))
+    }
+
+    private fun saveDock(keys: List<String>) {
+        viewModelScope.launch {
+            prefsRepo.setDockPackages(keys)
+            refreshHomeApps(force = true)
+        }
     }
 
     // ---- Google Section Actions (Pixel / Motorola style) ----
@@ -742,7 +762,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun setAppDrawerOpen(open: Boolean) {
+    fun setAppDrawerOpen(open: Boolean, category: AppCategory? = null) {
+        if (open) _drawerCategory.value = category
         _isAppDrawerOpen.value = open
         if (open) {
             _isControlCenterOpen.value = false

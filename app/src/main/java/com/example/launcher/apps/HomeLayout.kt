@@ -9,6 +9,7 @@ import com.example.launcher.AppEntry
 
 const val HOME_ROWS = 3
 const val DOCK_SLOTS = 5
+private const val SLACK = 3
 
 /**
  * Aggiorna le app della home senza rimescolarle: chi resta conserva il posto, i nuovi ingressi riempiono i vuoti.
@@ -26,14 +27,22 @@ fun refreshHome(
     val eligible = ranking.distinct().filter { it in available && it !in dock && it !in hidden && it !in pinned }
     val keptPins = pinned.filter { it in available && it !in dock }.take(capacity)
     val free = capacity - keptPins.size
-    val safe = eligible.take(free + 3).toSet()
-    val stay = current.filter { it in safe }.sortedBy(eligible::indexOf).take(free)
-    val chosen = (stay + eligible.filter { it !in stay }).take(free).toSet() + keptPins
+    // Le piu usate entrano sempre; la tolleranza riguarda soltanto gli ultimi posti.
+    val certain = eligible.take((free - SLACK).coerceAtLeast(0))
+    val safe = eligible.take(free + SLACK).toSet()
+    val stay = current.distinct().filter { it in safe }.sortedBy(eligible::indexOf)
+    val chosen = (certain + stay + eligible).distinct().take(free).toSet() + keptPins
     val incoming = ArrayDeque((keptPins + eligible).filter { it in chosen && it !in current })
-    val placed = current.take(capacity).mapNotNull { key ->
+    val placed = current.distinct().take(capacity).mapNotNull { key ->
         if (key in chosen) key else incoming.removeFirstOrNull()
     }
     return (placed + current.filter { it in chosen } + incoming).distinct().take(capacity)
+}
+
+/** Le app piu usate davanti; le altre restano in ordine alfabetico. */
+fun List<AppEntry>.byUsage(ranking: List<String>): List<AppEntry> {
+    val rank = ranking.withIndex().associate { it.value to it.index }
+    return sortedBy { rank[it.uniqueKey] ?: Int.MAX_VALUE }
 }
 
 /** Uso reale del telefono negli ultimi 30 giorni. Richiede l'Accesso ai dati di utilizzo. */

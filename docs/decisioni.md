@@ -1,0 +1,13 @@
+# Decisioni
+
+**2026-12-21**
+
+1. **Niente dati simulati.** Se una fonte manca, la schermata lo dice. Nessun messaggio di successo senza esito reale.
+2. **Niente "pulizia RAM".** Chiudere le app in background peggiora batteria e velocità. Isola ottimizza sé stessa e porta alle schermate di sistema utili.
+3. **Barra di stato di Isola sulla home.** Con quella di sistema visibile Android intercetta i tocchi in alto e la Island non risponde (verificato sul telefono). Interruttore per tornare indietro.
+4. **Centro della Island** letto dal contorno della fotocamera pubblicato dal sistema (`config_frontBuiltInDisplayCutoutProtection`): il ritaglio dichiarato alle app non è centrato sul foro.
+5. **Timer affidato all'app Orologio:** suona anche a launcher chiuso.
+6. **Meteo da Open-Meteo**, solo per la città scelta a mano: nessun permesso di posizione.
+7. **App più usate** dall'Accesso ai dati di utilizzo, concesso a mano; i dati restano sul telefono. Aggiornamento al massimo ogni 12 ore, chi resta non cambia posto.
+8. **Ruoli:** Claude guida e verifica; Codex Sol implementa pacchetti delimitati; Codex Astra fa gli audit impegnativi (fino al 31/12/2026); Sonnet e Haiku per test e lavori meccanici.
+9. **Applicazione e firme di AI Studio** invariate: la build quotidiana è il tipo `personal`.

@@ -12,12 +12,20 @@ import com.example.ui.theme.SolarAmber
 
 enum class AppCategory(val label: String, val accent: Color) {
     COMMUNICATION("Comunicazione", EmeraldMint),
-    MEDIA("Media e Foto", DuskCoral),
-    PRODUCTIVITY("Produttività", AuroraCyan),
-    TOOLS("Strumenti", SolarAmber),
     SOCIAL("Social", IrisViolet),
+    AI("Intelligenza artificiale", AuroraCyan),
+    MEDIA("Musica, video e foto", DuskCoral),
+    PRODUCTIVITY("Lavoro e studio", Color(0xFF7FB2FF)),
+    FINANCE("Banca e pagamenti", Color(0xFF6FE3C1)),
+    PUBLIC_SERVICES("Servizi pubblici e utenze", Color(0xFF9FC3E8)),
+    TRAVEL("Viaggi e mobilità", SolarAmber),
+    SHOPPING("Acquisti e cibo", Color(0xFFFFA26B)),
+    HEALTH("Salute e sport", Color(0xFFFF8FA8)),
+    HOME_DEVICES("Casa e dispositivi", Color(0xFFB5E48C)),
+    NEWS("Notizie e meteo", Color(0xFF90CAF9)),
+    TOOLS("Strumenti", Color(0xFFC9D1E3)),
     GAMES("Giochi", Color(0xFFFF8F5E)),
-    OTHER("Altre App", Color(0xFF8EA1C7)),
+    OTHER("Altre app", Color(0xFF8EA1C7)),
 }
 
 @Immutable
@@ -120,6 +128,7 @@ enum class IslandType {
 }
 
 enum class ThematicPage(val id: String, val label: String, val subtitle: String) {
+    COLLECTIONS("collections", "Raccolte", "Tutte le app raggruppate per tema"),
     GOOGLE("google", "Google", "Ricerca, Voice, Lens e Discover"),
     AI_TOOLS("ai_tools", "Tool AI", "Assistenti e strumenti AI rapidi"),
     NEWS("news", "Notizie", "Testate italiane, tech e ricerca news"),
@@ -151,11 +160,7 @@ data class LauncherPrefs(
     val homeAuto: Boolean = true,
     val homePinned: Set<String> = emptySet(),
     val homeHidden: Set<String> = emptySet(),
-    val enabledThematicPages: Set<ThematicPage> = setOf(
-        ThematicPage.GOOGLE,
-        ThematicPage.AI_TOOLS,
-        ThematicPage.NEWS,
-    ),
+    val enabledThematicPages: Set<ThematicPage> = ThematicPage.entries.toSet(),
     val homeWidgets: List<WidgetItem> = defaultHomeWidgets(),
     val hubWidgets: List<WidgetItem> = defaultHubWidgets(),
     val reminders: List<ReminderItem> = defaultReminders(),

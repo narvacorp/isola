@@ -51,9 +51,20 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.LocalShipping
+import androidx.compose.material.icons.rounded.Downloading
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Timer
+import com.example.launcher.IslandActivity
+import com.example.launcher.IslandType
+import com.example.launcher.live.NowPlaying
+import com.example.ui.theme.IrisViolet
+import com.example.ui.theme.IslandObsidian
+import com.example.ui.theme.IslandRimGlow
+import com.example.ui.theme.rememberArtAccent
+import android.os.SystemClock
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -79,24 +90,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
-import com.example.launcher.IslandActivity
-import com.example.launcher.IslandType
-import com.example.launcher.MusicPlaybackState
-import com.example.launcher.MusicTrack
-import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.EmeraldMint
-import com.example.ui.theme.IrisViolet
-import com.example.ui.theme.IslandObsidian
-import com.example.ui.theme.IslandRimGlow
-import com.example.ui.theme.MonoFontFamily
 
 @Composable
 fun DynamicIslandOverlay(
@@ -104,8 +103,7 @@ fun DynamicIslandOverlay(
     isExpanded: Boolean,
     alwaysVisible: Boolean,
     hapticsEnabled: Boolean,
-    musicState: MusicPlaybackState,
-    currentTrack: MusicTrack,
+    nowPlaying: NowPlaying?,
     onToggleExpand: () -> Unit,
     onCollapse: () -> Unit,
     onCycleActivity: (Boolean) -> Unit,
@@ -114,17 +112,18 @@ fun DynamicIslandOverlay(
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrev: () -> Unit,
-    onSeekMusic: (Float) -> Unit,
-    onToggleTimerPause: () -> Unit,
-    onAddMinuteTimer: () -> Unit,
+    onSeekMusic: (Long) -> Unit,
     onReplyMessage: (String, String) -> Unit,
     onAnswerCall: (String) -> Unit,
+    onEndCall: (String) -> Unit,
     onOpenActivity: (IslandActivity) -> Unit,
     geometry: IslandGeometry,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val primary = activities.firstOrNull()
+    // La musica prende i colori della copertina.
+    val artAccent = rememberArtAccent(nowPlaying?.art, IrisViolet)
+    val primary = activities.firstOrNull()?.let { if (it.type == IslandType.MUSIC) it.copy(accent = artAccent) else it }
     val secondary = activities.getOrNull(1)
     val shouldShow = alwaysVisible || primary != null
 
@@ -134,7 +133,7 @@ fun DynamicIslandOverlay(
         else -> geometry.holeWidth + 62.dp
     }
     val targetHeight = when {
-        isExpanded && primary != null -> expandedHeightFor(primary.type) + geometry.statusBarHeight - geometry.compactTop
+        isExpanded && primary != null -> expandedHeightFor(primary) + geometry.statusBarHeight - geometry.compactTop
         primary != null -> IslandGeometry.COMPACT_HEIGHT
         else -> IslandGeometry.COMPACT_HEIGHT - 4.dp
     }
@@ -288,23 +287,19 @@ fun DynamicIslandOverlay(
                     ) { (expanded, _, _) ->
                         if (expanded && primary != null) {
                             DynamicIslandExpandedCard(
-                                topInset = geometry.statusBarHeight - geometry.compactTop,
                                 activity = primary,
                                 totalCount = activities.size,
-                                musicState = musicState,
-                                currentTrack = currentTrack,
-                                onCycleNext = { onCycleActivity(true) },
-                                onCollapse = onCollapse,
+                                topInset = geometry.statusBarHeight - geometry.compactTop,
+                                nowPlaying = nowPlaying,
                                 onDismiss = { onDismiss(primary.id) },
                                 onPlayPause = onPlayPause,
                                 onSkipNext = onSkipNext,
                                 onSkipPrev = onSkipPrev,
                                 onSeekMusic = onSeekMusic,
-                                onToggleTimerPause = onToggleTimerPause,
-                                onAddMinuteTimer = onAddMinuteTimer,
-                                onReplyMessage = { text -> onReplyMessage(primary.id, text) },
+                                onReply = { onReplyMessage(primary.id, it) },
                                 onAnswerCall = { onAnswerCall(primary.id) },
-                                onOpenActivity = { onOpenActivity(primary) },
+                                onEndCall = { onEndCall(primary.id) },
+                                onOpen = { onOpenActivity(primary) },
                             )
                         } else if (primary != null) {
                             CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
@@ -341,11 +336,7 @@ fun DynamicIslandOverlay(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (secondary.type == IslandType.TIMER || secondary.type == IslandType.BATTERY) {
-                                MiniProgressRing(progress = secondary.progress, color = secondary.accent)
-                            } else {
-                                IslandMiniVisual(activity = secondary, sizeDp = 17)
-                            }
+                            IslandMiniVisual(activity = secondary, sizeDp = 18)
                         }
                     }
                 }
@@ -354,132 +345,92 @@ fun DynamicIslandOverlay(
     }
 }
 
-private fun expandedHeightFor(type: IslandType) = when (type) {
-    IslandType.MUSIC -> 196.dp
-    IslandType.MESSAGE -> 238.dp
-    IslandType.INCOMING_CALL -> 148.dp
-    IslandType.ACTIVE_CALL -> 134.dp
-    IslandType.TIMER -> 152.dp
-    IslandType.DELIVERY -> 156.dp
-    IslandType.BATTERY -> 122.dp
-    IslandType.REAL_NOTIFICATION -> 164.dp
+private fun expandedHeightFor(activity: IslandActivity) = when (activity.type) {
+    IslandType.MUSIC -> 176.dp
+    IslandType.MESSAGE -> if (activity.canReply) 206.dp else 134.dp
+    IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL -> 92.dp
+    IslandType.TIMER -> 96.dp
+    IslandType.BATTERY -> 84.dp
+    IslandType.PROGRESS, IslandType.NAVIGATION -> 138.dp
+    IslandType.REAL_NOTIFICATION -> 134.dp
 }
 
 /** A riposo la Island e solo nero OLED attorno al foro: elegante e a costo zero. */
 @Composable
 private fun IdleIslandPill() = Box(Modifier.fillMaxSize())
 
+/** Contenuto ai due lati del foro: a sinistra chi, a destra cosa. Al centro resta la fotocamera. */
 @Composable
 private fun CompactIslandPill(primary: IslandActivity, holeWidth: androidx.compose.ui.unit.Dp) {
     Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 10.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            IslandMiniVisual(activity = primary, sizeDp = 21)
-            Text(
-                text = compactLabel(primary),
-                color = Color.White,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = if (primary.type == IslandType.TIMER || primary.type == IslandType.ACTIVE_CALL || primary.type == IslandType.BATTERY) {
-                    MonoFontFamily
-                } else {
-                    null
-                },
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            IslandMiniVisual(activity = primary, sizeDp = 23)
         }
-
-        Spacer(modifier = Modifier.width(holeWidth + 6.dp))
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-
-        when (primary.type) {
-            IslandType.MUSIC -> EqualizerBars(
-                isPlaying = primary.isPlaying,
-                accent = primary.accent,
-                barHeight = 14.dp,
-            )
-            IslandType.TIMER, IslandType.BATTERY, IslandType.DELIVERY -> MiniProgressRing(
-                progress = primary.progress,
-                color = primary.accent,
-            )
-            else -> Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(primary.accent),
-            )
-        }
+        Spacer(Modifier.width(holeWidth + 4.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            val clock = rememberChronometer(primary.chronometerBase, primary.countDown)
+            when {
+                primary.type == IslandType.MUSIC -> EqualizerBars(primary.isPlaying, primary.accent)
+                primary.type == IslandType.BATTERY -> CompactText(primary.badgeText, primary.accent)
+                clock != null -> CompactText(clock, primary.accent)
+                primary.progress != null -> MiniProgressRing(primary.progress, primary.accent)
+                else -> CompactText(primary.title.substringBefore(' '), Color.White)
+            }
         }
     }
 }
 
 @Composable
-private fun IslandMiniVisual(activity: IslandActivity, sizeDp: Int) {
-    when (activity.type) {
-        IslandType.MUSIC -> Image(
-            painter = painterResource(id = R.drawable.img_album_cover),
-            contentDescription = activity.title,
+private fun CompactText(text: String, color: Color) = Text(
+    text = text, color = color, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
+    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+)
+
+@Composable
+internal fun IslandMiniVisual(activity: IslandActivity, sizeDp: Int) {
+    val icon = activity.icon
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(sizeDp.dp)
-                .clip(RoundedCornerShape(6.dp)),
+            modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape((sizeDp * 0.3f).dp)),
         )
-        IslandType.TIMER -> Icon(
-            imageVector = Icons.Rounded.Timer,
-            contentDescription = null,
-            tint = activity.accent,
-            modifier = Modifier.size(sizeDp.dp),
-        )
-        IslandType.MESSAGE -> Icon(
-            imageVector = Icons.Rounded.ChatBubble,
-            contentDescription = null,
-            tint = activity.accent,
-            modifier = Modifier.size((sizeDp - 2).dp),
-        )
-        IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL -> Icon(
-            imageVector = Icons.Rounded.Call,
-            contentDescription = null,
-            tint = EmeraldMint,
-            modifier = Modifier.size((sizeDp - 2).dp),
-        )
-        IslandType.DELIVERY -> Icon(
-            imageVector = Icons.Rounded.LocalShipping,
-            contentDescription = null,
-            tint = activity.accent,
-            modifier = Modifier.size((sizeDp - 2).dp),
-        )
-        IslandType.BATTERY -> Icon(
-            imageVector = if (activity.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-            contentDescription = null,
-            tint = activity.accent,
-            modifier = Modifier.size((sizeDp - 2).dp),
-        )
-        IslandType.REAL_NOTIFICATION -> Icon(
-            imageVector = Icons.Rounded.Notifications,
-            contentDescription = null,
-            tint = activity.accent,
-            modifier = Modifier.size((sizeDp - 2).dp),
-        )
+    } else {
+        Icon(islandIcon(activity), null, tint = activity.accent, modifier = Modifier.size((sizeDp * 0.85f).dp))
     }
 }
 
-private fun compactLabel(activity: IslandActivity): String = when (activity.type) {
-    IslandType.TIMER -> formatSeconds(activity.remainingSec)
-    IslandType.ACTIVE_CALL -> formatSeconds(activity.callDurationSec)
-    IslandType.BATTERY -> "${activity.batteryPercent}%"
-    IslandType.DELIVERY -> activity.subtitle.substringAfter(": ").ifBlank { "Live" }
-    else -> activity.title
+internal fun islandIcon(activity: IslandActivity) = when (activity.type) {
+    IslandType.MUSIC -> Icons.Rounded.MusicNote
+    IslandType.TIMER -> Icons.Rounded.Timer
+    IslandType.MESSAGE -> Icons.Rounded.ChatBubble
+    IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL -> Icons.Rounded.Call
+    IslandType.NAVIGATION -> Icons.Rounded.Navigation
+    IslandType.PROGRESS -> Icons.Rounded.Downloading
+    IslandType.BATTERY -> if (activity.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd
+    IslandType.REAL_NOTIFICATION -> Icons.Rounded.Notifications
+}
+
+/** Testo di un cronometro di sistema, aggiornato ogni secondo solo mentre la home e in primo piano. */
+@Composable
+internal fun rememberChronometer(base: Long?, countDown: Boolean): String? {
+    if (base == null) return null
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(base, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = SystemClock.elapsedRealtime()
+                delay(1_000L - Math.floorMod(now - base, 1_000L) + 5L)
+            }
+        }
+    }
+    val seconds = (if (countDown) base - now else now - base).coerceAtLeast(0L) / 1_000L
+    return formatSeconds(seconds.toInt())
 }
 
 @Composable
@@ -552,7 +503,8 @@ fun MiniProgressRing(
 
 fun formatSeconds(totalSeconds: Int): String {
     val safe = totalSeconds.coerceAtLeast(0)
-    val m = safe / 60
+    val h = safe / 3600
+    val m = safe % 3600 / 60
     val s = safe % 60
-    return "%d:%02d".format(m, s)
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }

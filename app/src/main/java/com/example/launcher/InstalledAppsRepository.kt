@@ -26,6 +26,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.example.launcher.apps.AppCatalog
 import com.example.launcher.apps.AppUsage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -235,7 +236,7 @@ class InstalledAppsRepository(context: Context) {
             group.map { info ->
                 val name = info.componentName.className
                 val label = runCatching { info.label.toString().trim() }.getOrNull().orEmpty().ifBlank { pkg }
-                val entry = AppEntry(pkg, name, label, classifyApp(info.applicationInfo, pkg, label),
+                val entry = AppEntry(pkg, name, label, AppCatalog.categoryOf(info.applicationInfo, pkg, label),
                     null, user, serial, work, installed)
                 val file = version?.let {
                     val id = UUID.nameUUIDFromBytes(entry.uniqueKey.encodeToByteArray())
@@ -341,36 +342,6 @@ class InstalledAppsRepository(context: Context) {
             true
         } catch (_: RuntimeException) {
             false
-        }
-    }
-
-    private fun classifyApp(appInfo: ApplicationInfo?, pkg: String, label: String): AppCategory {
-        val text = "${pkg.lowercase()} ${label.lowercase()}"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appInfo != null) {
-            when (appInfo.category) {
-                ApplicationInfo.CATEGORY_GAME -> return AppCategory.GAMES
-                ApplicationInfo.CATEGORY_AUDIO,
-                ApplicationInfo.CATEGORY_VIDEO,
-                ApplicationInfo.CATEGORY_IMAGE -> return AppCategory.MEDIA
-                ApplicationInfo.CATEGORY_SOCIAL -> return AppCategory.SOCIAL
-                ApplicationInfo.CATEGORY_PRODUCTIVITY -> return AppCategory.PRODUCTIVITY
-                else -> {}
-            }
-        }
-        return when {
-            listOf("dialer", "phone", "telecom", "mms", "sms", "messag", "whatsapp", "telegram", "gmail", "mail", "contacts", "telefono", "chat").any { text.contains(it) } ->
-                AppCategory.COMMUNICATION
-            listOf("camera", "photo", "gallery", "music", "spotify", "youtube", "video", "netflix", "audio", "foto", "musica", "fotocamera").any { text.contains(it) } ->
-                AppCategory.MEDIA
-            listOf("instagram", "tiktok", "facebook", "twitter", "x.", "reddit", "snap", "linkedin", "social").any { text.contains(it) } ->
-                AppCategory.SOCIAL
-            listOf("chrome", "browser", "docs", "drive", "calendar", "note", "keep", "maps", "office", "pdf", "calendario", "mappe").any { text.contains(it) } ->
-                AppCategory.PRODUCTIVITY
-            listOf("game", "play", "chess", "puzzle", "gioc").any { text.contains(it) } ->
-                AppCategory.GAMES
-            listOf("setting", "clock", "alarm", "calc", "file", "store", "weather", "impostaz", "orolog", "meteo", "calcol").any { text.contains(it) } ->
-                AppCategory.TOOLS
-            else -> AppCategory.OTHER
         }
     }
 }

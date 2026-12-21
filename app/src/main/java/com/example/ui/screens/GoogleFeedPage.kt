@@ -1,8 +1,8 @@
 package com.example.ui.screens
 
+import android.graphics.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -60,6 +63,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.launcher.AppEntry
+import com.example.launcher.apps.AppCatalog
+import com.example.launcher.apps.byUsage
 import com.example.launcher.LauncherUiState
 import com.example.ui.components.AppIconTile
 import com.example.ui.theme.DisplayFontFamily
@@ -69,23 +74,6 @@ private val GoogleBlue = Color(0xFF4285F4)
 private val GoogleRed = Color(0xFFEA4335)
 private val GoogleYellow = Color(0xFFFBBC05)
 private val GoogleGreen = Color(0xFF34A853)
-
-private val GOOGLE_PACKAGES = setOf(
-    "com.google.android.googlequicksearchbox",
-    "com.android.chrome",
-    "com.google.android.gm",
-    "com.google.android.apps.maps",
-    "com.google.android.youtube",
-    "com.google.android.apps.photos",
-    "com.google.android.apps.docs",
-    "com.google.android.calendar",
-    "com.android.vending",
-    "com.google.android.apps.translate",
-    "com.google.android.apps.nbu.files",
-    "com.google.android.keep",
-    "com.google.android.apps.meetings",
-    "com.google.android.apps.youtube.music",
-)
 
 private data class GoogleShortcut(
     val title: String,
@@ -104,8 +92,9 @@ private data class GoogleShortcut(
 @Composable
 fun GoogleFeedPage(
     state: LauncherUiState,
-    activePackages: Set<String>,
-    onLaunchApp: (AppEntry) -> Unit,
+    badges: Map<String, Int>,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
     onSearch: (String) -> Unit,
     onVoiceSearch: () -> Unit,
     onOpenLens: () -> Unit,
@@ -116,11 +105,8 @@ fun GoogleFeedPage(
     val glass = IsolaTheme.glass
     var query by remember { mutableStateOf("") }
 
-    val installedGoogleApps = remember(state.apps) {
-        state.apps.filter { app ->
-            app.packageName in GOOGLE_PACKAGES ||
-                app.packageName.startsWith("com.google.android.")
-        }.take(12)
+    val installedGoogleApps = remember(state.apps, state.usageRanking) {
+        state.apps.filter { AppCatalog.isGoogle(it.packageName) }.byUsage(state.usageRanking).take(24)
     }
 
     val shortcuts = remember {
@@ -237,10 +223,10 @@ fun GoogleFeedPage(
                 onClick = onOpenDiscover,
                 shape = RoundedCornerShape(18.dp),
                 color = glass.fillStrong,
-                modifier = Modifier.testTag("google_open_discover_button"),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("google_open_discover_button"),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
@@ -271,16 +257,11 @@ fun GoogleFeedPage(
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = "Cerca su Google",
-                tint = GoogleBlue,
-                modifier = Modifier
-                    .size(22.dp)
-                    .clickable { onSearch(query) },
-            )
+            IconButton(onClick = { onSearch(query) }) {
+                Icon(Icons.Rounded.Search, "Cerca su Google", tint = GoogleBlue, modifier = Modifier.size(22.dp))
+            }
             Spacer(modifier = Modifier.width(10.dp))
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
                         text = "Cerca su Google…",
@@ -301,8 +282,13 @@ fun GoogleFeedPage(
                             query = ""
                         }
                     ),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Cerca su Google" }
                         .testTag("google_search_input"),
                 )
             }
@@ -361,9 +347,9 @@ fun GoogleFeedPage(
                             iconCornerPercent = state.prefs.iconCornerPercent,
                             showLabel = true,
                             isEditMode = false,
-                            hasLiveDot = app.packageName in activePackages,
-                            onClick = { onLaunchApp(app) },
-                            onLongClick = {},
+                            badgeCount = badges[app.packageName] ?: 0,
+                            onClick = { bounds -> onLaunchApp(app, bounds) },
+                            onLongClick = { onOpenAppMenu(app) },
                             modifier = Modifier.width(68.dp),
                         )
                     }

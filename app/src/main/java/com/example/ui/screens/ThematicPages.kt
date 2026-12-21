@@ -1,8 +1,8 @@
 package com.example.ui.screens
 
+import android.graphics.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,6 +61,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
+import com.example.launcher.apps.byUsage
 import com.example.launcher.LauncherUiState
 import com.example.ui.components.AppIconTile
 import com.example.ui.theme.AuroraCyan
@@ -87,18 +91,6 @@ private data class ThematicShortcut(
     val fallbackUrl: String,
 )
 
-private val AI_KEYWORDS = listOf(
-    "gemini", "bard", "chatgpt", "openai", "claude", "anthropic",
-    "perplexity", "copilot", "notebooklm", "deepseek", "mistral",
-    "grok", "poe", "midjourney", "elevenlabs", "canva", "meta.ai",
-)
-
-private val NEWS_KEYWORDS = listOf(
-    "news", "magazines", "ansa", "corriere", "repubblica", "sole24",
-    "sky", "tg24", "bbc", "guardian", "reddit", "medium", "substack",
-    "feedly", "flipboard", "pocket", "kindle", "notizie", "giornal",
-)
-
 private data class AiProviderOption(
     val label: String,
     val baseUrl: String,
@@ -112,8 +104,9 @@ private data class AiProviderOption(
 @Composable
 fun AiToolsPage(
     state: LauncherUiState,
-    activePackages: Set<String>,
-    onLaunchApp: (AppEntry) -> Unit,
+    badges: Map<String, Int>,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
     onOpenAiPrompt: (providerBaseUrl: String, queryParam: String, prompt: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -131,11 +124,8 @@ fun AiToolsPage(
         )
     }
 
-    val installedAiApps = remember(state.apps) {
-        state.apps.filter { app ->
-            val hay = "${app.packageName.lowercase()} ${app.label.lowercase()}"
-            AI_KEYWORDS.any { hay.contains(it) }
-        }.take(12)
+    val installedAiApps = remember(state.apps, state.usageRanking) {
+        state.apps.filter { it.category == AppCategory.AI }.byUsage(state.usageRanking)
     }
 
     val shortcuts = remember {
@@ -181,7 +171,7 @@ fun AiToolsPage(
             ) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = IrisViolet, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(10.dp))
-                Box(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (prompt.isEmpty()) {
                         Text(
                             text = "Chiedi a ${active.label}…",
@@ -202,8 +192,13 @@ fun AiToolsPage(
                                 prompt = ""
                             }
                         ),
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = "Scrivi una richiesta AI" }
                             .testTag("ai_prompt_input"),
                     )
                 }
@@ -231,19 +226,21 @@ fun AiToolsPage(
                         onClick = { selectedProvider = index },
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) IrisViolet.copy(alpha = 0.34f) else glass.fill,
-                        modifier = Modifier.border(
+                        modifier = Modifier.heightIn(min = 48.dp).border(
                             width = 0.6.dp,
                             color = if (selected) IrisViolet.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.1f),
                             shape = RoundedCornerShape(16.dp),
                         ),
                     ) {
-                        Text(
-                            text = option.label,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        )
+                        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = option.label,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -253,9 +250,10 @@ fun AiToolsPage(
             InstalledAppsStrip(
                 title = "App AI sul dispositivo",
                 apps = installedAiApps,
-                activePackages = activePackages,
+                badges = badges,
                 iconCornerPercent = state.prefs.iconCornerPercent,
                 onLaunchApp = onLaunchApp,
+                onOpenAppMenu = onOpenAppMenu,
             )
         }
 
@@ -274,19 +272,17 @@ fun AiToolsPage(
 @Composable
 fun NewsHubPage(
     state: LauncherUiState,
-    activePackages: Set<String>,
-    onLaunchApp: (AppEntry) -> Unit,
+    badges: Map<String, Int>,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
     onSearchNews: (String) -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
 
-    val installedNewsApps = remember(state.apps) {
-        state.apps.filter { app ->
-            val hay = "${app.packageName.lowercase()} ${app.label.lowercase()}"
-            NEWS_KEYWORDS.any { hay.contains(it) }
-        }.take(12)
+    val installedNewsApps = remember(state.apps, state.usageRanking) {
+        state.apps.filter { it.category == AppCategory.NEWS }.byUsage(state.usageRanking)
     }
 
     val shortcuts = remember {
@@ -329,7 +325,7 @@ fun NewsHubPage(
         ) {
             Icon(Icons.Rounded.Search, null, tint = DuskCoral, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(10.dp))
-            Box(modifier = Modifier.weight(1f)) {
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
                         text = "Cerca su Google News…",
@@ -350,8 +346,13 @@ fun NewsHubPage(
                             query = ""
                         }
                     ),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Cerca notizie" }
                         .testTag("news_search_input"),
                 )
             }
@@ -375,9 +376,10 @@ fun NewsHubPage(
             InstalledAppsStrip(
                 title = "App lettura sul dispositivo",
                 apps = installedNewsApps,
-                activePackages = activePackages,
+                badges = badges,
                 iconCornerPercent = state.prefs.iconCornerPercent,
                 onLaunchApp = onLaunchApp,
+                onOpenAppMenu = onOpenAppMenu,
             )
         }
 
@@ -396,13 +398,14 @@ fun NewsHubPage(
 @Composable
 fun MediaHubPage(
     state: LauncherUiState,
-    activePackages: Set<String>,
-    onLaunchApp: (AppEntry) -> Unit,
+    badges: Map<String, Int>,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val installedMediaApps = remember(state.apps) {
-        state.apps.filter { it.category == AppCategory.MEDIA }.take(12)
+    val installedMediaApps = remember(state.apps, state.usageRanking) {
+        state.apps.filter { it.category == AppCategory.MEDIA }.byUsage(state.usageRanking)
     }
 
     val shortcuts = remember {
@@ -437,9 +440,10 @@ fun MediaHubPage(
             InstalledAppsStrip(
                 title = "Le tue app media",
                 apps = installedMediaApps,
-                activePackages = activePackages,
+                badges = badges,
                 iconCornerPercent = state.prefs.iconCornerPercent,
                 onLaunchApp = onLaunchApp,
+                onOpenAppMenu = onOpenAppMenu,
             )
         }
 
@@ -492,9 +496,10 @@ private fun ThematicHeader(
 private fun InstalledAppsStrip(
     title: String,
     apps: List<AppEntry>,
-    activePackages: Set<String>,
+    badges: Map<String, Int>,
     iconCornerPercent: Int,
-    onLaunchApp: (AppEntry) -> Unit,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -514,9 +519,9 @@ private fun InstalledAppsStrip(
                     iconCornerPercent = iconCornerPercent,
                     showLabel = true,
                     isEditMode = false,
-                    hasLiveDot = app.packageName in activePackages,
-                    onClick = { onLaunchApp(app) },
-                    onLongClick = {},
+                    badgeCount = badges[app.packageName] ?: 0,
+                    onClick = { bounds -> onLaunchApp(app, bounds) },
+                    onLongClick = { onOpenAppMenu(app) },
                     modifier = Modifier.width(68.dp),
                 )
             }

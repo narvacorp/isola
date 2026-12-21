@@ -1,6 +1,8 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -77,7 +79,14 @@ import com.example.launcher.WidgetBoardTarget
 import com.example.ui.components.FloatingGlassDock
 import com.example.ui.components.WallpaperBackdrop
 import com.example.ui.island.DynamicIslandOverlay
+import com.example.ui.island.IslandStatusStrip
 import com.example.ui.island.rememberIslandGeometry
+import androidx.compose.material.icons.rounded.GridView
+import com.example.ui.screens.AppMenuSheet
+import com.example.ui.screens.CollectionsPage
+import com.example.ui.screens.CitySearchSheet
+import com.example.ui.screens.WidgetActions
+import com.example.ui.theme.rememberWallpaperAccent
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -101,6 +110,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
+    private val homePresses = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -110,33 +120,54 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-            IsolaLauncherTheme(darkTheme = uiState.prefs.darkTheme) {
+            val accent = rememberWallpaperAccent(
+                enabled = uiState.prefs.wallpaperAccent,
+                preset = uiState.prefs.wallpaperPreset,
+                customUri = uiState.prefs.customWallpaperUri,
+            )
+            IsolaLauncherTheme(darkTheme = uiState.prefs.darkTheme, accent = accent) {
                 IsolaLauncherRoot(
                     state = uiState,
                     viewModel = viewModel,
+                    homePresses = homePresses.intValue,
                 )
             }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        viewModel.onResumeRefresh()
+    override fun onStart() {
+        super.onStart()
+        viewModel.onStart()
+    }
+
+    override fun onStop() {
+        viewModel.onStop()
+        super.onStop()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            viewModel.onHomePressed()
+            homePresses.intValue++
+        }
     }
 }
 
-private enum class LauncherPage { GOOGLE, HOME, WIDGETS, AI_TOOLS, NEWS, MEDIA }
+private enum class LauncherPage { GOOGLE, HOME, COLLECTIONS, WIDGETS, AI_TOOLS, NEWS, MEDIA }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun IsolaLauncherRoot(
     state: LauncherUiState,
     viewModel: LauncherViewModel,
+    homePresses: Int,
 ) {
     val activePages = remember(state.prefs.enabledThematicPages) {
         buildList {
             if (ThematicPage.GOOGLE in state.prefs.enabledThematicPages) add(LauncherPage.GOOGLE)
             add(LauncherPage.HOME)
+            if (ThematicPage.COLLECTIONS in state.prefs.enabledThematicPages) add(LauncherPage.COLLECTIONS)
             add(LauncherPage.WIDGETS)
             if (ThematicPage.AI_TOOLS in state.prefs.enabledThematicPages) add(LauncherPage.AI_TOOLS)
             if (ThematicPage.NEWS in state.prefs.enabledThematicPages) add(LauncherPage.NEWS)
@@ -156,32 +187,52 @@ private fun IsolaLauncherRoot(
         }
     }
 
-    BackHandler(enabled = state.isEditMode || pagerState.currentPage != homePageIndex || state.isIslandExpanded) {
+    LaunchedEffect(homePresses) {
+        if (homePresses > 0 && pagerState.currentPage != homePageIndex) pagerState.animateScrollToPage(homePageIndex)
+    }
+    // Un launcher non si chiude con Indietro; se e aperto come semplice app, invece, si puo uscire.
+    BackHandler(
+        enabled = state.isDefaultLauncher || state.isEditMode || state.isIslandExpanded ||
+            pagerState.currentPage != homePageIndex,
+    ) {
         when {
             state.isIslandExpanded -> viewModel.collapseIsland()
             state.isEditMode -> viewModel.setEditMode(false)
             pagerState.currentPage != homePageIndex -> scope.launch { pagerState.animateScrollToPage(homePageIndex) }
         }
     }
-
     val dockApps = remember(state.apps, state.prefs.dockPackages) {
-        state.prefs.dockPackages.map { pkg ->
-            state.apps.firstOrNull { it.packageName == pkg }
-        }
+        val byKey = state.apps.associateBy { it.uniqueKey }
+        state.prefs.dockPackages.orEmpty().map(byKey::get)
     }
-
-    val activePackages = remember(state.activities) {
-        state.activities.mapNotNull { it.packageName }.toSet()
-    }
-
+    fun widgetActions(target: WidgetBoardTarget) = WidgetActions(
+        onToggleTorch = viewModel::toggleTorch,
+        onPlayPause = viewModel::toggleMusicPlayPause,
+        onSkipNext = { viewModel.skipTrack(1) },
+        onSkipPrev = { viewModel.skipTrack(-1) },
+        onOpenPlayer = viewModel::openPlayer,
+        onStartTimer = viewModel::startTimer,
+        onOpenTimers = viewModel::openTimers,
+        onChooseCity = viewModel::openCitySearch,
+        onOpenClock = { viewModel.openSystemScreen(android.provider.AlarmClock.ACTION_SHOW_ALARMS) },
+        onAddReminder = viewModel::addReminder,
+        onToggleReminder = viewModel::toggleReminder,
+        onDeleteReminder = viewModel::deleteReminder,
+        onCycleWidgetSize = { viewModel.cycleWidgetSize(target, it) },
+        onRemoveWidget = { viewModel.removeWidget(target, it) },
+        onMoveWidget = { id, delta -> viewModel.moveWidget(target, id, delta) },
+    )
+    val homeActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HOME) }
+    val hubActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HUB) }
     val islandGeometry = rememberIslandGeometry()
     // Con la Island aperta orologio e icone di sistema si sovrapporrebbero alla scheda.
     val view = LocalView.current
-    LaunchedEffect(state.isIslandExpanded) {
+    val hideSystemBar = !state.prefs.systemStatusBar || state.isIslandExpanded
+    LaunchedEffect(hideSystemBar) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         val bars = WindowCompat.getInsetsController(window, view)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (state.isIslandExpanded) {
+        if (hideSystemBar) {
             bars.hide(WindowInsetsCompat.Type.statusBars())
         } else {
             bars.show(WindowInsetsCompat.Type.statusBars())
@@ -195,6 +246,18 @@ private fun IsolaLauncherRoot(
             customUri = state.prefs.customWallpaperUri,
             darkTheme = state.prefs.darkTheme,
         )
+
+        if (!state.prefs.systemStatusBar) {
+            IslandStatusStrip(
+                geometry = islandGeometry,
+                battery = state.battery,
+                networkLabel = state.networkLabel,
+                notificationCount = state.badges.values.sum(),
+                modifier = Modifier
+                    .zIndex(20f)
+                    .graphicsLayer { alpha = if (state.isIslandExpanded) 0f else 1f },
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -210,8 +273,9 @@ private fun IsolaLauncherRoot(
                 when (activePages.getOrNull(pageIndex) ?: LauncherPage.HOME) {
                     LauncherPage.GOOGLE -> GoogleFeedPage(
                         state = state,
-                        activePackages = activePackages,
+                        badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
+                        onOpenAppMenu = viewModel::openAppMenu,
                         onSearch = viewModel::openGoogleSearch,
                         onVoiceSearch = viewModel::openGoogleVoiceSearch,
                         onOpenLens = viewModel::openGoogleLens,
@@ -220,65 +284,56 @@ private fun IsolaLauncherRoot(
                     )
                     LauncherPage.HOME -> HomeMainPage(
                         state = state,
-                        activePackages = activePackages,
+                        badges = state.badges,
+                        widgetActions = homeActions,
                         onLaunchApp = viewModel::launchApp,
-                        onSwapHomeApps = viewModel::swapHomeApps,
-                        onToggleTorch = viewModel::toggleTorch,
-                        onPlayPause = viewModel::toggleMusicPlayPause,
-                        onSkipNext = { viewModel.skipTrack(1) },
-                        onSkipPrev = { viewModel.skipTrack(-1) },
-                        onStartTimer = { viewModel.startTimer(it, autoExpand = false) },
-                        onToggleTimerPause = viewModel::toggleTimerPause,
-                        onStopTimer = { viewModel.dismissActivity("timer_live") },
-                        onTriggerIsland = viewModel::triggerLivePreview,
-                        onAddReminder = viewModel::addReminder,
-                        onToggleReminder = viewModel::toggleReminder,
-                        onDeleteReminder = viewModel::deleteReminder,
-                        onCycleWidgetSize = { id -> viewModel.cycleWidgetSize(WidgetBoardTarget.HOME, id) },
-                        onRemoveWidget = { id -> viewModel.removeWidget(WidgetBoardTarget.HOME, id) },
-                        onMoveWidget = { id, d -> viewModel.moveWidget(WidgetBoardTarget.HOME, id, d) },
+                        onOpenAppMenu = viewModel::openAppMenu,
+                        onCloseAppMenu = viewModel::closeAppMenu,
+                        onMoveHomeApp = viewModel::moveHomeApp,
+                        onOpenUsageAccess = viewModel::openUsageAccessSettings,
+                        onOpenNotifications = viewModel::openNotificationShade,
+                        onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
                         onEnterEditMode = { viewModel.setEditMode(true) },
                         onExitEditMode = { viewModel.setEditMode(false) },
                         onOpenWidgetPicker = { viewModel.openWidgetPicker(WidgetBoardTarget.HOME) },
                         onOpenSettings = { viewModel.setSettingsOpen(true) },
                     )
+                    LauncherPage.COLLECTIONS -> CollectionsPage(
+                        apps = state.apps,
+                        usageRanking = state.usageRanking,
+                        iconCornerPercent = state.prefs.iconCornerPercent,
+                        edgeSafeMarginDp = state.prefs.edgeSafeMarginDp,
+                        onLaunchApp = viewModel::launchApp,
+                        onOpenAppMenu = viewModel::openAppMenu,
+                        onOpenCategory = { viewModel.setAppDrawerOpen(true, it) },
+                    )
                     LauncherPage.WIDGETS -> WidgetHubPage(
                         state = state,
-                        onToggleTorch = viewModel::toggleTorch,
-                        onPlayPause = viewModel::toggleMusicPlayPause,
-                        onSkipNext = { viewModel.skipTrack(1) },
-                        onSkipPrev = { viewModel.skipTrack(-1) },
-                        onStartTimer = { viewModel.startTimer(it, autoExpand = false) },
-                        onToggleTimerPause = viewModel::toggleTimerPause,
-                        onStopTimer = { viewModel.dismissActivity("timer_live") },
-                        onTriggerIsland = viewModel::triggerLivePreview,
-                        onAddReminder = viewModel::addReminder,
-                        onToggleReminder = viewModel::toggleReminder,
-                        onDeleteReminder = viewModel::deleteReminder,
-                        onCycleWidgetSize = { id -> viewModel.cycleWidgetSize(WidgetBoardTarget.HUB, id) },
-                        onRemoveWidget = { id -> viewModel.removeWidget(WidgetBoardTarget.HUB, id) },
-                        onMoveWidget = { id, d -> viewModel.moveWidget(WidgetBoardTarget.HUB, id, d) },
+                        widgetActions = hubActions,
                         onOpenWidgetPicker = { viewModel.openWidgetPicker(WidgetBoardTarget.HUB) },
                         onToggleEditMode = { viewModel.setEditMode(!state.isEditMode) },
                     )
                     LauncherPage.AI_TOOLS -> AiToolsPage(
                         state = state,
-                        activePackages = activePackages,
+                        badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
+                        onOpenAppMenu = viewModel::openAppMenu,
                         onOpenService = viewModel::openGoogleService,
                         onOpenAiPrompt = viewModel::openAiPrompt,
                     )
                     LauncherPage.NEWS -> NewsHubPage(
                         state = state,
-                        activePackages = activePackages,
+                        badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
+                        onOpenAppMenu = viewModel::openAppMenu,
                         onSearchNews = viewModel::openNewsSearch,
                         onOpenService = viewModel::openGoogleService,
                     )
                     LauncherPage.MEDIA -> MediaHubPage(
                         state = state,
-                        activePackages = activePackages,
+                        badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
+                        onOpenAppMenu = viewModel::openAppMenu,
                         onOpenService = viewModel::openGoogleService,
                     )
                 }
@@ -351,6 +406,14 @@ private fun IsolaLauncherRoot(
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, "Tool AI", tint = tint, modifier = Modifier.size(13.dp))
                             }
+                            LauncherPage.COLLECTIONS -> Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.GridView, "Raccolte", tint = tint, modifier = Modifier.size(13.dp))
+                            }
                             LauncherPage.NEWS -> Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -408,13 +471,14 @@ private fun IsolaLauncherRoot(
 
                 FloatingGlassDock(
                     dockApps = dockApps,
-                    activePackages = activePackages,
+                    badges = state.badges,
                     iconCornerPercent = state.prefs.iconCornerPercent,
                     edgeSafeMarginDp = state.prefs.edgeSafeMarginDp,
                     dockHeightDp = state.prefs.dockHeightDp,
                     dockBottomOffsetDp = state.prefs.dockBottomOffsetDp,
                     isEditMode = state.isEditMode,
                     onLaunchApp = viewModel::launchApp,
+                    onOpenAppMenu = viewModel::openAppMenu,
                     onEditSlot = { slot -> viewModel.openDockSlotEditor(slot) },
                     onSwapSlots = viewModel::swapDockSlots,
                     onChangeHeight = viewModel::setDockHeightDp,
@@ -431,13 +495,16 @@ private fun IsolaLauncherRoot(
             iconCornerPercent = state.prefs.iconCornerPercent,
             showLabels = state.prefs.showLabels,
             edgeSafeMarginDp = state.prefs.edgeSafeMarginDp,
-            activePackages = activePackages,
+            badges = state.badges,
             onDismiss = { viewModel.setAppDrawerOpen(false) },
-            onLaunchApp = { app ->
+            usageRanking = state.usageRanking,
+            initialCategory = state.drawerCategory,
+            onLaunchApp = { app, bounds ->
+                viewModel.launchApp(app, bounds)
                 viewModel.setAppDrawerOpen(false)
-                viewModel.launchApp(app)
             },
-            onPinToDock = viewModel::pinAppToDock,
+            onOpenAppMenu = viewModel::openAppMenu,
+            onSearchGoogle = viewModel::openGoogleSearch,
             modifier = Modifier.zIndex(12f),
         )
 
@@ -495,8 +562,7 @@ private fun IsolaLauncherRoot(
             isExpanded = state.isIslandExpanded,
             alwaysVisible = state.prefs.islandAlwaysVisible,
             hapticsEnabled = state.prefs.islandHaptics,
-            musicState = state.musicState,
-            currentTrack = state.currentTrack,
+            nowPlaying = state.nowPlaying,
             onToggleExpand = viewModel::toggleIslandExpanded,
             onCollapse = viewModel::collapseIsland,
             onCycleActivity = viewModel::cyclePrimaryActivity,
@@ -506,10 +572,9 @@ private fun IsolaLauncherRoot(
             onSkipNext = { viewModel.skipTrack(1) },
             onSkipPrev = { viewModel.skipTrack(-1) },
             onSeekMusic = viewModel::seekMusic,
-            onToggleTimerPause = viewModel::toggleTimerPause,
-            onAddMinuteTimer = viewModel::addMinuteToTimer,
             onReplyMessage = viewModel::replyToMessage,
             onAnswerCall = viewModel::answerCall,
+            onEndCall = viewModel::endCall,
             onOpenActivity = viewModel::openIslandActivity,
             geometry = islandGeometry,
             modifier = Modifier
@@ -524,9 +589,9 @@ private fun IsolaLauncherRoot(
             onDismiss = { viewModel.setControlCenterOpen(false) },
             onToggleTorch = viewModel::toggleTorch,
             onToggleDarkTheme = { viewModel.setDarkTheme(!state.prefs.darkTheme) },
-            onToggleAutoExpand = { viewModel.setIslandAutoExpand(!state.prefs.islandAutoExpand) },
             onVolumeChange = viewModel::setVolume,
-            onTriggerIsland = viewModel::triggerLivePreview,
+            onOpenSystem = viewModel::openSystemScreen,
+            onOpenUsageAccess = viewModel::openUsageAccessSettings,
             onOpenNotifAccess = viewModel::openNotificationAccessSettings,
             onRequestDefaultLauncher = viewModel::requestDefaultLauncher,
             onOpenSettings = { viewModel.setSettingsOpen(true) },
@@ -548,6 +613,11 @@ private fun IsolaLauncherRoot(
                 onSetIslandAlways = viewModel::setIslandAlwaysVisible,
                 onSetIslandAutoExpand = viewModel::setIslandAutoExpand,
                 onSetIslandHaptics = viewModel::setIslandHaptics,
+                onSetHomeAuto = viewModel::setHomeAuto,
+                onSetSystemStatusBar = viewModel::setSystemStatusBar,
+                onSetWallpaperAccent = viewModel::setWallpaperAccent,
+                onChooseCity = viewModel::openCitySearch,
+                onOpenUsageAccess = viewModel::openUsageAccessSettings,
                 onOpenNotifAccess = viewModel::openNotificationAccessSettings,
                 onRequestDefaultLauncher = viewModel::requestDefaultLauncher,
             )
@@ -560,12 +630,34 @@ private fun IsolaLauncherRoot(
             )
         }
 
+        state.appMenu?.let { menu ->
+            AppMenuSheet(
+                menu = menu,
+                iconCornerPercent = state.prefs.iconCornerPercent,
+                onDismiss = viewModel::closeAppMenu,
+                onLaunchShortcut = viewModel::launchShortcut,
+                onToggleHome = viewModel::toggleHomeApp,
+                onToggleDock = viewModel::toggleDockApp,
+                onAppInfo = viewModel::openAppInfo,
+                onUninstall = viewModel::uninstall,
+            )
+        }
+
+        state.citySearch?.let { search ->
+            CitySearchSheet(
+                state = search,
+                onQuery = viewModel::searchCity,
+                onPick = viewModel::selectCity,
+                onDismiss = viewModel::closeCitySearch,
+            )
+        }
+
         state.editingDockSlot?.let { slot ->
             DockSlotPickerSheet(
                 apps = state.apps,
                 iconCornerPercent = state.prefs.iconCornerPercent,
                 onDismiss = { viewModel.openDockSlotEditor(null) },
-                onPickApp = { pkg -> viewModel.assignDockSlot(slot, pkg) },
+                onPickApp = { key -> viewModel.assignDockSlot(slot, key) },
             )
         }
     }

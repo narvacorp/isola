@@ -1,87 +1,76 @@
 package com.example.ui.screens
 
+import android.graphics.Rect
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.TextButton
 import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
+import com.example.launcher.apps.search
 import com.example.ui.components.AppIconTile
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.IsolaTheme
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import java.text.Normalizer
 
-/**
- * Full-height swipe-up App Drawer tailored for tall 20:9 quad-curved pOLED displays (Motorola Edge 60).
- * Supports smooth 1:1 vertical drag-to-close, category chips, instant search, and right-edge A-Z quick jump.
- */
-@OptIn(ExperimentalFoundationApi::class)
+private sealed interface DrawerItem {
+    val key: String
+    data class Header(val letter: String) : DrawerItem { override val key = "header_$letter" }
+    data class Apps(val apps: List<AppEntry>, val section: String, val slots: Int) : DrawerItem {
+        override val key = "${section}_${apps.first().uniqueKey}"
+    }
+}
+
 @Composable
 fun SwipeAppDrawerOverlay(
     visible: Boolean,
@@ -90,365 +79,219 @@ fun SwipeAppDrawerOverlay(
     iconCornerPercent: Int,
     showLabels: Boolean,
     edgeSafeMarginDp: Int,
-    activePackages: Set<String>,
+    badges: Map<String, Int>,
+    usageRanking: List<String>,
     onDismiss: () -> Unit,
-    onLaunchApp: (AppEntry) -> Unit,
-    onPinToDock: (AppEntry) -> Unit,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
+    onSearchGoogle: (String) -> Unit,
     modifier: Modifier = Modifier,
+    initialCategory: AppCategory? = null,
 ) {
-    if (visible) BackHandler(onBack = onDismiss)
-
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
+    if (!visible) return
+    BackHandler(onBack = onDismiss)
     val glass = IsolaTheme.glass
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val columns = gridColumns.coerceIn(4, 5)
     val edgePad = edgeSafeMarginDp.dp
-
     var query by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<AppCategory?>(null) }
     val listState = rememberLazyListState()
-
-    val filtered = remember(apps, query, selectedCategory) {
-        apps.filter { app ->
-            val matchesQuery = query.isBlank() || app.label.contains(query, ignoreCase = true)
-            val matchesCat = selectedCategory == null || app.category == selectedCategory
-            matchesQuery && matchesCat
-        }
+    var category by remember(initialCategory) { mutableStateOf(initialCategory) }
+    val inCategory = remember(apps, category) { if (category == null) apps else apps.filter { it.category == category } }
+    val filtered = remember(inCategory, query, usageRanking) { search(inCategory, query, usageRanking) }
+    val mostUsed = remember(inCategory, usageRanking) {
+        val index = inCategory.associateBy { it.uniqueKey }
+        usageRanking.distinct().mapNotNull(index::get).take(columns)
     }
-
-    val groupedByLetter = remember(filtered) {
-        filtered.groupBy { it.label.firstOrNull()?.uppercaseChar() ?: '#' }.toSortedMap()
-    }
-    val letters = remember(groupedByLetter) { groupedByLetter.keys.toList() }
-
-    // Map each letter to its flat LazyColumn item index (header + chunked rows)
-    val letterIndexMap = remember(groupedByLetter, columns) {
-        val map = mutableMapOf<Char, Int>()
-        var cursor = 0
-        groupedByLetter.forEach { (letter, list) ->
-            map[letter] = cursor
-            cursor += 1 + list.chunked(columns).size
-        }
-        map
-    }
-
-    val offsetY = remember { Animatable(2400f) }
-
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val maxHeightPx = with(density) { maxHeight.toPx().coerceAtLeast(1f) }
-
-        LaunchedEffect(visible, maxHeightPx) {
-            if (visible) {
-                offsetY.snapTo(if (offsetY.value > maxHeightPx) maxHeightPx else offsetY.value)
-                offsetY.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
-                )
+    val rows = remember(filtered, query.isBlank(), mostUsed, columns) {
+        buildList<DrawerItem> {
+            if (query.isBlank()) {
+                if (mostUsed.isNotEmpty()) {
+                    add(DrawerItem.Header("Più usate"))
+                    add(DrawerItem.Apps(mostUsed, "used", columns))
+                }
+                val grouped = filtered.sortedWith(compareBy<AppEntry> { normalizedLabel(it.label) }.thenBy { it.uniqueKey })
+                    .groupBy { normalizedLabel(it.label).firstOrNull()?.takeIf { it in 'a'..'z' }?.uppercaseChar()?.toString() ?: "#" }
+                    .toSortedMap()
+                for ((letter, entries) in grouped) {
+                    add(DrawerItem.Header(letter))
+                    entries.chunked(columns).forEach { add(DrawerItem.Apps(it, letter, columns)) }
+                }
             } else {
-                offsetY.animateTo(
-                    targetValue = maxHeightPx,
-                    animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium),
-                )
-                query = ""
-                selectedCategory = null
+                filtered.chunked(columns).forEach { add(DrawerItem.Apps(it, "search", columns)) }
             }
         }
+    }
+    val letterIndex = remember(rows) {
+        rows.mapIndexedNotNull { index, row ->
+            (row as? DrawerItem.Header)?.letter?.takeIf { it.length == 1 }?.let { it to index }
+        }.toMap()
+    }
+    val letters = remember(letterIndex) { letterIndex.keys.toList() }
+    val iconBounds = remember { mutableMapOf<String, Rect>() }
+    val firstRow = remember(rows) { rows.filterIsInstance<DrawerItem.Apps>().firstOrNull() }
+    LaunchedEffect(query) { listState.scrollToItem(0) }
 
-        val showContent = visible || offsetY.value < maxHeightPx * 0.98f
-
-        if (showContent) {
-            // Subtle OLED dim backdrop behind drawer
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = (1f - (offsetY.value / maxHeightPx)).coerceIn(0f, 1f) * 0.68f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-            )
-
-            val drawerShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset { IntOffset(0, offsetY.value.roundToInt().coerceAtLeast(0)) }
-                    .statusBarsPadding()
-                    .padding(top = 48.dp)
-                    .clip(drawerShape)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xF50A0E19),
-                                Color(0xFA04060B),
-                            )
-                        )
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.16f), drawerShape)
-                    .navigationBarsPadding()
-                    .testTag("swipe_app_drawer"),
-            ) {
-                // Interactive Drag Handle Header (swipe down to close!)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pointerInput(maxHeightPx) {
-                            detectVerticalDragGestures(
-                                onDragEnd = {
-                                    scope.launch {
-                                        if (offsetY.value > maxHeightPx * 0.18f) {
-                                            offsetY.animateTo(
-                                                maxHeightPx,
-                                                spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium),
-                                            )
-                                            onDismiss()
-                                        } else {
-                                            offsetY.animateTo(
-                                                0f,
-                                                spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-                                            )
-                                        }
-                                    }
-                                },
-                                onDragCancel = {
-                                    scope.launch { offsetY.animateTo(0f, spring()) }
-                                },
-                                onVerticalDrag = { _, dragAmount ->
-                                    scope.launch {
-                                        val next = (offsetY.value + dragAmount).coerceAtLeast(0f)
-                                        offsetY.snapTo(next)
-                                    }
-                                },
-                            )
-                        }
-                        .padding(horizontal = edgePad, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(44.dp)
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.34f)),
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text(
-                                text = "Tutte le app",
-                                color = Color.White,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = DisplayFontFamily,
-                            )
-                            Text(
-                                text = "${filtered.size} app",
-                                color = Color.White.copy(alpha = 0.58f),
-                                fontSize = 11.sp,
-                            )
-                        }
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("drawer_close_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Chiudi app drawer",
-                                tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val dismiss by rememberUpdatedState(onDismiss)
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val heightPx = with(density) { maxHeight.toPx().coerceAtLeast(1f) }
+        val closeThreshold = with(density) { 100.dp.toPx() }
+        val velocityThreshold = with(density) { 700.dp.toPx() }
+        suspend fun settle(velocity: Float) {
+            if (dragOffset > closeThreshold || (dragOffset > 0f && velocity > velocityThreshold)) {
+                dismiss()
+            } else if (dragOffset > 0f) {
+                animate(dragOffset, 0f, animationSpec = spring()) { value, _ -> dragOffset = value.coerceAtLeast(0f) }
+            }
+        }
+        val connection = remember(listState, heightPx, closeThreshold, velocityThreshold) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || (dragOffset == 0f && (available.y <= 0f || listState.canScrollBackward))) return Offset.Zero
+                    val old = dragOffset
+                    dragOffset = (old + available.y).coerceIn(0f, heightPx)
+                    return Offset(0f, dragOffset - old)
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y <= 0f || listState.canScrollBackward) return Offset.Zero
+                    val old = dragOffset
+                    dragOffset = (old + available.y).coerceAtMost(heightPx)
+                    return Offset(0f, dragOffset - old)
+                }
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (dragOffset <= 0f) return Velocity.Zero
+                    settle(available.y)
+                    return Velocity(0f, available.y)
+                }
+            }
+        }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - dragOffset / heightPx).coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = 0.68f)))
+        val shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+        Column(Modifier.fillMaxSize().graphicsLayer { translationY = dragOffset }
+            .statusBarsPadding().padding(top = 48.dp).clip(shape).background(Color(0xFA0A0E19))
+            .border(1.dp, glass.border, shape).navigationBarsPadding().testTag("swipe_app_drawer")) {
+            Column(Modifier.fillMaxWidth().draggable(
+                state = rememberDraggableState { amount -> dragOffset = (dragOffset + amount).coerceIn(0f, heightPx) },
+                orientation = Orientation.Vertical, onDragStopped = { settle(it) },
+            ).padding(horizontal = edgePad, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.width(42.dp).height(4.dp).background(Color.White.copy(alpha = 0.35f), CircleShape))
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
+                        Text(category?.label ?: "Tutte le app", fontFamily = DisplayFontFamily, fontSize = 24.sp,
+                            color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("${filtered.size} app", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                    }
+                    if (category != null) TextButton(onClick = { category = null }) {
+                        Text("Mostra tutte", color = glass.accentCyan)
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.testTag("drawer_close_button")) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, "Chiudi elenco app", tint = Color.White)
                     }
                 }
-
-                // Instant Search Field
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = edgePad)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color.White.copy(alpha = 0.09f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 14.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Search, null, tint = glass.accentCyan, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 10.dp),
-                    ) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = "Cerca tra le app installate…",
-                                color = Color.White.copy(alpha = 0.5f),
-                                fontSize = 14.sp,
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                            cursorBrush = SolidColor(glass.accentCyan),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("drawer_search_input"),
-                        )
-                    }
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Rounded.Clear, "Pulisci", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Category Filter Chips
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = edgePad),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    item {
-                        FilterChip(
-                            selected = selectedCategory == null,
-                            onClick = { selectedCategory = null },
-                            label = { Text("Tutte") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = glass.accentCyan.copy(alpha = 0.28f),
-                                selectedLabelColor = Color.White,
-                                labelColor = Color.White.copy(alpha = 0.78f),
-                            ),
-                        )
-                    }
-                    items(AppCategory.entries) { cat ->
-                        val hasAny = remember(apps, cat) { apps.any { it.category == cat } }
-                        if (hasAny) {
-                            FilterChip(
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = if (selectedCategory == cat) null else cat },
-                                label = { Text(cat.label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = cat.accent.copy(alpha = 0.3f),
-                                    selectedLabelColor = Color.White,
-                                    labelColor = Color.White.copy(alpha = 0.76f),
-                                ),
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // App Grid + Curved-Safe Right Alphabet Rail
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
-                    if (filtered.isEmpty()) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.45f), modifier = Modifier.size(44.dp))
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("Nessuna app trovata", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Prova a cambiare ricerca o categoria.",
-                                color = Color.White.copy(alpha = 0.6f),
-                                fontSize = 12.sp,
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(
-                                start = edgePad,
-                                end = (edgeSafeMarginDp + 22).dp, // Clearance for A-Z rail + curved edge!
-                                top = 4.dp,
-                                bottom = 28.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            groupedByLetter.forEach { (letter, appsInLetter) ->
-                                item(key = "drawer_hdr_$letter") {
-                                    Text(
-                                        text = letter.toString(),
-                                        color = glass.accentCyan,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(start = 6.dp, top = 6.dp),
-                                    )
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = edgePad).heightIn(min = 52.dp)
+                .clip(RoundedCornerShape(22.dp)).background(glass.fillStrong).padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Search, null, tint = glass.accentCyan)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Cerca tra le app installate…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+                    BasicTextField(query, { query = it }, singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(glass.accentCyan),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = {
+                            val first = firstRow?.apps?.firstOrNull()
+                            if (first != null) {
+                                val bounds = iconBounds[first.uniqueKey]?.takeIf {
+                                    listState.layoutInfo.visibleItemsInfo.any { item -> item.key == firstRow?.key }
                                 }
-                                items(
-                                    items = appsInLetter.chunked(columns),
-                                    key = { chunk -> "drawer_row_${letter}_${chunk.first().uniqueKey}" },
-                                ) { rowApps ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        rowApps.forEach { app ->
-                                            AppIconTile(
-                                                app = app,
-                                                iconSize = if (columns == 5) 50.dp else 56.dp,
-                                                iconCornerPercent = iconCornerPercent,
-                                                showLabel = showLabels,
-                                                isEditMode = false,
-                                                hasLiveDot = app.packageName in activePackages,
-                                                onClick = { onLaunchApp(app) },
-                                                onLongClick = { onPinToDock(app) },
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
-                                        repeat(columns - rowApps.size) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
+                                onLaunchApp(first, bounds)
+                            } else if (query.isNotBlank()) onSearchGoogle(query)
+                        }),
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Cerca app" }.testTag("drawer_search_input"))
+                }
+                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                    Icon(Icons.Rounded.Clear, "Cancella ricerca", tint = Color.White)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (filtered.isEmpty()) {
+                Column(Modifier.fillMaxWidth().weight(1f).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Rounded.Search, null, tint = glass.accentCyan, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Nessuna app trovata", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(12.dp))
+                    Surface(onClick = { onSearchGoogle(query) }, shape = RoundedCornerShape(18.dp), color = glass.fillStrong,
+                        modifier = Modifier.heightIn(min = 48.dp)) {
+                        Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                            Text("Cerca su Google", color = glass.accentCyan, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().weight(1f).padding(start = edgePad,
+                    end = if (letters.isEmpty()) edgePad else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxHeight().nestedScroll(connection),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(rows, key = { it.key }, contentType = { if (it is DrawerItem.Header) "header" else "apps" }) { row ->
+                            when (row) {
+                                is DrawerItem.Header -> Text(row.letter, color = glass.accentCyan,
+                                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+                                is DrawerItem.Apps -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    row.apps.forEach { app -> key(app.uniqueKey) {
+                                        AppIconTile(app, if (columns == 5) 48.dp else 54.dp, iconCornerPercent, showLabels,
+                                            isEditMode = false, badgeCount = badges[app.packageName] ?: 0,
+                                            onClick = { onLaunchApp(app, it) }, onLongClick = { onOpenAppMenu(app) },
+                                            modifier = Modifier.weight(1f),
+                                            onBoundsChanged = { iconBounds[app.uniqueKey] = it })
+                                    } }
+                                    repeat(row.slots - row.apps.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
-
-                        // Compact Alphabetical Quick-Jump Rail safely inset from right curved glass
-                        if (letters.size >= 4) {
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = (edgeSafeMarginDp - 8).coerceAtLeast(6).dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .padding(vertical = 6.dp, horizontal = 3.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(1.dp),
-                            ) {
-                                letters.take(18).forEach { ch ->
-                                    Text(
-                                        text = ch.toString(),
-                                        color = Color.White.copy(alpha = 0.72f),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .clickable {
-                                                val idx = letterIndexMap[ch] ?: 0
-                                                scope.launch { listState.animateScrollToItem(idx) }
-                                            }
-                                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                                    )
+                    }
+                    if (letters.isNotEmpty()) {
+                        Column(Modifier.width(48.dp).fillMaxHeight(0.94f).clip(RoundedCornerShape(18.dp))
+                            .semantics {
+                                contentDescription = "Indice alfabetico delle app"
+                                customActions = letters.map { letter -> CustomAccessibilityAction("Vai a $letter") {
+                                    listState.requestScrollToItem(letterIndex.getValue(letter)); true
+                                } }
+                            }.pointerInput(letters, letterIndex) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown()
+                                    var last = -1
+                                    fun select(y: Float) {
+                                        val index = (y / size.height * letters.size).toInt().coerceIn(0, letters.lastIndex)
+                                        if (index != last) {
+                                            last = index
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            listState.requestScrollToItem(letterIndex.getValue(letters[index]))
+                                        }
+                                    }
+                                    select(down.position.y)
+                                    down.consume()
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (change.pressed) select(change.position.y)
+                                        change.consume()
+                                    } while (change.pressed)
                                 }
-                            }
+                            }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            letters.forEach { letter -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(letter, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                            } }
                         }
                     }
                 }
@@ -456,3 +299,6 @@ fun SwipeAppDrawerOverlay(
         }
     }
 }
+
+private fun normalizedLabel(label: String): String = Normalizer.normalize(label.lowercase(), Normalizer.Form.NFD)
+    .replace(Regex("\\p{M}+"), "")

@@ -1,9 +1,26 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
+import android.provider.Settings
+import android.text.format.Formatter
+import android.widget.Toast
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -14,13 +31,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +42,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -38,7 +53,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -47,7 +61,6 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
@@ -55,13 +68,10 @@ import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Settings as SettingsIcon
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
@@ -79,7 +89,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -87,20 +96,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.launcher.AppEntry
-import com.example.launcher.IslandType
 import com.example.launcher.LauncherUiState
 import com.example.launcher.ThematicPage
 import com.example.launcher.WallpaperPreset
@@ -114,7 +121,6 @@ import com.example.ui.theme.IrisViolet
 import com.example.ui.theme.IsolaTheme
 import com.example.ui.theme.MonoFontFamily
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ControlCenterOverlay(
     visible: Boolean,
@@ -122,15 +128,14 @@ fun ControlCenterOverlay(
     onDismiss: () -> Unit,
     onToggleTorch: () -> Unit,
     onToggleDarkTheme: () -> Unit,
-    onToggleAutoExpand: () -> Unit,
     onVolumeChange: (Float) -> Unit,
-    onTriggerIsland: (IslandType) -> Unit,
+    onOpenSystem: (String) -> Unit,
     onOpenNotifAccess: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
     onRequestDefaultLauncher: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     if (visible) BackHandler(onBack = onDismiss)
-    var dragY by remember { mutableFloatStateOf(0f) }
 
     AnimatedVisibility(
         visible = visible,
@@ -152,26 +157,18 @@ fun ControlCenterOverlay(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 56.dp, start = 16.dp, end = 16.dp)
+                    .navigationBarsPadding()
+                    .padding(top = 56.dp, start = 16.dp, end = 16.dp, bottom = 16.dp)
                     .widthIn(max = 480.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(Color(0xE8101624))
                     .border(1.dp, glass.border, RoundedCornerShape(32.dp))
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (dragY < -55f) onDismiss()
-                                dragY = 0f
-                            },
-                            onDragCancel = { dragY = 0f },
-                            onVerticalDrag = { _, amt -> dragY += amt },
-                        )
-                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {},
                     )
+                    .verticalScroll(rememberScrollState())
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -181,6 +178,7 @@ fun ControlCenterOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
+                        modifier = Modifier.weight(1f),
                         text = stringResource(R.string.control_center_title),
                         color = Color.White,
                         fontSize = 20.sp,
@@ -192,7 +190,7 @@ fun ControlCenterOverlay(
                             onClick = onOpenSettings,
                             modifier = Modifier.testTag("control_center_settings_button"),
                         ) {
-                            Icon(Icons.Rounded.Settings, "Opzioni", tint = Color.White)
+                            Icon(Icons.Rounded.SettingsIcon, "Opzioni", tint = Color.White)
                         }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Rounded.Close, "Chiudi", tint = Color.White.copy(alpha = 0.78f))
@@ -224,23 +222,40 @@ fun ControlCenterOverlay(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickTileButton(
-                        title = if (state.prefs.islandAutoExpand) "Auto-espandi" else "Silenzioso",
-                        subtitle = "Dynamic Island",
-                        icon = if (state.prefs.islandAutoExpand) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsOff,
-                        active = state.prefs.islandAutoExpand,
+                        title = "Internet",
+                        subtitle = state.networkLabel.ifBlank { "Impostazioni" },
+                        icon = Icons.Rounded.Wifi,
+                        active = false,
                         accent = glass.accentCyan,
-                        onClick = onToggleAutoExpand,
-                        modifier = Modifier.weight(1f).testTag("cc_island_mode_toggle"),
-                    )
-                    QuickTileButton(
-                        title = "${state.battery.percent}%",
-                        subtitle = if (state.battery.isCharging) "In carica" else state.networkLabel,
-                        icon = if (state.battery.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-                        active = state.battery.isCharging,
-                        accent = glass.accentMint,
-                        onClick = { onTriggerIsland(IslandType.BATTERY) },
+                        onClick = {
+                            onOpenSystem(if (Build.VERSION.SDK_INT >= 29) Settings.Panel.ACTION_INTERNET_CONNECTIVITY else Settings.ACTION_WIFI_SETTINGS)
+                        },
                         modifier = Modifier.weight(1f),
                     )
+                    QuickTileButton(
+                        title = "Bluetooth",
+                        subtitle = "Impostazioni",
+                        icon = Icons.Rounded.Bluetooth,
+                        active = false,
+                        accent = glass.accentCyan,
+                        onClick = { onOpenSystem(Settings.ACTION_BLUETOOTH_SETTINGS) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.08f)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(if (state.battery.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
+                        "Batteria", tint = glass.accentMint, modifier = Modifier.size(26.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("${state.battery.percent}%", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                        Text(if (state.battery.isCharging) "In carica" else "Batteria",
+                            color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                    }
                 }
 
                 // Volume Slider
@@ -252,7 +267,7 @@ fun ControlCenterOverlay(
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Volume multimediale", tint = Color.White, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(10.dp))
                     Slider(
                         value = state.volumeFraction,
@@ -262,7 +277,7 @@ fun ControlCenterOverlay(
                             activeTrackColor = glass.accentCyan,
                             inactiveTrackColor = Color.White.copy(alpha = 0.22f),
                         ),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).semantics { contentDescription = "Volume multimediale" },
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -273,46 +288,75 @@ fun ControlCenterOverlay(
                     )
                 }
 
-                // Dynamic Island Live Notifications Lab
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = stringResource(R.string.island_lab_title),
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        IslandTestChip("Messaggio", Icons.Rounded.ChatBubble, glass.accentMint, "cc_test_msg") {
-                            onTriggerIsland(IslandType.MESSAGE)
-                        }
-                        IslandTestChip("Chiamata", Icons.Rounded.Call, glass.accentMint, "cc_test_call") {
-                            onTriggerIsland(IslandType.INCOMING_CALL)
-                        }
-                        IslandTestChip("Musica", Icons.Rounded.MusicNote, glass.accentViolet, "cc_test_music") {
-                            onTriggerIsland(IslandType.MUSIC)
-                        }
-                        IslandTestChip("Timer 5m", Icons.Rounded.Timer, glass.accentAmber, "cc_test_timer") {
-                            onTriggerIsland(IslandType.TIMER)
-                        }
-                        IslandTestChip("Consegna", Icons.Rounded.LocalShipping, glass.accentCyan, "cc_test_delivery") {
-                            onTriggerIsland(IslandType.DELIVERY)
-                        }
-                    }
-                }
+                PhoneHealthSection(onOpenSystem)
 
-                // Subtle swipe-up handle indicator
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 2.dp)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.3f)),
-                )
+                if (!state.notifAccessGranted) {
+                    ActionSettingCard(
+                        title = "Accesso alle notifiche",
+                        description = "Mostra notifiche e sessioni multimediali nella Island.",
+                        buttonLabel = "Attiva",
+                        icon = Icons.Rounded.NotificationsActive,
+                        onClick = onOpenNotifAccess,
+                    )
+                }
+                if (!state.usageAccessGranted) {
+                    ActionSettingCard(
+                        title = "App più usate",
+                        description = "Consenti l’accesso ai dati di utilizzo del telefono.",
+                        buttonLabel = "Attiva",
+                        icon = Icons.Rounded.Android,
+                        onClick = onOpenUsageAccess,
+                    )
+                }
+                if (!state.isDefaultLauncher) {
+                    ActionSettingCard(
+                        title = "Launcher predefinito",
+                        description = "Imposta Isola come schermata iniziale.",
+                        buttonLabel = "Attiva",
+                        icon = Icons.Rounded.Home,
+                        onClick = onRequestDefaultLauncher,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneHealthSection(onOpenSystem: (String) -> Unit) {
+    val context = LocalContext.current
+    var freeSpace by remember { mutableStateOf<String?>(null) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(context, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            freeSpace = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = StatFs(Environment.getDataDirectory().path).availableBytes
+                    Formatter.formatFileSize(context, bytes)
+                }.getOrNull()
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Telefono in forma", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(freeSpace?.let { "$it di spazio libero" } ?: "Spazio libero non disponibile",
+            color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+        val links = listOf(
+            "Uso batteria" to Intent.ACTION_POWER_USAGE_SUMMARY,
+            "Memoria" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+            "App" to Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,
+            "Risparmio energetico" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+        )
+        links.forEach { (label, action) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp)).clickable { onOpenSystem(action) }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(label, color = Color.White, fontSize = 14.sp)
+                Icon(Icons.Rounded.ChevronRight, null, tint = Color.White.copy(alpha = 0.7f))
             }
         }
     }
@@ -334,9 +378,9 @@ private fun QuickTileButton(
         color = if (active) accent.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.08f),
         modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -352,235 +396,10 @@ private fun QuickTileButton(
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(subtitle, color = Color.White.copy(alpha = 0.65f), fontSize = 11.sp, maxLines = 1)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp)
             }
-        }
-    }
-}
-
-@Composable
-private fun IslandTestChip(
-    label: String,
-    icon: ImageVector,
-    accent: Color,
-    tag: String,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = accent.copy(alpha = 0.2f),
-        modifier = Modifier.testTag(tag),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Icon(icon, null, tint = accent, modifier = Modifier.size(15.dp))
-            Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-@Composable
-fun SpotlightSearchOverlay(
-    visible: Boolean,
-    apps: List<AppEntry>,
-    iconCornerPercent: Int,
-    onDismiss: () -> Unit,
-    onLaunchApp: (AppEntry) -> Unit,
-    onStartTimer: (Int) -> Unit,
-    onToggleTorch: () -> Unit,
-    onTriggerMessage: () -> Unit,
-    onOpenSettings: () -> Unit,
-) {
-    if (visible) BackHandler(onBack = onDismiss)
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn() + slideInVertically { it / 6 },
-        exit = fadeOut() + slideOutVertically { it / 6 },
-    ) {
-        val glass = IsolaTheme.glass
-        var query by remember { mutableStateOf("") }
-        val filteredApps = remember(apps, query) {
-            if (query.isBlank()) apps.take(8) else apps.filter { it.label.contains(query, ignoreCase = true) }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xC9060914))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 62.dp, start = 16.dp, end = 16.dp)
-                    .widthIn(max = 520.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(Color(0xEC121727))
-                    .border(1.dp, glass.border, RoundedCornerShape(30.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
-                    .padding(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White.copy(alpha = 0.1f))
-                        .padding(horizontal = 14.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Search, null, tint = glass.accentCyan, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(modifier = Modifier.weight(1f).padding(vertical = 10.dp)) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.search_hint),
-                                color = Color.White.copy(alpha = 0.5f),
-                                fontSize = 15.sp,
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                            cursorBrush = SolidColor(glass.accentCyan),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("spotlight_search_input"),
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Chiudi", tint = Color.White.copy(alpha = 0.72f))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "Azioni rapide",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SpotlightQuickAction("Timer 5m", Icons.Rounded.Timer) {
-                        onStartTimer(300)
-                        onDismiss()
-                    }
-                    SpotlightQuickAction("Torcia", Icons.Rounded.FlashlightOn) {
-                        onToggleTorch()
-                        onDismiss()
-                    }
-                    SpotlightQuickAction("Test Island", Icons.Rounded.ChatBubble) {
-                        onTriggerMessage()
-                        onDismiss()
-                    }
-                    SpotlightQuickAction("Opzioni", Icons.Rounded.Settings) {
-                        onOpenSettings()
-                        onDismiss()
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = if (query.isBlank()) "App installate" else "Risultati (${filteredApps.size})",
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-
-                if (filteredApps.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.empty_search_title),
-                        color = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(vertical = 20.dp),
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 320.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        items(filteredApps, key = { it.uniqueKey }) { app ->
-                            val iconShape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { onLaunchApp(app) }
-                                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(iconShape)
-                                        .background(Color.Transparent),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (app.icon != null) {
-                                        Image(
-                                            bitmap = app.icon,
-                                            contentDescription = app.label,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    } else {
-                                        Icon(Icons.Rounded.Android, app.label, tint = Color.White)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(app.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                    Text(app.category.label, color = app.category.accent, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpotlightQuickAction(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White.copy(alpha = 0.09f),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(icon, null, tint = IsolaTheme.glass.accentCyan, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(label, color = Color.White, fontSize = 10.sp, maxLines = 1)
         }
     }
 }
@@ -599,18 +418,28 @@ fun SettingsBottomSheet(
     onSetDockBottomOffset: (Int) -> Unit,
     onToggleThematicPage: (ThematicPage, Boolean) -> Unit,
     onSetDarkTheme: (Boolean) -> Unit,
+    onSetHomeAuto: (Boolean) -> Unit,
+    onSetSystemStatusBar: (Boolean) -> Unit,
+    onSetWallpaperAccent: (Boolean) -> Unit,
+    onChooseCity: () -> Unit,
     onSetIslandAlways: (Boolean) -> Unit,
     onSetIslandAutoExpand: (Boolean) -> Unit,
     onSetIslandHaptics: (Boolean) -> Unit,
     onOpenNotifAccess: () -> Unit,
+    onOpenUsageAccess: () -> Unit,
     onRequestDefaultLauncher: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
+        contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
-            onSelectWallpaper(WallpaperPreset.CUSTOM, uri.toString())
+            val persisted = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+            if (persisted) onSelectWallpaper(WallpaperPreset.CUSTOM, uri.toString())
+            else Toast.makeText(context, "Impossibile conservare l’accesso alla foto", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -659,13 +488,16 @@ fun SettingsBottomSheet(
                 )
                 Surface(
                     onClick = {
-                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        photoPicker.launch(arrayOf("image/*"))
                     },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .weight(1f)
-                        .height(86.dp),
+                        .height(86.dp)
+                        .border(if (state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM) 2.5.dp else 1.dp,
+                            if (state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            RoundedCornerShape(16.dp)),
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -684,7 +516,7 @@ fun SettingsBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text("Colonne icone Home", style = MaterialTheme.typography.titleSmall)
                     Text("Layout compatto (4 col) o esteso (5 col)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -700,7 +532,7 @@ fun SettingsBottomSheet(
                                 color = if (state.prefs.gridColumns == cols) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 14.dp),
                             )
                         }
                     }
@@ -730,7 +562,7 @@ fun SettingsBottomSheet(
                                 color = if (state.prefs.edgeSafeMarginDp == dpVal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 10.dp),
                             )
                         }
                     }
@@ -757,7 +589,7 @@ fun SettingsBottomSheet(
                     value = state.prefs.dockHeightDp.toFloat(),
                     onValueChange = { onSetDockHeight(it.toInt().coerceIn(60, 104)) },
                     valueRange = 60f..104f,
-                    modifier = Modifier.testTag("settings_dock_height_slider"),
+                    modifier = Modifier.testTag("settings_dock_height_slider").semantics { contentDescription = "Altezza barra applicazioni" },
                 )
             }
 
@@ -780,7 +612,7 @@ fun SettingsBottomSheet(
                     value = state.prefs.dockBottomOffsetDp.toFloat(),
                     onValueChange = { onSetDockBottomOffset(it.toInt().coerceIn(0, 120)) },
                     valueRange = 0f..120f,
-                    modifier = Modifier.testTag("settings_dock_offset_slider"),
+                    modifier = Modifier.testTag("settings_dock_offset_slider").semantics { contentDescription = "Posizione verticale Dock" },
                 )
             }
 
@@ -829,6 +661,7 @@ fun SettingsBottomSheet(
                     value = state.prefs.iconCornerPercent.toFloat(),
                     onValueChange = { onSetIconCorner(it.toInt()) },
                     valueRange = 16f..50f,
+                    modifier = Modifier.semantics { contentDescription = "Forma delle icone" },
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -851,7 +684,7 @@ fun SettingsBottomSheet(
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
                             )
                         }
                     }
@@ -860,6 +693,22 @@ fun SettingsBottomSheet(
 
             SettingSwitchRow("Etichette nomi app", state.prefs.showLabels, onSetShowLabels)
             SettingSwitchRow("Tema scuro vetro", state.prefs.darkTheme, onSetDarkTheme)
+            SettingSwitchRow("Home con le app più usate", state.prefs.homeAuto, onSetHomeAuto)
+            SettingSwitchRow("Colori dallo sfondo", state.prefs.wallpaperAccent, onSetWallpaperAccent)
+            ActionSettingCard(
+                title = "Meteo",
+                description = state.prefs.weatherCity?.name ?: "Scegli la tua città",
+                buttonLabel = "Cambia",
+                icon = Icons.Rounded.LocationOn,
+                onClick = onChooseCity,
+            )
+            ActionSettingCard(
+                title = "App più usate",
+                description = if (state.usageAccessGranted) "Accesso ai dati di utilizzo attivo" else "Consenti l’accesso ai dati di utilizzo",
+                buttonLabel = if (state.usageAccessGranted) "Gestisci" else "Attiva",
+                icon = Icons.Rounded.Android,
+                onClick = onOpenUsageAccess,
+            )
 
             Text("Pagine tematiche", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             ThematicPage.entries.forEach { page ->
@@ -875,6 +724,7 @@ fun SettingsBottomSheet(
                     Switch(
                         checked = page in state.prefs.enabledThematicPages,
                         onCheckedChange = { onToggleThematicPage(page, it) },
+                        modifier = Modifier.semantics { contentDescription = page.label },
                     )
                 }
             }
@@ -883,6 +733,9 @@ fun SettingsBottomSheet(
             SettingSwitchRow("Mostra sempre la pillola", state.prefs.islandAlwaysVisible, onSetIslandAlways)
             SettingSwitchRow("Espandi nuove notifiche", state.prefs.islandAutoExpand, onSetIslandAutoExpand)
             SettingSwitchRow("Feedback aptico", state.prefs.islandHaptics, onSetIslandHaptics)
+            SettingSwitchRow("Barra di stato di sistema", state.prefs.systemStatusBar, onSetSystemStatusBar)
+            Text("Con la barra di stato di sistema attiva, la Island non riceve tocchi.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             ActionSettingCard(
                 title = stringResource(R.string.permission_notif_title),
@@ -965,8 +818,8 @@ private fun SettingSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(title, modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.semantics { contentDescription = title })
     }
 }
 
@@ -998,6 +851,7 @@ private fun ActionSettingCard(
                 onClick = onClick,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(buttonLabel, fontSize = 12.sp)
             }
@@ -1036,7 +890,7 @@ fun WidgetPickerSheet(
                             color = if (selectedSize == size) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 14.dp),
                         )
                     }
                 }
@@ -1099,7 +953,7 @@ fun DockSlotPickerSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .clickable { onPickApp(app.packageName) }
+                            .clickable { onPickApp(app.uniqueKey) }
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

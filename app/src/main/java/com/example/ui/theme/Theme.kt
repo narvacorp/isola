@@ -10,6 +10,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
 
 @Immutable
@@ -104,10 +108,18 @@ object IsolaTheme {
 @Composable
 fun IsolaLauncherTheme(
     darkTheme: Boolean = true,
+    accent: Color? = null,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val glassPalette = if (darkTheme) DarkGlassPalette else LightGlassPalette
+    // Nel tema chiaro l'accento dallo sfondo si scurisce, altrimenti sul vetro bianco non si legge.
+    val target = when {
+        accent == null -> if (darkTheme) DarkGlassPalette.accentCyan else LightGlassPalette.accentCyan
+        darkTheme -> accent
+        else -> lerp(accent, Color.Black, 0.45f)
+    }
+    val animated by animateColorAsState(target, tween(600), label = "accent")
+    val colorScheme = (if (darkTheme) DarkColorScheme else LightColorScheme).copy(primary = animated)
+    val glassPalette = (if (darkTheme) DarkGlassPalette else LightGlassPalette).copy(accentCyan = animated)
 
     CompositionLocalProvider(LocalGlassPalette provides glassPalette) {
         MaterialTheme(

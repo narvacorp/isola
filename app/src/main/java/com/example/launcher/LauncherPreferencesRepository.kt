@@ -73,7 +73,7 @@ class LauncherPreferencesRepository(private val context: Context) {
                 raw.split("|")
                     .mapNotNull { id -> ThematicPage.entries.firstOrNull { it.id == id } }
                     .toSet()
-            } ?: setOf(ThematicPage.GOOGLE, ThematicPage.AI_TOOLS, ThematicPage.NEWS),
+            } ?: ThematicPage.entries.toSet(),
             homeWidgets = prefs[Keys.HOME_WIDGETS]?.let(::decodeWidgets) ?: defaultHomeWidgets(),
             hubWidgets = prefs[Keys.HUB_WIDGETS]?.let(::decodeWidgets) ?: defaultHubWidgets(),
             reminders = prefs[Keys.REMINDERS]?.let(::decodeReminders) ?: defaultReminders(),

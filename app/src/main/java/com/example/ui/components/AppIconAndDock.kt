@@ -1,18 +1,9 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
+import android.graphics.Rect
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,19 +13,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,22 +21,15 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -65,12 +37,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,8 +58,9 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.launcher.AppEntry
 import com.example.launcher.WallpaperPreset
+import com.example.launcher.apps.DOCK_SLOTS
 import com.example.ui.theme.IsolaTheme
-import com.example.ui.theme.MonoFontFamily
+import kotlin.math.roundToInt
 
 @Composable
 fun WallpaperBackdrop(
@@ -147,104 +123,95 @@ fun AppIconTile(
     showLabel: Boolean,
     isEditMode: Boolean,
     isDragging: Boolean = false,
-    hasLiveDot: Boolean = false,
-    onClick: () -> Unit,
+    badgeCount: Int = 0,
+    onClick: (Rect?) -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onBoundsChanged: ((Rect) -> Unit)? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = when {
-            isDragging -> 1.14f
-            pressed -> 0.88f
-            else -> 1f
-        },
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
-        label = "iconPressScale",
+    val glass = IsolaTheme.glass
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        when { isDragging -> 1.08f; pressed -> 0.94f; else -> 1f },
+        spring(stiffness = Spring.StiffnessMedium), label = "iconScale",
     )
-
-    val angle by rememberWiggle(active = isEditMode && !isDragging, degrees = 1.6f, periodMs = 150)
-    val iconShape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
-
+    // La posizione non e stato UI: serve solo quando si avvia l'app.
+    val sourceBounds = remember(app.uniqueKey) { arrayOfNulls<Rect>(1) }
+    val shape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
     Column(
         modifier = modifier
-            .graphicsLayer {
-                rotationZ = angle
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clip(RoundedCornerShape(18.dp))
-            .combinedClickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .combinedClickable(interactionSource = interaction, indication = null,
+                onClick = { onClick(sourceBounds[0]) }, onLongClick = onLongClick)
+            .semantics { contentDescription = app.label }
             .padding(vertical = 4.dp, horizontal = 2.dp)
-            .testTag("app_icon_${app.packageName}"),
+            .testTag("app_icon_${app.uniqueKey}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(iconSize)
-                .clip(iconShape)
-                .background(Color.Transparent),
-            contentAlignment = Alignment.Center,
+            Modifier.size(iconSize).graphicsLayer { scaleX = scale; scaleY = scale }
+                .onGloballyPositioned { coordinates ->
+                    val b = coordinates.boundsInWindow()
+                    val rect = Rect(b.left.roundToInt(), b.top.roundToInt(), b.right.roundToInt(), b.bottom.roundToInt())
+                    sourceBounds[0] = rect
+                    onBoundsChanged?.invoke(rect)
+                },
         ) {
-            if (app.icon != null) {
-                Image(
-                    bitmap = app.icon,
-                    contentDescription = app.label,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Rounded.Android,
-                    contentDescription = app.label,
-                    tint = Color.White,
-                    modifier = Modifier.size(iconSize * 0.55f),
-                )
+            Box(
+                Modifier.fillMaxSize().clip(shape)
+                    .background(if (app.icon == null) glass.fillStrong else Color.Transparent)
+                    .then(if (isEditMode) Modifier.border(1.dp, glass.border, shape) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (app.icon != null) {
+                    Image(app.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                } else {
+                    Icon(Icons.Rounded.Android, null, Modifier.size(iconSize * 0.55f), tint = Color.White)
+                }
+            }
+            if (app.isWorkProfile) {
+                Box(Modifier.align(Alignment.BottomEnd).size(18.dp).background(Color(0xFF172235), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Work, "Profilo di lavoro", Modifier.size(11.dp), tint = Color.White)
+                }
+            }
+            if (badgeCount > 0) {
+                Box(
+                    Modifier.align(Alignment.TopEnd)
+                        .sizeIn(minWidth = if (badgeCount == 1) 9.dp else 18.dp, minHeight = if (badgeCount == 1) 9.dp else 18.dp)
+                        .background(glass.accentCyan, CircleShape)
+                        .border(1.dp, Color(0xFF14202D), CircleShape)
+                        .semantics { contentDescription = "$badgeCount notifiche" }
+                        .padding(horizontal = if (badgeCount == 1) 0.dp else 3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (badgeCount > 1) Text(if (badgeCount > 9) "9+" else badgeCount.toString(),
+                        color = Color(0xFF071620), fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         if (showLabel) {
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
-                text = app.label,
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                style = TextStyle(
-                    shadow = Shadow(color = Color.Black.copy(alpha = 0.78f), blurRadius = 8f),
-                ),
-            )
-        }
-        if (hasLiveDot) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(IsolaTheme.glass.accentCyan),
-            )
+            Spacer(Modifier.height(5.dp))
+            Text(app.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.78f), blurRadius = 8f)))
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FloatingGlassDock(
     dockApps: List<AppEntry?>,
-    activePackages: Set<String>,
+    badges: Map<String, Int>,
     iconCornerPercent: Int,
     edgeSafeMarginDp: Int = 20,
     dockHeightDp: Int = 74,
     dockBottomOffsetDp: Int = 10,
     isEditMode: Boolean,
-    onLaunchApp: (AppEntry) -> Unit,
+    onLaunchApp: (AppEntry, Rect?) -> Unit,
+    onOpenAppMenu: (AppEntry) -> Unit,
     onEditSlot: (Int) -> Unit,
     onSwapSlots: (Int, Int) -> Unit,
     onChangeHeight: (Int) -> Unit,
@@ -254,216 +221,100 @@ fun FloatingGlassDock(
     val glass = IsolaTheme.glass
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val animHeight by animateDpAsState(dockHeightDp.dp, spring(stiffness = Spring.StiffnessMediumLow), label = "dockH")
-    val animBottom by animateDpAsState(dockBottomOffsetDp.dp, spring(stiffness = Spring.StiffnessMediumLow), label = "dockBottom")
-    val iconSize = (dockHeightDp - 20).coerceIn(42, 68).dp
-    val dockShape = RoundedCornerShape((dockHeightDp * 0.42f).coerceIn(24f, 38f).dp)
-    val dockBorderBrush = if (isEditMode) {
-        Brush.verticalGradient(
-            listOf(
-                glass.accentCyan.copy(alpha = 0.36f),
-                glass.accentCyan.copy(alpha = 0.14f),
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.04f),
-                Color.White.copy(alpha = 0.02f),
-            )
-        )
+    val apps = remember(dockApps, isEditMode) {
+        val entries = dockApps.take(DOCK_SLOTS)
+        if (isEditMode) entries else entries.filterNotNull()
     }
-    val dockFillBrush = Brush.verticalGradient(
-        listOf(
-            glass.dockFill.copy(alpha = glass.dockFill.alpha * 0.62f),
-            glass.dockFill.copy(alpha = glass.dockFill.alpha * 0.78f),
-        )
-    )
+    val slots = if (isEditMode) DOCK_SLOTS else apps.size
+    val currentApps by rememberUpdatedState(apps)
+    val swap by rememberUpdatedState(onSwapSlots)
+    val changeBottom by rememberUpdatedState(onChangeBottomOffset)
+    val currentBottom by rememberUpdatedState(dockBottomOffsetDp)
+    var draggingKey by remember { mutableStateOf<String?>(null) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val centers = remember { mutableMapOf<String, Float>() }
+    val shape = RoundedCornerShape((dockHeightDp * 0.42f).coerceIn(24f, 38f).dp)
 
-    var draggingSlot by remember { mutableIntStateOf(-1) }
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    val slotCenters = remember { mutableStateMapOf<Int, Float>() }
-    var verticalDragAccum by remember { mutableFloatStateOf(0f) }
-    val currentBottomOffset by rememberUpdatedState(dockBottomOffsetDp)
-    val currentOnChangeBottom by rememberUpdatedState(onChangeBottomOffset)
-    val currentDockSize by rememberUpdatedState(dockApps.size)
-    val currentOnSwapSlots by rememberUpdatedState(onSwapSlots)
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = (edgeSafeMarginDp + 2).dp)
-            .padding(top = 2.dp, bottom = animBottom),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Edit Mode Dock Height & Vertical Position Bar
-        AnimatedVisibility(
-            visible = isEditMode,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xBA0E1422),
-                modifier = Modifier
-                    .padding(bottom = 8.dp)
-                    .border(0.6.dp, glass.accentCyan.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragStart = { verticalDragAccum = 0f },
-                            onVerticalDrag = { _, dragAmount ->
-                                verticalDragAccum += dragAmount
-                                val dpPx = with(density) { 1.dp.toPx() }.coerceAtLeast(1f)
-                                val deltaDp = -(verticalDragAccum / dpPx).toInt()
-                                if (deltaDp != 0) {
-                                    val next = (currentBottomOffset + deltaDp).coerceIn(0, 120)
-                                    if (next != currentBottomOffset) currentOnChangeBottom(next)
-                                    verticalDragAccum += deltaDp * dpPx
-                                }
-                            },
-                        )
+    Column(modifier.fillMaxWidth().navigationBarsPadding()
+        .padding(horizontal = edgeSafeMarginDp.dp).padding(bottom = dockBottomOffsetDp.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (isEditMode) {
+            Surface(shape = RoundedCornerShape(20.dp), color = glass.fillStrong,
+                modifier = Modifier.padding(bottom = 8.dp).testTag("dock_edit_bar")) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onChangeHeight((dockHeightDp - 6).coerceIn(60, 104)) },
+                        modifier = Modifier.testTag("dock_height_minus")) {
+                        Icon(Icons.Rounded.Remove, "Riduci altezza barra", tint = Color.White)
                     }
-                    .testTag("dock_edit_bar"),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                ) {
-                    IconButton(
-                        onClick = { onChangeHeight((dockHeightDp - 6).coerceIn(60, 104)) },
-                        modifier = Modifier.testTag("dock_height_minus"),
-                    ) {
-                        Icon(Icons.Rounded.Remove, "Riduci altezza barra", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Box(Modifier.size(48.dp).pointerInput(density) {
+                        var start = 0
+                        var delta = 0f
+                        detectVerticalDragGestures(onDragStart = { start = currentBottom; delta = 0f },
+                            onVerticalDrag = { change, amount ->
+                                change.consume(); delta -= amount
+                                changeBottom((start + with(density) { delta.toDp().value }.roundToInt()).coerceIn(0, 120))
+                            })
+                    }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.DragHandle, "Sposta la barra", tint = glass.accentCyan)
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.DragHandle,
-                        contentDescription = "Trascina per spostare in alto o in basso",
-                        tint = glass.accentCyan,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "${dockHeightDp}dp",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontFamily = MonoFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    IconButton(
-                        onClick = { onChangeHeight((dockHeightDp + 6).coerceIn(60, 104)) },
-                        modifier = Modifier.testTag("dock_height_plus"),
-                    ) {
-                        Icon(Icons.Rounded.Add, "Aumenta altezza barra", tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text("${dockHeightDp} dp", color = Color.White, fontSize = 12.sp)
+                    IconButton(onClick = { onChangeHeight((dockHeightDp + 6).coerceIn(60, 104)) },
+                        modifier = Modifier.testTag("dock_height_plus")) {
+                        Icon(Icons.Rounded.Add, "Aumenta altezza barra", tint = Color.White)
                     }
                 }
             }
         }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 460.dp)
-                .height(animHeight)
-                .clip(dockShape)
-                .background(dockFillBrush)
-                .border(
-                    width = if (isEditMode) 0.8.dp else 0.5.dp,
-                    brush = dockBorderBrush,
-                    shape = dockShape,
-                )
-                .padding(horizontal = 12.dp)
-                .testTag("launcher_dock"),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            for (slot in 0 until 4) {
-                val app = dockApps.getOrNull(slot)
-                val isThisDragging = draggingSlot == slot
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .zIndex(if (isThisDragging) 10f else 0f)
-                        .onGloballyPositioned { coords ->
-                            slotCenters[slot] = coords.positionInParent().x + coords.size.width / 2f
-                        }
-                        .graphicsLayer {
-                            translationX = if (isThisDragging) dragOffsetX else 0f
-                        }
-                        .then(
-                            if (isEditMode && app != null) {
-                                Modifier.pointerInput(slot) {
-                                    detectHorizontalDragGestures(
-                                        onDragStart = {
-                                            draggingSlot = slot
-                                            dragOffsetX = 0f
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        },
-                                        onDragEnd = {
-                                            draggingSlot = -1
-                                            dragOffsetX = 0f
-                                        },
-                                        onDragCancel = {
-                                            draggingSlot = -1
-                                            dragOffsetX = 0f
-                                        },
-                                        onHorizontalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragOffsetX += dragAmount
-                                            val active = draggingSlot
-                                            if (active < 0) return@detectHorizontalDragGestures
-                                            val startCenter = slotCenters[active] ?: return@detectHorizontalDragGestures
-                                            val currentX = startCenter + dragOffsetX
-                                            val hoveredSlot = slotCenters.entries.minByOrNull {
-                                                kotlin.math.abs(it.value - currentX)
-                                            }?.key
-                                            if (hoveredSlot != null && hoveredSlot != active && hoveredSlot < currentDockSize) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                val prevCenter = slotCenters[hoveredSlot] ?: startCenter
-                                                currentOnSwapSlots(active, hoveredSlot)
-                                                dragOffsetX -= (prevCenter - startCenter)
-                                                draggingSlot = hoveredSlot
-                                            }
-                                        },
-                                    )
+        if (slots > 0) {
+            BoxWithConstraints(Modifier.widthIn(max = 460.dp).fillMaxWidth()) {
+                val iconSize = minOf(56.dp, (dockHeightDp - 12).dp, (maxWidth - 16.dp) / slots - 4.dp).coerceAtLeast(32.dp)
+                Row(Modifier.fillMaxWidth().height(dockHeightDp.dp).clip(shape)
+                    .background(glass.dockFill).border(1.dp, if (isEditMode) glass.accentCyan.copy(alpha = 0.5f) else glass.border, shape)
+                    .padding(horizontal = 8.dp).testTag("launcher_dock"),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    repeat(slots) { slot ->
+                        val app = apps.getOrNull(slot)
+                        key(app?.uniqueKey ?: "empty_$slot") {
+                            val dragging = app != null && draggingKey == app.uniqueKey
+                            Box(Modifier.weight(1f).zIndex(if (dragging) 1f else 0f)
+                                .then(if (app != null && isEditMode) Modifier
+                                    .onGloballyPositioned { centers[app.uniqueKey] = it.positionInParent().x + it.size.width / 2f }
+                                    .pointerInput(app.uniqueKey) {
+                                        var origin = 0f
+                                        detectHorizontalDragGestures(
+                                            onDragStart = {
+                                                origin = centers[app.uniqueKey] ?: 0f
+                                                draggingKey = app.uniqueKey
+                                                dragX = 0f
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            },
+                                            onHorizontalDrag = { change, amount -> change.consume(); dragX += amount },
+                                            onDragEnd = {
+                                                val x = origin + dragX
+                                                val target = currentApps.filterNotNull().minByOrNull { kotlin.math.abs((centers[it.uniqueKey] ?: x) - x) }
+                                                val from = currentApps.indexOfFirst { it?.uniqueKey == app.uniqueKey }
+                                                val to = currentApps.indexOfFirst { it?.uniqueKey == target?.uniqueKey }
+                                                if (from >= 0 && to >= 0 && from != to) swap(from, to)
+                                                draggingKey = null; dragX = 0f
+                                            },
+                                            onDragCancel = { draggingKey = null; dragX = 0f },
+                                        )
+                                    } else Modifier)
+                                .graphicsLayer { translationX = if (dragging) dragX else 0f },
+                                contentAlignment = Alignment.Center) {
+                                if (app != null) {
+                                    AppIconTile(app, iconSize, iconCornerPercent, showLabel = false,
+                                        isEditMode = isEditMode, isDragging = dragging, badgeCount = badges[app.packageName] ?: 0,
+                                        onClick = { bounds -> if (isEditMode) onEditSlot(slot) else onLaunchApp(app, bounds) },
+                                        onLongClick = { if (isEditMode) onEditSlot(slot) else onOpenAppMenu(app) })
+                                } else if (isEditMode) {
+                                    Box(Modifier.size(maxOf(48.dp, iconSize)).clip(RoundedCornerShape(16.dp))
+                                        .background(glass.fill).combinedClickable(onClick = { onEditSlot(slot) }, onLongClick = { onEditSlot(slot) }),
+                                        contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Rounded.Add, "Aggiungi app alla barra", tint = Color.White)
+                                    }
                                 }
-                            } else {
-                                Modifier
                             }
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (app != null) {
-                        AppIconTile(
-                            app = app,
-                            iconSize = iconSize,
-                            iconCornerPercent = iconCornerPercent,
-                            showLabel = false,
-                            isEditMode = isEditMode,
-                            isDragging = isThisDragging,
-                            hasLiveDot = app.packageName in activePackages,
-                            onClick = {
-                                if (isEditMode) onEditSlot(slot) else onLaunchApp(app)
-                            },
-                            onLongClick = { onEditSlot(slot) },
-                        )
-                    } else {
-                        val shape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
-                        Box(
-                            modifier = Modifier
-                                .size(iconSize)
-                                .clip(shape)
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .combinedClickable(onClick = { onEditSlot(slot) }, onLongClick = { onEditSlot(slot) }),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Aggiungi app al dock",
-                                tint = Color.White.copy(alpha = 0.8f),
-                            )
                         }
                     }
                 }
