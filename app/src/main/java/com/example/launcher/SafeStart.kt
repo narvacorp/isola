@@ -30,7 +30,7 @@ class SafeStart(context: Context, private val now: () -> Long = System::currentT
 
     companion object {
         const val STABLE_AFTER_MS = 8_000L
-        private const val LIMIT = 3
+        private const val LIMIT = 2
         private const val WINDOW_MS = 3 * 60_000L
         private const val FAILED = "failed"
         private const val NO_WIDGETS = "no_widgets"

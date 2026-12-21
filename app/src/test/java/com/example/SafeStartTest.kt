@@ -14,8 +14,8 @@ class SafeStartTest {
     private var time = 1_000_000L
     private val guard = SafeStart(ApplicationProvider.getApplicationContext<Context>()) { time }
 
-    @Test fun treAvviiFallitiPortanoAllEmergenza() {
-        repeat(3) { assertFalse(guard.begin()); time += 2_000 }
+    @Test fun dueAvviiFallitiPortanoAllEmergenza() {
+        repeat(2) { assertFalse(guard.begin()); time += 2_000 }
         assertTrue(guard.begin())
         guard.stable()
         assertFalse(guard.begin())
