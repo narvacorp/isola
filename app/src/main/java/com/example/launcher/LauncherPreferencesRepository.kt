@@ -1,5 +1,6 @@
 package com.example.launcher
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
@@ -54,6 +55,13 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val HOME_WIDGETS = stringPreferencesKey("home_widgets")
         val HUB_WIDGETS = stringPreferencesKey("hub_widgets")
         val REMINDERS = stringPreferencesKey("reminders")
+        val INSTANT_SEARCH = booleanPreferencesKey("instant_search")
+
+        val TEXTS = listOf(WALLPAPER, DOCK_PACKAGES, HOME_APPS, HOME_PINNED, HOME_HIDDEN, WEATHER_CITY,
+            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS).associateBy { it.name }
+        val NUMBERS = listOf(GRID_COLUMNS, ICON_CORNER, EDGE_SAFE_MARGIN, DOCK_HEIGHT_DP, DOCK_BOTTOM_OFFSET_DP).associateBy { it.name }
+        val SWITCHES = listOf(SHOW_LABELS, DARK_THEME, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
+            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH).associateBy { it.name }
     }
 
     val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data
@@ -73,6 +81,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         } ?: WallpaperPreset.AURORA
 
         return LauncherPrefs(
+            instantSearch = prefs[Keys.INSTANT_SEARCH] ?: true,
             wallpaperPreset = wallpaper,
             customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI].orEmpty(),
             gridColumns = (prefs[Keys.GRID_COLUMNS] ?: 4).coerceIn(4, 5),
@@ -121,6 +130,32 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             false
         }
     }
+
+    suspend fun exportConfig(): String? = runCatching {
+        val known = Keys.TEXTS.keys + Keys.NUMBERS.keys + Keys.SWITCHES.keys
+        val stored = context.isolaDataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys(known::contains)
+        // La foto scelta come sfondo resta su questo telefono.
+        ConfigBackup.encode(if (stored[Keys.WALLPAPER.name] == WallpaperPreset.CUSTOM.id) stored - Keys.WALLPAPER.name else stored)
+    }.getOrNull()
+
+    /** Tutto o niente: se un valore non si lascia leggere, resta la configurazione attuale. */
+    suspend fun importConfig(text: String): Boolean {
+        val types = Keys.TEXTS.mapValues { String::class.java } + Keys.NUMBERS.mapValues { Int::class.javaObjectType } +
+            Keys.SWITCHES.mapValues { Boolean::class.javaObjectType }
+        val values = ConfigBackup.decode(text, types) ?: return false
+        return runCatching {
+            edit { prefs ->
+                for ((name, value) in values) {
+                    Keys.TEXTS[name]?.let { prefs[it] = value as String }
+                    Keys.NUMBERS[name]?.let { prefs[it] = value as Int }
+                    Keys.SWITCHES[name]?.let { prefs[it] = value as Boolean }
+                }
+                decode(prefs)
+            }
+        }.getOrDefault(false)
+    }
+
+    suspend fun setInstantSearch(enabled: Boolean): Boolean = edit { it[Keys.INSTANT_SEARCH] = enabled }
 
     suspend fun refreshHomeApps(
         ranking: List<String>, available: Set<String>, fromScratch: Boolean, previousHome: List<String>?,

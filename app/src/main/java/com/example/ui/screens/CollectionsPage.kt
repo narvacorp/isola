@@ -38,6 +38,8 @@ import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
 import com.example.ui.theme.IsolaTheme
 
+private const val RECENT = 5
+
 /** Tutte le app raccolte per tema; in ogni riquadro prima quelle che si usano di piu. */
 @Composable
 fun CollectionsPage(
@@ -54,6 +56,10 @@ fun CollectionsPage(
         apps.groupBy { it.category }.toSortedMap()
             .map { (category, list) -> category to list.sortedBy { rank[it.uniqueKey] ?: Int.MAX_VALUE } }
     }
+    val recent = remember(apps) {
+        val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+        apps.filter { it.installedAt > since }.distinctBy { it.packageName }.sortedByDescending { it.installedAt }.take(RECENT)
+    }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
@@ -63,6 +69,20 @@ fun CollectionsPage(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text("Raccolte", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+        }
+        if (recent.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            val glass = IsolaTheme.glass
+            val shape = RoundedCornerShape(26.dp)
+            Column(Modifier.clip(shape).background(glass.fillStrong).border(1.dp, glass.border, shape).padding(14.dp)) {
+                Text("Aggiunte di recente", color = glass.content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
+                    for (index in 0 until RECENT) {
+                        val app = recent.getOrNull(index)
+                        val cell = Modifier.weight(1f).aspectRatio(1f)
+                        if (app == null) Spacer(cell) else AppCell(app, iconCornerPercent, cell, onLaunchApp, onOpenAppMenu)
+                    }
+                }
+            }
         }
         items(groups, key = { it.first.name }) { (category, list) ->
             CollectionCard(category, list, iconCornerPercent, onLaunchApp, onOpenAppMenu) { onOpenCategory(category) }

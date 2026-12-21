@@ -643,6 +643,9 @@ private fun IsolaLauncherRoot(
             },
             onOpenAppMenu = viewModel::openAppMenu,
             onSearchGoogle = viewModel::openGoogleSearch,
+            instantSearch = state.prefs.instantSearch,
+            onQuickAction = viewModel::runQuickAction,
+            onStartTimer = { viewModel.startTimer(it * 60); viewModel.setAppDrawerOpen(false) },
             modifier = Modifier.zIndex(12f),
         )
 
@@ -754,6 +757,9 @@ private fun IsolaLauncherRoot(
                 onSetIslandHaptics = viewModel::setIslandHaptics,
                 onSetHomeAuto = viewModel::setHomeAuto,
                 onSetSystemStatusBar = viewModel::setSystemStatusBar,
+                onSetInstantSearch = viewModel::setInstantSearch,
+                onExportConfig = viewModel::exportConfig,
+                onImportConfig = viewModel::importConfig,
                 onSetWallpaperAccent = viewModel::setWallpaperAccent,
                 onChooseCity = viewModel::openCitySearch,
                 onOpenUsageAccess = viewModel::openUsageAccessSettings,

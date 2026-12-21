@@ -10,6 +10,19 @@ import com.example.ui.theme.SolarAmber
 internal const val MUSIC_ID = "music"
 internal const val BATTERY_ID = "battery"
 
+/** Ordine naturale, indipendente da quale attivita e in primo piano. */
+private val IslandActivity.priority: Int get() = if (type == IslandType.MUSIC && !isPlaying) 99 else type.ordinal
+
+internal fun steady(list: List<IslandActivity>): List<IslandActivity> = list.sortedWith(compareBy({ it.priority }, { it.id }))
+
+/** L'attivita accanto a quella mostrata, in un giro che le tocca tutte. */
+internal fun neighbour(list: List<IslandActivity>, forward: Boolean): String? {
+    if (list.size < 2) return null
+    val round = steady(list)
+    val at = round.indexOfFirst { it.id == list.first().id }
+    return round[Math.floorMod(at + if (forward) 1 else -1, round.size)].id
+}
+
 /** Un messaggio nuovo merita di tornare; un avanzamento o una navigazione cambiano testo di continuo e resterebbero tra i piedi. */
 internal val Kind.returnsWhenUpdated: Boolean
     get() = this != Kind.PROGRESS && this != Kind.NAVIGATION && this != Kind.TIMER
@@ -44,7 +57,7 @@ internal fun buildIslandActivities(
     }
     val ordered = (live + listOfNotNull(battery, music))
         .filterNot { it.id in dismissed }
-        .sortedWith(compareBy({ it.type != IslandType.INCOMING_CALL }, { it.id != promoted }, { if (it.type == IslandType.MUSIC && !it.isPlaying) 99 else it.type.ordinal }))
+        .sortedWith(compareBy({ it.type != IslandType.INCOMING_CALL }, { it.id != promoted }, { it.priority }))
     val (persistent, others) = ordered.partition {
         it.id == promoted || it.notification?.kind?.let { kind -> kind != Kind.MESSAGE && kind != Kind.ALERT } == true
     }

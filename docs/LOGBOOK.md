@@ -9,3 +9,4 @@
 - **Misure** (build `personal`, a riposo, con widget e notifiche): 0 fotogrammi in 5 s; memoria 132-207 MB secondo il momento, 144 a regime (138 prima di widget e notizie); 60 ms per ricomparire dopo la chiusura del processo.
 - **Aggiornando Isola mentre e sullo schermo** Android mostra per un momento la home Motorola: basta premere Home.
 - **Non ancora provati:** riavvio reale con primo sblocco, chiamata vera, risposta a un messaggio vero, consumo su una giornata.
+- **Ultimo giro della sera:** ricerca con tastiera pronta, comandi ("batteria", "timer 10"), calcolatrice; Island con piu attivita; app recenti nelle Raccolte; salvataggio e ripristino della configurazione. Provati sul Motorola. Corretto un difetto: scorrendo la Island con tre attivita, la terza non compariva mai. Il resto e nel backlog.

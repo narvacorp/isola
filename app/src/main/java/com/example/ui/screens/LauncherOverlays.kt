@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Restore
 import android.net.Uri
 import android.content.Intent
 import android.os.Build
@@ -421,6 +423,9 @@ fun SettingsBottomSheet(
     onSetDarkTheme: (Boolean) -> Unit,
     onSetHomeAuto: (Boolean) -> Unit,
     onSetSystemStatusBar: (Boolean) -> Unit,
+    onSetInstantSearch: (Boolean) -> Unit,
+    onExportConfig: (Uri) -> Unit,
+    onImportConfig: (Uri) -> Unit,
     onSetWallpaperAccent: (Boolean) -> Unit,
     onChooseCity: () -> Unit,
     onSetIslandAlways: (Boolean) -> Unit,
@@ -432,6 +437,8 @@ fun SettingsBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
+    val saveConfig = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(onExportConfig) }
+    val openConfig = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onImportConfig) }
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
@@ -695,6 +702,7 @@ fun SettingsBottomSheet(
             SettingSwitchRow("Etichette nomi app", state.prefs.showLabels, onSetShowLabels)
             SettingSwitchRow("Tema scuro vetro", state.prefs.darkTheme, onSetDarkTheme)
             SettingSwitchRow("Home con le app più usate", state.prefs.homeAuto, onSetHomeAuto)
+            SettingSwitchRow("Tastiera subito nell'elenco app", state.prefs.instantSearch, onSetInstantSearch)
             SettingSwitchRow("Colori dallo sfondo", state.prefs.wallpaperAccent, onSetWallpaperAccent)
             ActionSettingCard(
                 title = "Meteo",
@@ -752,6 +760,20 @@ fun SettingsBottomSheet(
                 buttonLabel = if (state.isDefaultLauncher) "OK" else stringResource(R.string.default_launcher_action),
                 icon = Icons.Rounded.Home,
                 onClick = onRequestDefaultLauncher,
+            )
+            ActionSettingCard(
+                title = "Salva la configurazione",
+                description = "App in home, barra, aspetto, città e promemoria in un file. I widget delle app restano fuori.",
+                buttonLabel = "Salva",
+                icon = Icons.Rounded.Save,
+                onClick = { runCatching { saveConfig.launch("isola-configurazione.json") } },
+            )
+            ActionSettingCard(
+                title = "Ripristina la configurazione",
+                description = "Sostituisce le impostazioni attuali con quelle del file.",
+                buttonLabel = "Scegli",
+                icon = Icons.Rounded.Restore,
+                onClick = { runCatching { openConfig.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } },
             )
         }
     }

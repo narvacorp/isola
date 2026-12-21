@@ -6,20 +6,20 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 |---|---|---|---|---|---|
 | I-01 | Consumo a riposo: zero fotogrammi, nessun timer permanente | | M | P1 | fatto; resta la misura a schermo spento |
 | I-02 | Island centrata sul foro reale, toccabile | iOS | M | P1 | fatto |
-| I-03 | Dati veri: musica, notifiche, risposte, chiamate, meteo, timer | iOS | L | P1 | scritto, da collaudare con l'accesso alle notifiche |
+| I-03 | Dati veri: musica, notifiche, risposte, chiamate, meteo, timer | iOS | L | P1 | fatto per timer, notifiche e meteo; da provare chiamata e risposta vere |
 | I-04 | Home: tre righe con le app più usate, posizioni stabili | Pixel | M | P1 | fatto |
 | I-05 | Barra a cinque app, personalizzabile, senza bordo e sfumata | | S | P1 | fatto; trascinamento da collaudare |
 | I-06 | Catalogo delle app e pagina Raccolte | iOS, App Library | M | P1 | fatto |
-| I-07 | Menu alla pressione lunga: scorciatoie, info, disinstalla | Pixel | S | P1 | da collaudare come launcher predefinito |
+| I-07 | Menu alla pressione lunga: scorciatoie, info, disinstalla | Pixel | S | P1 | provato in parte; scorciatoie da ricontrollare da launcher predefinito |
 | I-08 | Build ottimizzata `personal` (R8) | | S | P1 | fatto |
-| I-16 | Ricerca immediata: scorri, tastiera già aperta, Invio apre il primo risultato | iOS, Spotlight | S | P1 | da fare |
-| I-17 | "Installate di recente" in cima alle Raccolte | iOS, App Library | S | P1 | da fare |
+| I-16 | Ricerca immediata: scorri, tastiera già aperta, Invio apre il primo risultato | iOS, Spotlight | S | P1 | fatto, con interruttore nelle impostazioni |
+| I-17 | "Installate di recente" in cima alle Raccolte | iOS, App Library | S | P1 | fatto (ultimi 30 giorni) |
 | I-12 | Correggi la categoria di un'app dal menu | iOS | S | P1 | da fare |
-| I-18 | Island che dà precedenza agli aggiornamenti dal vivo (consegne, navigazione) | Android 17, Live Updates | S | P1 | da fare |
-| I-19 | Scarta dalla Island senza cancellare la notifica | iOS | S | P1 | da fare |
+| I-18 | Island che dà precedenza agli aggiornamenti dal vivo (consegne, navigazione) | Android 17, Live Updates | S | P1 | fatto con I-35 |
+| I-19 | Scarta dalla Island senza cancellare la notifica | iOS | S | P1 | fatto |
 | I-20 | Prossima sveglia sotto l'orologio | Pixel, At a Glance | S | P1 | da fare |
-| I-15 | Backup ed esportazione della configurazione | | S | P1 | da fare |
-| I-21 | Ricerca di azioni: "wifi", "timer", "batteria" | iOS, Spotlight | M | P1 | da fare |
+| I-15 | Backup ed esportazione della configurazione | | S | P1 | fatto: file scelto dall'utente, senza widget delle app ne foto di sfondo |
+| I-21 | Ricerca di azioni: "wifi", "timer", "batteria" | iOS, Spotlight | M | P1 | fatto, con timer a minuti e calcolatrice |
 | I-22 | Riepilogo contestuale in una riga: sveglia, evento, meteo | Pixel, At a Glance | M | P1 | da fare |
 | I-23 | Nomi delle app: mostra o nascondi solo in home | Android 17 | S | P2 | da fare (oggi è un'unica scelta) |
 | I-24 | Scorciatoie delle app dentro la ricerca | Pixel | M | P2 | da fare |
@@ -28,7 +28,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-27 | Pile di widget, scorrimento solo manuale | iOS, Smart Stack | M | P2 | da fare |
 | I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | da fare |
 | I-29 | Island in orizzontale | iOS 27 | S | P2 | da fare |
-| I-30 | Badge separati per profilo di lavoro | Pixel | M | P2 | da fare |
+| I-30 | Badge separati per profilo di lavoro | Pixel | M | P2 | fatto |
 | I-10 | Widget Android veri nella home, con altezza regolabile (primo: 3B Meteo) | iOS 27 e Pixel | L | P1 | fatto e provato con 3B Meteo |
 | I-31 | Notizie di Google News in home e nel cassetto | Motorola, Discover | M | P1 | fatto e provato; Discover incorporato chiuso da Google ai launcher esterni dal 17/12/2026 |
 | I-32 | Suggerimenti in cima al cassetto e cartelle per produttore | Motorola | M | P2 | da fare |
@@ -38,10 +38,10 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-33 | Contatori numerici delle notifiche | Motorola | S | P1 | fatto |
 | I-34 | Forma delle icone dal menu della home | | S | P1 | fatto |
 | I-35 | Island: aggiornamenti in tempo reale di Android 17 con i comandi dell'app | Motorola, Pixel | M | P1 | fatto e provato con il timer |
-| I-36 | Island: scheda con piu attivita insieme, scorrimento tra l'una e l'altra | Motorola | M | P2 | da fare |
+| I-36 | Island: scheda con piu attivita insieme, scorrimento tra l'una e l'altra | Motorola | M | P2 | fatto: icone delle attivita nella scheda e scorrimento laterale |
 | I-40 | Icone delle notifiche in memoria e fuori dal thread principale | FMECA | S | P2 | da fare |
 | I-41 | App che cambia nome interno con un aggiornamento: ritrovarla per pacchetto e profilo | FMECA | S | P2 | da fare |
-| I-42 | Copia recuperabile della configurazione, con esportazione | FMECA | M | P2 | da fare |
+| I-42 | Copia recuperabile della configurazione, con esportazione | FMECA | M | P2 | esportazione fatta (I-15); manca la copia automatica |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Scelte di non copiare

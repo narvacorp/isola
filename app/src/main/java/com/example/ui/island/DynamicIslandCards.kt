@@ -1,5 +1,9 @@
 package com.example.ui.island
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.graphicsLayer
+import com.example.launcher.steady
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +77,8 @@ private val Soft = Color.White.copy(alpha = 0.68f)
 @Composable
 fun DynamicIslandExpandedCard(
     activity: IslandActivity,
-    totalCount: Int,
+    all: List<IslandActivity>,
+    onShow: (String) -> Unit,
     topInset: Dp,
     nowPlaying: NowPlaying?,
     onDismiss: () -> Unit,
@@ -100,7 +105,17 @@ fun DynamicIslandExpandedCard(
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(120.dp),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (totalCount > 1) Text("1 di $totalCount", color = Soft, fontSize = 12.sp)
+                // Le altre attivita in corso: un tocco le porta avanti, oppure si scorre di lato.
+                if (all.size > 1) for (other in steady(all).take(4)) {
+                    val current = other.id == activity.id
+                    Box(
+                        Modifier.size(24.dp).clip(CircleShape)
+                            .background(if (current) other.accent.copy(alpha = 0.32f) else Color.Transparent)
+                            .clickable(enabled = !current) { onShow(other.id) }
+                            .semantics { contentDescription = if (current) "In primo piano" else "Mostra ${other.badgeText.ifBlank { other.title }}" },
+                        contentAlignment = Alignment.Center,
+                    ) { Box(Modifier.graphicsLayer { alpha = if (current) 1f else 0.55f }) { IslandMiniVisual(other, sizeDp = 15) } }
+                }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, "Togli dalla Island", tint = Soft, modifier = Modifier.size(18.dp))
                 }

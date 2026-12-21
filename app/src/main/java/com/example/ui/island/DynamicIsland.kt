@@ -294,7 +294,8 @@ fun DynamicIslandOverlay(
                         if (expanded && primary != null) {
                             DynamicIslandExpandedCard(
                                 activity = primary,
-                                totalCount = activities.size,
+                                all = activities,
+                                onShow = onPromoteActivity,
                                 topInset = geometry.statusBarHeight - geometry.compactTop,
                                 nowPlaying = nowPlaying,
                                 onDismiss = { onDismiss(primary.id) },

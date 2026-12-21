@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.launcher.neighbour
 import com.example.launcher.BATTERY_ID
 import com.example.launcher.IslandActivity
 import com.example.launcher.IslandType
@@ -61,6 +62,18 @@ class IslandFeedTest {
     @Test fun chiamataInArrivoPrimaDellAttivitaPromossa() {
         val items = listOf(note(Kind.TIMER), note(Kind.CALL_INCOMING))
         assertEquals(listOf("CALL_INCOMING", "TIMER"), build(items, promoted = "TIMER"))
+    }
+
+    @Test fun scorrendoSiVedonoTutte() {
+        val items = listOf(note(Kind.TIMER), note(Kind.NAVIGATION), note(Kind.PROGRESS))
+        var shown = buildIslandActivities(items, emptySet(), null, null, emptySet(), null)
+        val seen = mutableSetOf(shown.first().id)
+        repeat(2) {
+            shown = buildIslandActivities(items, emptySet(), null, null, emptySet(), neighbour(shown, forward = true))
+            seen += shown.first().id
+        }
+        assertEquals(setOf("TIMER", "NAVIGATION", "PROGRESS"), seen)
+        assertEquals(null, neighbour(shown.take(1), forward = true))
     }
 
     @Test fun nascosteSoloFincheEsistono() {

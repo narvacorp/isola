@@ -143,6 +143,8 @@ enum class ThematicPage(val id: String, val label: String, val subtitle: String)
 
 @Immutable
 data class LauncherPrefs(
+    /** Elenco app con la tastiera gia aperta. */
+    val instantSearch: Boolean = true,
     val wallpaperPreset: WallpaperPreset = WallpaperPreset.AURORA,
     val customWallpaperUri: String = "",
     val gridColumns: Int = 4,

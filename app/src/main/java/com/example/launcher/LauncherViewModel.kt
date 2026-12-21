@@ -1,5 +1,6 @@
 package com.example.launcher
 
+import com.example.launcher.apps.QuickAction
 import android.app.Application
 import android.content.Intent
 import android.graphics.Rect
@@ -405,8 +406,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun cyclePrimaryActivity(forward: Boolean) {
-        val list = uiState.value.activities
-        if (list.size > 1) _promoted.value = if (forward) list[1].id else list.last().id
+        neighbour(uiState.value.activities, forward)?.let { _promoted.value = it }
     }
 
     fun promoteActivity(id: String) {
@@ -888,6 +888,49 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val next = _prefs.value.enabledThematicPages.toMutableSet()
         if (enabled) next.add(page) else next.remove(page)
         viewModelScope.launch { prefsRepo.setEnabledThematicPages(next) }
+    }
+
+    fun setInstantSearch(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setInstantSearch(enabled) }
+    }
+
+    fun exportConfig(target: android.net.Uri) {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                val text = prefsRepo.exportConfig() ?: return@withContext false
+                runCatching {
+                    checkNotNull(getApplication<Application>().contentResolver.openOutputStream(target, "wt"))
+                        .use { it.write(text.encodeToByteArray()) }
+                }.isSuccess
+            }
+            showFeedback(if (saved) "Configurazione salvata" else "Copia non riuscita")
+        }
+    }
+
+    fun importConfig(source: android.net.Uri) {
+        viewModelScope.launch {
+            val done = withContext(Dispatchers.IO) {
+                val text = runCatching {
+                    checkNotNull(getApplication<Application>().contentResolver.openInputStream(source)).bufferedReader().use {
+                        val buffer = CharArray(ConfigBackup.MAX_CHARS + 1)
+                        var size = 0
+                        while (size < buffer.size) { val read = it.read(buffer, size, buffer.size - size); if (read < 0) break; size += read }
+                        String(buffer, 0, size)
+                    }
+                }.getOrNull()
+                text != null && prefsRepo.importConfig(text)
+            }
+            showFeedback(if (done) "Configurazione ripristinata" else "Il file non è una copia valida di Isola")
+        }
+    }
+
+    fun runQuickAction(action: QuickAction) {
+        setAppDrawerOpen(false)
+        when (action) {
+            QuickAction.TORCH -> toggleTorch()
+            QuickAction.ISOLA -> setSettingsOpen(true)
+            else -> action.screen?.let(::openSystemScreen)
+        }
     }
 
     fun setSystemStatusBar(enabled: Boolean) {

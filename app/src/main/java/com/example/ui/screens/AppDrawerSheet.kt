@@ -1,5 +1,17 @@
 package com.example.ui.screens
 
+import com.example.launcher.apps.normalizedLabel
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import com.example.launcher.apps.searchHints
+import com.example.launcher.apps.SearchHint
+import com.example.launcher.apps.QuickAction
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
@@ -69,7 +81,6 @@ import com.example.launcher.apps.search
 import com.example.ui.components.AppIconTile
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.IsolaTheme
-import java.text.Normalizer
 
 private sealed interface DrawerItem {
     val key: String
@@ -96,6 +107,9 @@ fun SwipeAppDrawerOverlay(
     modifier: Modifier = Modifier,
     initialCategory: AppCategory? = null,
     newsContent: @Composable () -> Unit = {},
+    instantSearch: Boolean = false,
+    onQuickAction: (QuickAction) -> Unit = {},
+    onStartTimer: (Int) -> Unit = {},
 ) {
     if (!visible) return
     BackHandler(onBack = onDismiss)
@@ -145,6 +159,24 @@ fun SwipeAppDrawerOverlay(
     val iconBounds = remember { mutableMapOf<String, Rect>() }
     val firstRow = remember(rows) { rows.filterIsInstance<DrawerItem.Apps>().firstOrNull() }
     LaunchedEffect(query) { listState.scrollToItem(0) }
+    val hints = remember(query) { searchHints(query) }
+    val searchFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        if (instantSearch && initialCategory == null) runCatching {
+            searchFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
+    // Chi scorre vuole vedere le app: la tastiera si fa da parte.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress && query.isEmpty() }.collect { if (it) keyboard?.hide() }
+    }
+    fun run(hint: SearchHint) = when (hint) {
+        is SearchHint.Command -> onQuickAction(hint.action)
+        is SearchHint.StartTimer -> onStartTimer(hint.minutes)
+        is SearchHint.Result -> Unit
+    }
 
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val dismiss by rememberUpdatedState(onDismiss)
@@ -212,6 +244,7 @@ fun SwipeAppDrawerOverlay(
                     }
                 }
             }
+            if (!showNews && hints.isNotEmpty()) HintRows(hints, Modifier.padding(horizontal = edgePad), ::run)
             if (showNews) {
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
                     .padding(horizontal = edgePad).padding(bottom = 24.dp)) { newsContent() }
@@ -220,7 +253,7 @@ fun SwipeAppDrawerOverlay(
                     verticalArrangement = Arrangement.Center) {
                     Icon(Icons.Rounded.Search, null, tint = glass.accentCyan, modifier = Modifier.size(36.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("Nessuna app trovata", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    if (hints.isEmpty()) Text("Nessuna app trovata", color = Color.White, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp))
                     Surface(onClick = { onSearchGoogle(query) }, shape = RoundedCornerShape(18.dp), color = glass.fillStrong,
                         modifier = Modifier.heightIn(min = 48.dp)) {
@@ -296,7 +329,7 @@ fun SwipeAppDrawerOverlay(
                     Icon(Icons.Rounded.Search, null, tint = glass.accentCyan)
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text("Cerca tra le app installate…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+                        if (query.isEmpty()) Text("Cerca app, comandi o fai un calcolo…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
                         BasicTextField(query, { query = it }, singleLine = true,
                             textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(glass.accentCyan),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -308,12 +341,13 @@ fun SwipeAppDrawerOverlay(
                                     }
                                     onLaunchApp(first, bounds)
                                 }
+                                else hints.firstOrNull()?.let(::run)
                                 // Mai sul web da solo: serve il tasto "Cerca su Google".
                             }),
                             decorationBox = { inner ->
                                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = "Cerca app" }.testTag("drawer_search_input"))
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(searchFocus).semantics { contentDescription = "Cerca app" }.testTag("drawer_search_input"))
                     }
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
                         Icon(Icons.Rounded.Clear, "Cancella ricerca", tint = Color.White)
@@ -334,5 +368,25 @@ private fun DrawerTab(label: String, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-private fun normalizedLabel(label: String): String = Normalizer.normalize(label.lowercase(), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}+"), "")
+
+@Composable
+private fun HintRows(hints: List<SearchHint>, modifier: Modifier, onRun: (SearchHint) -> Unit) {
+    val glass = IsolaTheme.glass
+    Column(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (hint in hints) {
+            val (icon, text) = when (hint) {
+                is SearchHint.Command -> (if (hint.action == QuickAction.TORCH) Icons.Rounded.FlashlightOn else Icons.Rounded.Tune) to hint.action.title
+                is SearchHint.StartTimer -> Icons.Rounded.Timer to "Avvia un timer di ${hint.minutes} min"
+                is SearchHint.Result -> Icons.Rounded.Calculate to "= ${hint.value}"
+            }
+            Surface(onClick = { onRun(hint) }, enabled = hint !is SearchHint.Result, shape = RoundedCornerShape(18.dp), color = glass.fillStrong,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("search_hint")) {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, tint = glass.accentCyan)
+                    Spacer(Modifier.width(14.dp))
+                    Text(text, color = Color.White, fontSize = if (hint is SearchHint.Result) 22.sp else 15.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
