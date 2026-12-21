@@ -65,6 +65,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -349,18 +352,20 @@ private fun IsolaLauncherRoot(
         // Google non concede Discover dentro i launcher esterni: oltre la prima pagina si apre la sua app.
         val pullLimit = with(LocalDensity.current) { 90.dp.toPx() }
         val firstIsGoogle by rememberUpdatedState(activePages.firstOrNull() == LauncherPage.GOOGLE)
+        // L'effetto elastico assorbe il ritorno del dito: lo spostamento netto si legge dal dito stesso.
+        val fingerTravel = remember { floatArrayOf(0f) }
         val discoverPull = remember(pagerState, pullLimit) {
             object : NestedScrollConnection {
                 var pulled = 0f
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                     if (source != NestedScrollSource.UserInput) return Offset.Zero
-                    // Conta lo spostamento netto: chi torna indietro ha cambiato idea.
                     val atEdge = firstIsGoogle && pagerState.currentPage == 0 && consumed.x <= 0f
-                    pulled = if (atEdge) (pulled + available.x + consumed.x).coerceAtLeast(0f) else 0f
+                    pulled = if (atEdge) pulled + available.x else 0f
                     return Offset.Zero
                 }
                 override suspend fun onPreFling(available: Velocity): Velocity {
-                    val open = pulled > pullLimit
+                    // Chi torna indietro ha cambiato idea.
+                    val open = pulled > pullLimit && fingerTravel[0] > pullLimit
                     pulled = 0f
                     if (open) viewModel.openGoogleDiscover()
                     return Velocity.Zero
@@ -378,6 +383,16 @@ private fun IsolaLauncherRoot(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            fingerTravel[0] = 0f
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.firstOrNull { it.id == start.id }?.let { fingerTravel[0] = it.position.x - start.position.x }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }
                     .nestedScroll(discoverPull),
             ) { pageIndex ->
                 when (activePages.getOrNull(pageIndex) ?: LauncherPage.HOME) {
