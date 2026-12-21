@@ -77,6 +77,12 @@ import com.example.launcher.WidgetBoardTarget
 import com.example.ui.components.FloatingGlassDock
 import com.example.ui.components.WallpaperBackdrop
 import com.example.ui.island.DynamicIslandOverlay
+import com.example.ui.island.rememberIslandGeometry
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.example.ui.screens.AiToolsPage
 import com.example.ui.screens.ControlCenterOverlay
 import com.example.ui.screens.DockSlotPickerSheet
@@ -168,11 +174,19 @@ private fun IsolaLauncherRoot(
         state.activities.mapNotNull { it.packageName }.toSet()
     }
 
-    val topActionAlpha by animateFloatAsState(
-        targetValue = if (state.isIslandExpanded) 0f else 1f,
-        label = "topActionFade",
-    )
-
+    val islandGeometry = rememberIslandGeometry()
+    // Con la Island aperta orologio e icone di sistema si sovrapporrebbero alla scheda.
+    val view = LocalView.current
+    LaunchedEffect(state.isIslandExpanded) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        val bars = WindowCompat.getInsetsController(window, view)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (state.isIslandExpanded) {
+            bars.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            bars.show(WindowInsetsCompat.Type.statusBars())
+        }
+    }
     var dockSwipeDragY by remember { mutableFloatStateOf(0f) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -185,31 +199,8 @@ private fun IsolaLauncherRoot(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding(),
+                .padding(top = islandGeometry.statusBarHeight + 8.dp),
         ) {
-            // Ultra-minimal top strip: single Control Center trigger on the right flanking the centered Dynamic Island
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = (state.prefs.edgeSafeMarginDp - 6).coerceAtLeast(8).dp)
-                    .graphicsLayer { alpha = topActionAlpha },
-            ) {
-                IconButton(
-                    onClick = { viewModel.setControlCenterOpen(true) },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .testTag("open_control_center_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = "Apri Centro Controllo",
-                        tint = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-            }
-
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -320,6 +311,17 @@ private fun IsolaLauncherRoot(
                         .padding(top = 4.dp)
                         .testTag("page_indicator_bar"),
                 ) {
+                    IconButton(
+                        onClick = { viewModel.setControlCenterOpen(true) },
+                        modifier = Modifier.testTag("open_control_center_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Apri Centro Controllo",
+                            tint = Color.White.copy(alpha = 0.78f),
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -509,10 +511,10 @@ private fun IsolaLauncherRoot(
             onReplyMessage = viewModel::replyToMessage,
             onAnswerCall = viewModel::answerCall,
             onOpenActivity = viewModel::openIslandActivity,
+            geometry = islandGeometry,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 6.dp)
+                .offset(x = islandGeometry.offsetX, y = islandGeometry.compactTop)
                 .zIndex(24f),
         )
 

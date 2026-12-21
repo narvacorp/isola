@@ -7,6 +7,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -246,13 +249,7 @@ private fun GlassWidgetShell(
     content: @Composable () -> Unit,
 ) {
     val glass = IsolaTheme.glass
-    val wiggleTransition = rememberInfiniteTransition(label = "widgetWiggle")
-    val wiggleDeg by wiggleTransition.animateFloat(
-        initialValue = -0.65f,
-        targetValue = 0.65f,
-        animationSpec = infiniteRepeatable(tween(200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "deg",
-    )
+    val wiggleDeg by rememberWiggle(active = isEditMode, degrees = 0.65f, periodMs = 200)
     val shape = RoundedCornerShape(26.dp)
     val sizeBadge = when (widget.size) {
         WidgetSize.COMPACT -> "1×1"
@@ -263,7 +260,7 @@ private fun GlassWidgetShell(
     Column(
         modifier = modifier
             .graphicsLayer {
-                rotationZ = if (isEditMode) wiggleDeg else 0f
+                rotationZ = wiggleDeg
             }
             .clip(shape)
             .background(
@@ -362,19 +359,16 @@ private fun GlassWidgetShell(
 private fun ClockDateWidget(size: WidgetSize) {
     val glass = IsolaTheme.glass
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMs = System.currentTimeMillis()
-            delay(10_000L)
+    // Un solo risveglio al minuto, e solo mentre la home e visibile.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                nowMs = System.currentTimeMillis()
+                delay(60_000L - nowMs % 60_000L + 20L)
+            }
         }
     }
-    val blink = rememberInfiniteTransition(label = "colonBlink")
-    val colonAlpha by blink.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.25f,
-        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
-        label = "colon",
-    )
 
     val date = remember(nowMs) { Date(nowMs) }
     val hourText = remember(nowMs) { SimpleDateFormat("HH", Locale.ITALY).format(date) }
@@ -430,7 +424,7 @@ private fun ClockDateWidget(size: WidgetSize) {
             )
             Text(
                 text = ":",
-                color = glass.accentCyan.copy(alpha = colonAlpha),
+                color = glass.accentCyan.copy(alpha = 0.85f),
                 fontSize = if (size == WidgetSize.COMPACT) 32.sp else 44.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = MonoFontFamily,

@@ -164,19 +164,13 @@ fun AppIconTile(
         label = "iconPressScale",
     )
 
-    val wiggle = rememberInfiniteTransition(label = "appWiggle")
-    val angle by wiggle.animateFloat(
-        initialValue = -1.6f,
-        targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(tween(150, easing = LinearEasing), RepeatMode.Reverse),
-        label = "angle",
-    )
+    val angle by rememberWiggle(active = isEditMode && !isDragging, degrees = 1.6f, periodMs = 150)
     val iconShape = RoundedCornerShape(percent = iconCornerPercent.coerceIn(14, 50))
 
     Column(
         modifier = modifier
             .graphicsLayer {
-                rotationZ = if (isEditMode && !isDragging) angle else 0f
+                rotationZ = angle
                 scaleX = pressScale
                 scaleY = pressScale
             }

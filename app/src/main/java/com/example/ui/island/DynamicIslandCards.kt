@@ -87,6 +87,7 @@ import com.example.ui.theme.SignalRed
 
 @Composable
 fun DynamicIslandExpandedCard(
+    topInset: androidx.compose.ui.unit.Dp,
     activity: IslandActivity,
     totalCount: Int,
     musicState: MusicPlaybackState,
@@ -107,7 +108,7 @@ fun DynamicIslandExpandedCard(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = topInset, bottom = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         if (totalCount > 1) {

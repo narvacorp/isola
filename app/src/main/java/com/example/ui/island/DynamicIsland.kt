@@ -8,7 +8,15 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.sin
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -32,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -111,6 +120,7 @@ fun DynamicIslandOverlay(
     onReplyMessage: (String, String) -> Unit,
     onAnswerCall: (String) -> Unit,
     onOpenActivity: (IslandActivity) -> Unit,
+    geometry: IslandGeometry,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -120,14 +130,13 @@ fun DynamicIslandOverlay(
 
     val targetWidth = when {
         isExpanded && primary != null -> 356.dp
-        primary != null && secondary != null -> 166.dp
-        primary != null -> 182.dp
-        else -> 114.dp
+        primary != null -> geometry.holeWidth + 124.dp
+        else -> geometry.holeWidth + 62.dp
     }
     val targetHeight = when {
-        isExpanded && primary != null -> expandedHeightFor(primary.type)
-        primary != null -> 36.dp
-        else -> 32.dp
+        isExpanded && primary != null -> expandedHeightFor(primary.type) + geometry.statusBarHeight - geometry.compactTop
+        primary != null -> IslandGeometry.COMPACT_HEIGHT
+        else -> IslandGeometry.COMPACT_HEIGHT - 4.dp
     }
     val targetCorner = when {
         isExpanded && primary != null -> 36.dp
@@ -142,15 +151,19 @@ fun DynamicIslandOverlay(
     val animHeight by animateDpAsState(targetHeight, morphSpring, label = "islandHeight")
     val animCorner by animateDpAsState(targetCorner, morphSpring, label = "islandCorner")
 
-    // Subtle pulsing halo when an urgent live alert is active (call/message)
-    val alertPulse = rememberInfiniteTransition(label = "islandAlertPulse")
-    val haloAlpha by alertPulse.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.65f,
-        animationSpec = infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "haloAlpha",
-    )
     val isUrgent = primary?.type == IslandType.INCOMING_CALL || primary?.type == IslandType.MESSAGE
+    // Alone finito: richiama l'occhio per qualche secondo e poi si ferma, senza tenere sveglio lo schermo.
+    val halo = remember { Animatable(0.3f) }
+    LaunchedEffect(isUrgent, primary?.id) {
+        halo.snapTo(0.3f)
+        if (isUrgent) {
+            repeat(4) {
+                halo.animateTo(0.75f, tween(700, easing = FastOutSlowInEasing))
+                halo.animateTo(0.3f, tween(700, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+    val haloAlpha = halo.value
 
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
@@ -180,11 +193,7 @@ fun DynamicIslandOverlay(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            ) {
+            Box(contentAlignment = Alignment.TopCenter) {
                 Box(
                     modifier = Modifier
                         .widthIn(max = 382.dp)
@@ -279,6 +288,7 @@ fun DynamicIslandOverlay(
                     ) { (expanded, _, _) ->
                         if (expanded && primary != null) {
                             DynamicIslandExpandedCard(
+                                topInset = geometry.statusBarHeight - geometry.compactTop,
                                 activity = primary,
                                 totalCount = activities.size,
                                 musicState = musicState,
@@ -297,7 +307,7 @@ fun DynamicIslandOverlay(
                                 onOpenActivity = { onOpenActivity(primary) },
                             )
                         } else if (primary != null) {
-                            CompactIslandPill(primary = primary)
+                            CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
                         } else {
                             IdleIslandPill()
                         }
@@ -307,15 +317,14 @@ fun DynamicIslandOverlay(
                 // Detached trailing mini-bubble when 2+ activities exist in compact mode
                 AnimatedVisibility(
                     visible = !isExpanded && secondary != null && activities.size >= 2,
+                    modifier = Modifier.offset(x = (geometry.holeWidth + 124.dp) / 2 + 20.dp),
                     enter = scaleIn(spring(dampingRatio = 0.62f)) + fadeIn(),
                     exit = scaleOut(tween(140)) + fadeOut(tween(100)),
                 ) {
                     if (secondary != null) {
                         Box(
                             modifier = Modifier
-                                .padding(start = 6.dp)
-                                .minimumInteractiveComponentSize()
-                                .size(36.dp)
+                                .size(30.dp)
                                 .shadow(12.dp, CircleShape)
                                 .clip(CircleShape)
                                 .background(IslandObsidian)
@@ -356,46 +365,12 @@ private fun expandedHeightFor(type: IslandType) = when (type) {
     IslandType.REAL_NOTIFICATION -> 164.dp
 }
 
+/** A riposo la Island e solo nero OLED attorno al foro: elegante e a costo zero. */
 @Composable
-private fun IdleIslandPill() {
-    val pulse = rememberInfiniteTransition(label = "idlePulse")
-    val glowAlpha by pulse.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "glow",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(AuroraCyan.copy(alpha = glowAlpha)),
-        )
-        Box(
-            modifier = Modifier
-                .size(11.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF141925))
-                .border(1.dp, Color(0x36FFFFFF), CircleShape),
-        )
-        Box(
-            modifier = Modifier
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(IrisViolet.copy(alpha = glowAlpha * 0.85f)),
-        )
-    }
-}
+private fun IdleIslandPill() = Box(Modifier.fillMaxSize())
 
 @Composable
-private fun CompactIslandPill(primary: IslandActivity) {
+private fun CompactIslandPill(primary: IslandActivity, holeWidth: androidx.compose.ui.unit.Dp) {
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -425,7 +400,8 @@ private fun CompactIslandPill(primary: IslandActivity) {
             )
         }
 
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(holeWidth + 6.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
 
         when (primary.type) {
             IslandType.MUSIC -> EqualizerBars(
@@ -443,6 +419,7 @@ private fun CompactIslandPill(primary: IslandActivity) {
                     .clip(CircleShape)
                     .background(primary.accent),
             )
+        }
         }
     }
 }
@@ -512,32 +489,19 @@ fun EqualizerBars(
     barHeight: androidx.compose.ui.unit.Dp = 16.dp,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "eq")
-    val f1 by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.96f,
-        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
-        label = "b1",
-    )
-    val f2 by transition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
-        label = "b2",
-    )
-    val f3 by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(tween(370), RepeatMode.Reverse),
-        label = "b3",
-    )
-    val f4 by transition.animateFloat(
-        initialValue = 0.75f,
-        targetValue = 0.28f,
-        animationSpec = infiniteRepeatable(tween(610), RepeatMode.Reverse),
-        label = "b4",
-    )
-    val vals = if (isPlaying) listOf(f1, f2, f3, f4) else listOf(0.22f, 0.22f, 0.22f, 0.22f)
+    // Circa 8 passi al secondo invece di 120 fotogrammi, e zero quando la musica e in pausa.
+    val step = remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(isPlaying, lifecycleOwner) {
+        if (isPlaying) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(125L)
+                    step.intValue++
+                }
+            }
+        }
+    }
 
     Canvas(
         modifier = modifier
@@ -546,7 +510,9 @@ fun EqualizerBars(
     ) {
         val barWidth = size.width / 7f
         val gap = (size.width - barWidth * 4) / 3f
-        vals.forEachIndexed { i, fraction ->
+        val t = step.intValue
+        repeat(4) { i ->
+            val fraction = if (isPlaying) 0.28f + 0.72f * abs(sin(t * (0.55f + i * 0.17f) + i * 1.3f)) else 0.22f
             val h = size.height * fraction
             val top = (size.height - h) / 2f
             drawRoundRect(
