@@ -13,3 +13,10 @@
 9. **Applicazione e firme di AI Studio** invariate: la build quotidiana è il tipo `personal`.
 10. **Tendina delle notifiche con lo scorrimento in giù:** Android non offre un'API pubblica ai launcher; si usa la chiamata interna comunemente usata, con messaggio di ripiego se manca. Codex la sconsiglia: tenuta perché il gesto è essenziale e il ripiego non rompe nulla.
 11. **Centro del foro da risorsa interna:** stesso compromesso. Senza la risorsa si usa il ritaglio pubblico.
+12. **Discover non si incorpora.** Provato dal telefono: il collegamento al servizio e rifiutato e la schermata richiede `SYSTEM_APPLICATION_OVERLAY`, permesso delle sole app di sistema. Motorola e Xiaomi lo hanno perche preinstallati. Restano Google News e lo scorrimento che apre l'app Google.
+13. **Due isole che si completano.** Quella Motorola (`LiveContentExpand`, dentro SystemUI) copre tutte le altre app; Isola copre la home, dove la barra di sistema e nascosta. Nessun doppione e nessun servizio di accessibilita.
+14. **La X toglie solo dalla Island.** L'avviso originale resta nella tendina.
+15. **Risposta rapida solo con identita certa** della conversazione; altrimenti si apre l'app.
+16. **Home di emergenza dopo due avvii falliti** in tre minuti: due, perche dopo il secondo Android mostra gia il proprio blocco.
+17. **Schermata solo in verticale:** in orizzontale il foro e di lato. Rivedere con I-29.
+18. **Vecchie chiavi di home e barra:** nessuna migrazione aggiuntiva; l'unico telefono in uso e gia convertito.

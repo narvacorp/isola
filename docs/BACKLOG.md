@@ -29,13 +29,20 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | da fare |
 | I-29 | Island in orizzontale | iOS 27 | S | P2 | da fare |
 | I-30 | Badge separati per profilo di lavoro | Pixel | M | P2 | da fare |
-| I-10 | Widget Android veri nella home, con altezza regolabile (primo: 3B Meteo) | iOS 27 e Pixel | L | P1 | scritto; in attesa del consenso sul telefono |
-| I-31 | Notizie di Google News in home e nel cassetto | Motorola, Discover | M | P1 | da collaudare; Discover incorporato chiuso da Google ai launcher esterni dal 17/12/2026 |
+| I-10 | Widget Android veri nella home, con altezza regolabile (primo: 3B Meteo) | iOS 27 e Pixel | L | P1 | fatto e provato con 3B Meteo |
+| I-31 | Notizie di Google News in home e nel cassetto | Motorola, Discover | M | P1 | fatto e provato; Discover incorporato chiuso da Google ai launcher esterni dal 17/12/2026 |
 | I-32 | Suggerimenti in cima al cassetto e cartelle per produttore | Motorola | M | P2 | da fare |
 | I-13 | Baseline Profile per l'avvio a freddo | | M | P3 | da fare solo se serve: oggi circa 0,33 s |
 | I-14 | Pacchetti di icone di terze parti | | M | P3 | da fare |
 | I-11 | Sfondo di sistema (non animato) | | S | P3 | da fare |
-| I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | da decidere | Codex sconsiglia: permesso invasivo, manutenzione fragile |
+| I-33 | Contatori numerici delle notifiche | Motorola | S | P1 | fatto |
+| I-34 | Forma delle icone dal menu della home | | S | P1 | fatto |
+| I-35 | Island: aggiornamenti in tempo reale di Android 17 con i comandi dell'app | Motorola, Pixel | M | P1 | fatto e provato con il timer |
+| I-36 | Island: scheda con piu attivita insieme, scorrimento tra l'una e l'altra | Motorola | M | P2 | da fare |
+| I-40 | Icone delle notifiche in memoria e fuori dal thread principale | FMECA | S | P2 | da fare |
+| I-41 | App che cambia nome interno con un aggiornamento: ritrovarla per pacchetto e profilo | FMECA | S | P2 | da fare |
+| I-42 | Copia recuperabile della configurazione, con esportazione | FMECA | M | P2 | da fare |
+| I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Scelte di non copiare
 
