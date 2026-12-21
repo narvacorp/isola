@@ -55,36 +55,48 @@ class DeviceHardwareController(private val context: Context) {
         override fun onLost(network: android.net.Network) { _networkLabel.value = "Offline" }
     }
 
-    private var registered = false
+    private var batteryRegistered = false
+    private var torchRegistered = false
+    private var networkRegistered = false
 
     fun register() {
-        if (registered) return
         try {
-            val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            } else {
-                context.registerReceiver(batteryReceiver, filter)
+            if (!batteryRegistered) {
+                val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.registerReceiver(batteryReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                } else {
+                    context.registerReceiver(batteryReceiver, filter)
+                }
+                batteryRegistered = true
             }
-            registered = true
-            cameraManager?.registerTorchCallback(torchCallback, null)
-            connectivity?.registerDefaultNetworkCallback(networkCallback)
+            if (!torchRegistered && cameraManager != null) {
+                cameraManager.registerTorchCallback(torchCallback, null)
+                torchRegistered = true
+            }
+            if (!networkRegistered && connectivity != null) {
+                connectivity.registerDefaultNetworkCallback(networkCallback)
+                networkRegistered = true
+            }
         } catch (_: Exception) {
-            registered = false
+            unregister()
         }
         refreshTelemetry()
     }
 
     fun unregister() {
-        if (!registered) return
-        try {
-            context.unregisterReceiver(batteryReceiver)
-            cameraManager?.unregisterTorchCallback(torchCallback)
-            connectivity?.unregisterNetworkCallback(networkCallback)
-        } catch (_: Exception) {
-            // Safe cleanup
+        if (batteryRegistered) {
+            val result = runCatching { context.unregisterReceiver(batteryReceiver) }
+            if (result.isSuccess || result.exceptionOrNull() is IllegalArgumentException) batteryRegistered = false
         }
-        registered = false
+        if (torchRegistered) {
+            val result = runCatching { cameraManager?.unregisterTorchCallback(torchCallback) }
+            if (result.isSuccess || result.exceptionOrNull() is IllegalArgumentException) torchRegistered = false
+        }
+        if (networkRegistered) {
+            val result = runCatching { connectivity?.unregisterNetworkCallback(networkCallback) }
+            if (result.isSuccess || result.exceptionOrNull() is IllegalArgumentException) networkRegistered = false
+        }
     }
 
     fun refreshTelemetry() {

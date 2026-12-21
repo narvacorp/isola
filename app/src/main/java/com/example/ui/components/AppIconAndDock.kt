@@ -57,6 +57,7 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.launcher.AppEntry
+import com.example.launcher.badgeKey
 import com.example.launcher.WallpaperPreset
 import com.example.launcher.apps.DOCK_SLOTS
 import com.example.ui.theme.IsolaTheme
@@ -305,7 +306,7 @@ fun FloatingGlassDock(
                                 contentAlignment = Alignment.Center) {
                                 if (app != null) {
                                     AppIconTile(app, iconSize, iconCornerPercent, showLabel = false,
-                                        isEditMode = isEditMode, isDragging = dragging, badgeCount = badges[app.packageName] ?: 0,
+                                        isEditMode = isEditMode, isDragging = dragging, badgeCount = badges[badgeKey(app.packageName, app.userSerial)] ?: 0,
                                         onClick = { bounds -> if (isEditMode) onEditSlot(slot) else onLaunchApp(app, bounds) },
                                         onLongClick = { if (isEditMode) onEditSlot(slot) else onOpenAppMenu(app) })
                                 } else if (isEditMode) {

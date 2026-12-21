@@ -182,6 +182,10 @@ private fun IsolaLauncherRoot(
     val scope = rememberCoroutineScope()
     val glass = IsolaTheme.glass
 
+    LaunchedEffect(state.prefsLoaded) {
+        if (state.prefsLoaded) pagerState.scrollToPage(homePageIndex)
+    }
+
     LaunchedEffect(activePages.size) {
         if (pagerState.currentPage >= activePages.size) {
             pagerState.scrollToPage(homePageIndex)
@@ -271,6 +275,7 @@ private fun IsolaLauncherRoot(
         ) {
             HorizontalPager(
                 state = pagerState,
+                key = { activePages[it] },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

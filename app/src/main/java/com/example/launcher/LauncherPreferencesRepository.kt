@@ -1,18 +1,32 @@
 package com.example.launcher
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.launcher.apps.refreshedHome
 import com.example.launcher.live.City
+import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.retryWhen
 
-private val Context.isolaDataStore by preferencesDataStore(name = "isola_launcher_prefs")
+private val Context.isolaDataStore by preferencesDataStore(
+    name = "isola_launcher_prefs",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
-class LauncherPreferencesRepository(private val context: Context) {
+class LauncherPreferencesRepository(private val context: Context, private val onWriteError: () -> Unit = {}) {
+
+    @Volatile private var readable = false
 
     private object Keys {
         val WALLPAPER = stringPreferencesKey("wallpaper_preset")
@@ -41,12 +55,22 @@ class LauncherPreferencesRepository(private val context: Context) {
         val REMINDERS = stringPreferencesKey("reminders")
     }
 
-    val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data.map { prefs ->
+    val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data
+        .map(::decode)
+        .onEach { readable = true }
+        .retryWhen { cause, _ ->
+            if (cause !is IOException) return@retryWhen false
+            readable = false
+            delay(2_000L)
+            true
+        }
+
+    private fun decode(prefs: Preferences): LauncherPrefs {
         val wallpaper = WallpaperPreset.entries.firstOrNull {
             it.id == prefs[Keys.WALLPAPER]
         } ?: WallpaperPreset.AURORA
 
-        LauncherPrefs(
+        return LauncherPrefs(
             wallpaperPreset = wallpaper,
             customWallpaperUri = prefs[Keys.CUSTOM_WALLPAPER_URI].orEmpty(),
             gridColumns = (prefs[Keys.GRID_COLUMNS] ?: 4).coerceIn(4, 5),
@@ -80,72 +104,95 @@ class LauncherPreferencesRepository(private val context: Context) {
         )
     }
 
-    suspend fun setWallpaper(preset: WallpaperPreset, customUri: String = "") {
-        context.isolaDataStore.edit {
+    private suspend fun edit(transform: suspend (MutablePreferences) -> Unit): Boolean {
+        // Senza una lettura valida, l'interfaccia puo mostrare valori provvisori.
+        if (!readable) {
+            onWriteError()
+            return false
+        }
+        return try {
+            context.isolaDataStore.edit(transform)
+            true
+        } catch (_: IOException) {
+            onWriteError()
+            false
+        }
+    }
+
+    suspend fun refreshHomeApps(
+        ranking: List<String>, available: Set<String>, fromScratch: Boolean, previousHome: List<String>?,
+    ): Boolean = edit { stored ->
+        val prefs = decode(stored)
+        val keys = refreshedHome(prefs, ranking, available, fromScratch, previousHome)
+        if (keys != null && keys != prefs.homeApps) stored[Keys.HOME_APPS] = keys.joinToString("|")
+    }
+
+    suspend fun setWallpaper(preset: WallpaperPreset, customUri: String = ""): Boolean {
+        return edit {
             it[Keys.WALLPAPER] = preset.id
             if (customUri.isNotEmpty()) it[Keys.CUSTOM_WALLPAPER_URI] = customUri
         }
     }
 
-    suspend fun setGridColumns(columns: Int) {
-        context.isolaDataStore.edit { it[Keys.GRID_COLUMNS] = columns.coerceIn(4, 5) }
+    suspend fun setGridColumns(columns: Int): Boolean {
+        return edit { it[Keys.GRID_COLUMNS] = columns.coerceIn(4, 5) }
     }
 
-    suspend fun setShowLabels(show: Boolean) {
-        context.isolaDataStore.edit { it[Keys.SHOW_LABELS] = show }
+    suspend fun setShowLabels(show: Boolean): Boolean {
+        return edit { it[Keys.SHOW_LABELS] = show }
     }
 
-    suspend fun setIconCornerPercent(percent: Int) {
-        context.isolaDataStore.edit { it[Keys.ICON_CORNER] = percent.coerceIn(14, 50) }
+    suspend fun setIconCornerPercent(percent: Int): Boolean {
+        return edit { it[Keys.ICON_CORNER] = percent.coerceIn(14, 50) }
     }
 
-    suspend fun setEdgeSafeMarginDp(marginDp: Int) {
-        context.isolaDataStore.edit { it[Keys.EDGE_SAFE_MARGIN] = marginDp.coerceIn(12, 28) }
+    suspend fun setEdgeSafeMarginDp(marginDp: Int): Boolean {
+        return edit { it[Keys.EDGE_SAFE_MARGIN] = marginDp.coerceIn(12, 28) }
     }
 
-    suspend fun setDarkTheme(dark: Boolean) {
-        context.isolaDataStore.edit { it[Keys.DARK_THEME] = dark }
+    suspend fun setDarkTheme(dark: Boolean): Boolean {
+        return edit { it[Keys.DARK_THEME] = dark }
     }
 
-    suspend fun setIslandAlwaysVisible(always: Boolean) {
-        context.isolaDataStore.edit { it[Keys.ISLAND_ALWAYS_VISIBLE] = always }
+    suspend fun setIslandAlwaysVisible(always: Boolean): Boolean {
+        return edit { it[Keys.ISLAND_ALWAYS_VISIBLE] = always }
     }
 
-    suspend fun setIslandAutoExpand(autoExpand: Boolean) {
-        context.isolaDataStore.edit { it[Keys.ISLAND_AUTO_EXPAND] = autoExpand }
+    suspend fun setIslandAutoExpand(autoExpand: Boolean): Boolean {
+        return edit { it[Keys.ISLAND_AUTO_EXPAND] = autoExpand }
     }
 
-    suspend fun setIslandHaptics(enabled: Boolean) {
-        context.isolaDataStore.edit { it[Keys.ISLAND_HAPTICS] = enabled }
+    suspend fun setIslandHaptics(enabled: Boolean): Boolean {
+        return edit { it[Keys.ISLAND_HAPTICS] = enabled }
     }
 
-    suspend fun setDockPackages(packages: List<String>) {
-        context.isolaDataStore.edit { it[Keys.DOCK_PACKAGES] = packages.take(5).joinToString("|") }
+    suspend fun setDockPackages(packages: List<String>): Boolean {
+        return edit { it[Keys.DOCK_PACKAGES] = packages.take(5).joinToString("|") }
     }
 
-    suspend fun setDockHeightDp(heightDp: Int) {
-        context.isolaDataStore.edit { it[Keys.DOCK_HEIGHT_DP] = heightDp.coerceIn(60, 104) }
+    suspend fun setDockHeightDp(heightDp: Int): Boolean {
+        return edit { it[Keys.DOCK_HEIGHT_DP] = heightDp.coerceIn(60, 104) }
     }
 
-    suspend fun setDockBottomOffsetDp(offsetDp: Int) {
-        context.isolaDataStore.edit { it[Keys.DOCK_BOTTOM_OFFSET_DP] = offsetDp.coerceIn(0, 120) }
+    suspend fun setDockBottomOffsetDp(offsetDp: Int): Boolean {
+        return edit { it[Keys.DOCK_BOTTOM_OFFSET_DP] = offsetDp.coerceIn(0, 120) }
     }
 
-    suspend fun setHomeApps(keys: List<String>) {
-        context.isolaDataStore.edit { it[Keys.HOME_APPS] = keys.joinToString("|") }
+    suspend fun setHomeApps(keys: List<String>): Boolean {
+        return edit { it[Keys.HOME_APPS] = keys.joinToString("|") }
     }
 
-    suspend fun setSystemStatusBar(enabled: Boolean) {
-        context.isolaDataStore.edit { it[Keys.SYSTEM_STATUS_BAR] = enabled }
+    suspend fun setSystemStatusBar(enabled: Boolean): Boolean {
+        return edit { it[Keys.SYSTEM_STATUS_BAR] = enabled }
     }
 
-    suspend fun setHomeAuto(enabled: Boolean) {
-        context.isolaDataStore.edit { it[Keys.HOME_AUTO] = enabled }
+    suspend fun setHomeAuto(enabled: Boolean): Boolean {
+        return edit { it[Keys.HOME_AUTO] = enabled }
     }
 
     /** Scelta esplicita dell'utente su una singola app: prevale sempre sulla classifica d'uso. */
-    suspend fun setHomeChoice(key: String, onHome: Boolean) {
-        context.isolaDataStore.edit { prefs ->
+    suspend fun setHomeChoice(key: String, onHome: Boolean): Boolean {
+        return edit { prefs ->
             fun read(k: androidx.datastore.preferences.core.Preferences.Key<String>) =
                 prefs[k].orEmpty().split("|").filter { it.isNotBlank() }.toSet()
             prefs[Keys.HOME_PINNED] = read(Keys.HOME_PINNED).let { if (onHome) it + key else it - key }.joinToString("|")
@@ -153,12 +200,12 @@ class LauncherPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun setWallpaperAccent(enabled: Boolean) {
-        context.isolaDataStore.edit { it[Keys.WALLPAPER_ACCENT] = enabled }
+    suspend fun setWallpaperAccent(enabled: Boolean): Boolean {
+        return edit { it[Keys.WALLPAPER_ACCENT] = enabled }
     }
 
-    suspend fun setWeatherCity(city: City) {
-        context.isolaDataStore.edit {
+    suspend fun setWeatherCity(city: City): Boolean {
+        return edit {
             it[Keys.WEATHER_CITY] = listOf(city.latitude, city.longitude, city.name, city.region).joinToString("~")
         }
     }
@@ -168,22 +215,22 @@ class LauncherPreferencesRepository(private val context: Context) {
         City(fields[2], fields.getOrElse(3) { "" }, fields[0].toDouble(), fields[1].toDouble())
     }.getOrNull()
 
-    suspend fun setEnabledThematicPages(pages: Set<ThematicPage>) {
-        context.isolaDataStore.edit {
+    suspend fun setEnabledThematicPages(pages: Set<ThematicPage>): Boolean {
+        return edit {
             it[Keys.ENABLED_THEMATIC_PAGES] = pages.joinToString("|") { p -> p.id }
         }
     }
 
-    suspend fun setHomeWidgets(widgets: List<WidgetItem>) {
-        context.isolaDataStore.edit { it[Keys.HOME_WIDGETS] = encodeWidgets(widgets) }
+    suspend fun setHomeWidgets(widgets: List<WidgetItem>): Boolean {
+        return edit { it[Keys.HOME_WIDGETS] = encodeWidgets(widgets) }
     }
 
-    suspend fun setHubWidgets(widgets: List<WidgetItem>) {
-        context.isolaDataStore.edit { it[Keys.HUB_WIDGETS] = encodeWidgets(widgets) }
+    suspend fun setHubWidgets(widgets: List<WidgetItem>): Boolean {
+        return edit { it[Keys.HUB_WIDGETS] = encodeWidgets(widgets) }
     }
 
-    suspend fun setReminders(reminders: List<ReminderItem>) {
-        context.isolaDataStore.edit { it[Keys.REMINDERS] = encodeReminders(reminders) }
+    suspend fun setReminders(reminders: List<ReminderItem>): Boolean {
+        return edit { it[Keys.REMINDERS] = encodeReminders(reminders) }
     }
 
     private fun encodeWidgets(widgets: List<WidgetItem>): String =

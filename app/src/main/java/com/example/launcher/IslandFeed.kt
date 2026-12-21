@@ -32,10 +32,14 @@ internal fun buildIslandActivities(
             packageName = it.packageName, icon = it.art,
         )
     }
-    return (live + listOfNotNull(battery, music))
+    val ordered = (live + listOfNotNull(battery, music))
         .filterNot { it.id in dismissed }
         .sortedWith(compareBy({ it.id != promoted }, { if (it.type == IslandType.MUSIC && !it.isPlaying) 99 else it.type.ordinal }))
-        .take(5)
+    val (persistent, others) = ordered.partition {
+        it.id == promoted || it.notification?.kind?.let { kind -> kind != Kind.MESSAGE && kind != Kind.ALERT } == true
+    }
+    val selected = (persistent + others).take(5).mapTo(mutableSetOf()) { it.id }
+    return ordered.filter { it.id in selected }
 }
 
 private fun LiveNotification.toIsland(): IslandActivity {

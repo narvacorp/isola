@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Process
 import com.example.launcher.AppEntry
+import com.example.launcher.LauncherPrefs
 
 const val HOME_ROWS = 3
 const val DOCK_SLOTS = 5
@@ -37,6 +38,40 @@ fun refreshHome(
         if (key in chosen) key else incoming.removeFirstOrNull()
     }
     return (placed + current.filter { it in chosen } + incoming).distinct().take(capacity)
+}
+
+internal fun refreshedHome(
+    prefs: LauncherPrefs,
+    ranking: List<String>,
+    available: Set<String>,
+    fromScratch: Boolean,
+    previousHome: List<String>?,
+): List<String>? {
+    if (!prefs.homeAuto) return prefs.homeApps
+    val reset = fromScratch && prefs.homeApps == previousHome
+    return refreshHome(
+        current = if (reset) emptyList() else prefs.homeApps.orEmpty(),
+        ranking = ranking,
+        available = available,
+        dock = prefs.dockPackages.orEmpty().toSet(),
+        pinned = prefs.homePinned,
+        hidden = prefs.homeHidden,
+        capacity = HOME_ROWS * prefs.gridColumns,
+    )
+}
+
+internal fun assignDockKey(current: List<String>, slotIndex: Int, key: String): List<String> {
+    val list = current.toMutableList()
+    val from = list.indexOf(key)
+    if (slotIndex in list.indices) {
+        if (from >= 0) list[from] = list[slotIndex]
+        list[slotIndex] = key
+    } else if (from >= 0) {
+        list.add(list.removeAt(from))
+    } else {
+        list.add(key)
+    }
+    return list.take(DOCK_SLOTS)
 }
 
 /** Le app piu usate davanti; le altre restano in ordine alfabetico. */

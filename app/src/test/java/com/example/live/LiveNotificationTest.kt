@@ -68,4 +68,14 @@ class LiveNotificationTest {
         assertEquals((14L downTo 3L).toList(), recentNotifications(all).map { it.postTime })
         assertEquals(2L, recentNotifications(all.dropLast(1)).last().postTime)
     }
+
+    @Test fun attivitaPersistentiFuoriDalLimiteDegliAvvisi() {
+        val ordinary = (1L..14L).map { item.copy(key = it.toString(), postTime = it) }
+        val persistent = listOf(
+            item.copy(key = "call", postTime = 0, kind = Kind.CALL_ONGOING),
+            item.copy(key = "timer", postTime = 0, kind = Kind.TIMER),
+        )
+        val result = recentNotifications(ordinary + persistent)
+        assertEquals(persistent + ordinary.takeLast(12).reversed(), result)
+    }
 }

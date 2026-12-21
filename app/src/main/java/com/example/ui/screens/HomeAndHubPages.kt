@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.launcher.AppEntry
+import com.example.launcher.badgeKey
 import com.example.launcher.LauncherUiState
 import com.example.launcher.WidgetItem
 import com.example.launcher.apps.HOME_ROWS
@@ -308,7 +309,7 @@ fun HomeMainPage(
                                         translationY = if (dragging) dragDelta.y else 0f
                                     }) {
                                     AppIconTile(app, if (columns >= 5) 50.dp else 58.dp, state.prefs.iconCornerPercent,
-                                        state.prefs.showLabels, state.isEditMode, dragging, badges[app.packageName] ?: 0,
+                                        state.prefs.showLabels, state.isEditMode, dragging, badges[badgeKey(app.packageName, app.userSerial)] ?: 0,
                                         onClick = { bounds -> if (!state.isEditMode) onLaunchApp(app, bounds) },
                                         onLongClick = { if (!state.isEditMode) onOpenAppMenu(app) },
                                         modifier = Modifier.fillMaxWidth())

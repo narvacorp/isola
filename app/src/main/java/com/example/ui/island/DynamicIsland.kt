@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Timer
 import com.example.launcher.IslandActivity
 import com.example.launcher.IslandType
+import com.example.launcher.ReplyRecipient
 import com.example.launcher.live.NowPlaying
 import com.example.ui.theme.IrisViolet
 import com.example.ui.theme.IslandObsidian
@@ -113,7 +114,7 @@ fun DynamicIslandOverlay(
     onSkipNext: () -> Unit,
     onSkipPrev: () -> Unit,
     onSeekMusic: (Long) -> Unit,
-    onReplyMessage: (String, String) -> Unit,
+    onReplyMessage: (ReplyRecipient, String) -> Unit,
     onAnswerCall: (String) -> Unit,
     onEndCall: (String) -> Unit,
     onOpenActivity: (IslandActivity) -> Unit,
@@ -296,7 +297,7 @@ fun DynamicIslandOverlay(
                                 onSkipNext = onSkipNext,
                                 onSkipPrev = onSkipPrev,
                                 onSeekMusic = onSeekMusic,
-                                onReply = { onReplyMessage(primary.id, it) },
+                                onReply = onReplyMessage,
                                 onAnswerCall = { onAnswerCall(primary.id) },
                                 onEndCall = { onEndCall(primary.id) },
                                 onOpen = { onOpenActivity(primary) },

@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
+import com.example.launcher.badgeKey
 import com.example.launcher.apps.byUsage
 import com.example.launcher.apps.search
 import com.example.ui.components.AppIconTile
@@ -241,7 +242,7 @@ fun SwipeAppDrawerOverlay(
                                 is DrawerItem.Apps -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     row.apps.forEach { app -> key(app.uniqueKey) {
                                         AppIconTile(app, if (columns == 5) 48.dp else 54.dp, iconCornerPercent, showLabels,
-                                            isEditMode = false, badgeCount = badges[app.packageName] ?: 0,
+                                            isEditMode = false, badgeCount = badges[badgeKey(app.packageName, app.userSerial)] ?: 0,
                                             onClick = { onLaunchApp(app, it) }, onLongClick = { onOpenAppMenu(app) },
                                             modifier = Modifier.weight(1f),
                                             onBoundsChanged = { iconBounds[app.uniqueKey] = it })

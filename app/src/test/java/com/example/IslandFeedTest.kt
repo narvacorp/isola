@@ -88,6 +88,16 @@ class IslandFeedTest {
         assertEquals(listOf("CALL_INCOMING", "t1", "t2", "t3", "t4"), build(items, playing = music()))
     }
 
+    @Test fun messaggiRecentiNonEspellonoChiamateETimer() {
+        val messages = (1..12).map { note(Kind.MESSAGE, "m$it") }
+        val items = messages + note(Kind.CALL_ONGOING) + note(Kind.TIMER)
+        assertEquals(
+            listOf("CALL_ONGOING", "m1", "m2", "m3", "TIMER"),
+            build(items, fresh = messages.mapTo(mutableSetOf()) { it.key }),
+        )
+        assertEquals(listOf("CALL_ONGOING", "TIMER"), build(items))
+    }
+
     @Test fun musicaSenzaTitoloAssente() {
         assertEquals(emptyList<String>(), build(playing = music(title = "")))
         assertEquals(emptyList<String>(), build(playing = music(title = "   ")))
