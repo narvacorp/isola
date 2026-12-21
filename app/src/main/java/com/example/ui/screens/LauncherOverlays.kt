@@ -252,7 +252,7 @@ fun ControlCenterOverlay(
                     Icon(if (state.battery.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
                         "Batteria", tint = glass.accentMint, modifier = Modifier.size(26.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${state.battery.percent}%", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                        Text(state.battery.label, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                         Text(if (state.battery.isCharging) "In carica" else "Batteria",
                             color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                     }

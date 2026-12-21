@@ -28,10 +28,10 @@ class DeviceHardwareController(private val context: Context) {
     private val _networkLabel = MutableStateFlow(readNetworkLabel())
     val networkLabel: StateFlow<String> = _networkLabel.asStateFlow()
 
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val _volumeFraction = MutableStateFlow(readVolumeFraction())
     val volumeFraction: StateFlow<Float> = _volumeFraction.asStateFlow()
 
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
 
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -39,12 +39,20 @@ class DeviceHardwareController(private val context: Context) {
             if (intent == null) return
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-            val pct = if (level >= 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 84
+            val pct = if (level >= 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else -1
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
             val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == BatteryManager.BATTERY_STATUS_FULL
             _battery.value = BatteryTelemetry(percent = pct, isCharging = charging)
         }
+    }
+
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: android.net.Network, capabilities: NetworkCapabilities) {
+            _networkLabel.value = labelOf(capabilities)
+        }
+        override fun onLost(network: android.net.Network) { _networkLabel.value = "Offline" }
     }
 
     private var registered = false
@@ -60,6 +68,7 @@ class DeviceHardwareController(private val context: Context) {
             }
             registered = true
             cameraManager?.registerTorchCallback(torchCallback, null)
+            connectivity?.registerDefaultNetworkCallback(networkCallback)
         } catch (_: Exception) {
             registered = false
         }
@@ -71,6 +80,7 @@ class DeviceHardwareController(private val context: Context) {
         try {
             context.unregisterReceiver(batteryReceiver)
             cameraManager?.unregisterTorchCallback(torchCallback)
+            connectivity?.unregisterNetworkCallback(networkCallback)
         } catch (_: Exception) {
             // Safe cleanup
         }
@@ -166,7 +176,7 @@ class DeviceHardwareController(private val context: Context) {
         return try {
             val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
             val pct = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                ?.takeIf { it in 0..100 } ?: 84
+                ?.takeIf { it in 0..100 } ?: -1
             val charging = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 bm?.isCharging == true
             } else {
@@ -184,25 +194,27 @@ class DeviceHardwareController(private val context: Context) {
                 ?: return "Offline"
             val network = cm.activeNetwork ?: return "Offline"
             val caps = cm.getNetworkCapabilities(network) ?: return "Offline"
-            when {
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Rete mobile"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Rete"
-                else -> "Connesso"
-            }
+            labelOf(caps)
         } catch (_: Exception) {
-            "Wi-Fi"
+            ""
         }
+    }
+
+    private fun labelOf(caps: NetworkCapabilities): String = when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Rete mobile"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Rete"
+        else -> "Connesso"
     }
 
     private fun readVolumeFraction(): Float {
         return try {
-            val am = audioManager ?: return 0.6f
+            val am = audioManager ?: return 0f
             val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             (cur.toFloat() / max.toFloat()).coerceIn(0f, 1f)
         } catch (_: Exception) {
-            0.6f
+            0f
         }
     }
 }

@@ -88,9 +88,13 @@ data class ReminderItem(
 
 @Immutable
 data class BatteryTelemetry(
-    val percent: Int = 84,
+    /** Negativo = il sistema non ha ancora risposto. */
+    val percent: Int = -1,
     val isCharging: Boolean = false,
-)
+) {
+    val label: String get() = if (percent >= 0) "$percent%" else "–"
+    val isLow: Boolean get() = percent in 0..20
+}
 
 /** Una voce della Dynamic Island. Nasce solo da dati reali: notifiche, sessioni multimediali, batteria. */
 @Immutable

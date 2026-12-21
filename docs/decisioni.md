@@ -11,3 +11,5 @@
 7. **App più usate** dall'Accesso ai dati di utilizzo, concesso a mano; i dati restano sul telefono. Aggiornamento al massimo ogni 12 ore, chi resta non cambia posto.
 8. **Ruoli:** Claude guida e verifica; Codex Sol implementa pacchetti delimitati; Codex Astra fa gli audit impegnativi (fino al 31/12/2026); Sonnet e Haiku per test e lavori meccanici.
 9. **Applicazione e firme di AI Studio** invariate: la build quotidiana è il tipo `personal`.
+10. **Tendina delle notifiche con lo scorrimento in giù:** Android non offre un'API pubblica ai launcher; si usa la chiamata interna comunemente usata, con messaggio di ripiego se manca. Codex la sconsiglia: tenuta perché il gesto è essenziale e il ripiego non rompe nulla.
+11. **Centro del foro da risorsa interna:** stesso compromesso. Senza la risorsa si usa il ritaglio pubblico.

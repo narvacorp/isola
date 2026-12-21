@@ -88,11 +88,11 @@ fun IslandStatusStrip(
                 networkLabel, tint = Color.White, modifier = Modifier.size(16.dp),
             )
             Text(
-                "${battery.percent}%",
+                battery.label,
                 style = style.copy(
                     color = when {
                         battery.isCharging -> EmeraldMint
-                        battery.percent <= 20 -> SolarAmber
+                        battery.isLow -> SolarAmber
                         else -> Color.White
                     },
                 ),

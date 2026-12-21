@@ -236,7 +236,7 @@ fun FloatingGlassDock(
     // Niente bordo: una velatura che passa dall'accento dello sfondo al viola.
     val dockBrush = remember(glass) {
         Brush.linearGradient(listOf(
-            glass.accentCyan.copy(alpha = 0.42f), glass.accentViolet.copy(alpha = 0.36f), glass.accentCoral.copy(alpha = 0.26f),
+            glass.accentCyan.copy(alpha = 0.40f), glass.accentViolet.copy(alpha = 0.40f), glass.accentCyan.copy(alpha = 0.22f),
         ))
     }
     val shape = RoundedCornerShape((dockHeightDp * 0.42f).coerceIn(24f, 38f).dp)

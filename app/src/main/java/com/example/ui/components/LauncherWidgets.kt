@@ -362,7 +362,7 @@ private fun BatteryControlsWidget(battery: BatteryTelemetry, networkLabel: Strin
                     if (torchOn) "Spegni torcia" else "Accendi torcia", tint = if (torchOn) glass.accentAmber else glass.content)
             }
         }
-        Text("${battery.percent}%", color = glass.content, fontFamily = DisplayFontFamily, fontSize = 28.sp)
+        Text(battery.label, color = glass.content, fontFamily = DisplayFontFamily, fontSize = 28.sp)
         LinearProgressIndicator(progress = { (battery.percent / 100f).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(), color = glass.accentMint, trackColor = glass.border)
         Text(if (battery.isCharging) "In carica" else "Batteria", color = glass.subContent, fontSize = 12.sp)

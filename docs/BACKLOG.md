@@ -1,21 +1,45 @@
 # Isola: product backlog
 
-Ordine = priorità. Stati: fatto, in corso, da fare, da decidere.
+P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 
-| ID | Voce | Stima | Stato |
-|---|---|---|---|
-| I-01 | Consumo a riposo: zero fotogrammi, nessun timer permanente | M | in corso (da rimisurare) |
-| I-02 | Island centrata sul foro reale della fotocamera, toccabile | M | in corso |
-| I-03 | Dati veri: musica, notifiche, risposte, chiamate, meteo, timer | L | in corso |
-| I-04 | Home: tre righe con le app più usate, posizioni stabili | M | in corso |
-| I-05 | Barra a cinque app, personalizzabile | S | in corso |
-| I-06 | Catalogo delle app e pagina Raccolte | M | in corso |
-| I-07 | Menu alla pressione lunga: scorciatoie, info, disinstalla | S | in corso |
-| I-08 | Build ottimizzata `personal` (R8) | S | in corso |
-| I-09 | Island sopra tutte le app (servizio di accessibilità, facoltativo) | L | da decidere |
-| I-10 | Widget Android veri (`AppWidgetHost`) | L | da fare |
-| I-11 | Sfondo di sistema e animati | S | da fare |
-| I-12 | Correzione manuale della categoria di un'app | S | da fare |
-| I-13 | Baseline Profile per l'avvio a freddo | M | da fare |
-| I-14 | Pacchetti di icone e icone monocromatiche | M | da fare |
-| I-15 | Backup ed esportazione della configurazione | S | da fare |
+| ID | Voce | Ispirazione | Stima | Priorità | Stato |
+|---|---|---|---|---|---|
+| I-01 | Consumo a riposo: zero fotogrammi, nessun timer permanente | | M | P1 | fatto; resta la misura a schermo spento |
+| I-02 | Island centrata sul foro reale, toccabile | iOS | M | P1 | fatto |
+| I-03 | Dati veri: musica, notifiche, risposte, chiamate, meteo, timer | iOS | L | P1 | scritto, da collaudare con l'accesso alle notifiche |
+| I-04 | Home: tre righe con le app più usate, posizioni stabili | Pixel | M | P1 | fatto |
+| I-05 | Barra a cinque app, personalizzabile, senza bordo e sfumata | | S | P1 | fatto; trascinamento da collaudare |
+| I-06 | Catalogo delle app e pagina Raccolte | iOS, App Library | M | P1 | fatto |
+| I-07 | Menu alla pressione lunga: scorciatoie, info, disinstalla | Pixel | S | P1 | da collaudare come launcher predefinito |
+| I-08 | Build ottimizzata `personal` (R8) | | S | P1 | fatto |
+| I-16 | Ricerca immediata: scorri, tastiera già aperta, Invio apre il primo risultato | iOS, Spotlight | S | P1 | da fare |
+| I-17 | "Installate di recente" in cima alle Raccolte | iOS, App Library | S | P1 | da fare |
+| I-12 | Correggi la categoria di un'app dal menu | iOS | S | P1 | da fare |
+| I-18 | Island che dà precedenza agli aggiornamenti dal vivo (consegne, navigazione) | Android 17, Live Updates | S | P1 | da fare |
+| I-19 | Scarta dalla Island senza cancellare la notifica | iOS | S | P1 | da fare |
+| I-20 | Prossima sveglia sotto l'orologio | Pixel, At a Glance | S | P1 | da fare |
+| I-15 | Backup ed esportazione della configurazione | | S | P1 | da fare |
+| I-21 | Ricerca di azioni: "wifi", "timer", "batteria" | iOS, Spotlight | M | P1 | da fare |
+| I-22 | Riepilogo contestuale in una riga: sveglia, evento, meteo | Pixel, At a Glance | M | P1 | da fare |
+| I-23 | Nomi delle app: mostra o nascondi solo in home | Android 17 | S | P2 | da fare (oggi è un'unica scelta) |
+| I-24 | Scorciatoie delle app dentro la ricerca | Pixel | M | P2 | da fare |
+| I-25 | Cartelle trascinando un'app sull'altra, nome proposto dal catalogo | iOS e Pixel | M | P2 | da fare |
+| I-26 | Icone monocromatiche tinte dallo sfondo | iOS e Pixel | M | P2 | da fare |
+| I-27 | Pile di widget, scorrimento solo manuale | iOS, Smart Stack | M | P2 | da fare |
+| I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | da fare |
+| I-29 | Island in orizzontale | iOS 27 | S | P2 | da fare |
+| I-30 | Badge separati per profilo di lavoro | Pixel | M | P2 | da fare |
+| I-10 | Widget Android veri, anche nel formato molto grande | iOS 27 e Pixel | L | P2 | da fare |
+| I-13 | Baseline Profile per l'avvio a freddo | | M | P3 | da fare solo se serve: oggi circa 0,33 s |
+| I-14 | Pacchetti di icone di terze parti | | M | P3 | da fare |
+| I-11 | Sfondo di sistema (non animato) | | S | P3 | da fare |
+| I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | da decidere | Codex sconsiglia: permesso invasivo, manutenzione fragile |
+
+## Scelte di non copiare
+
+Siri e Gemini integrati (un launcher esterno non ha quell'accesso), Discover incorporato (blocchi segnalati per i launcher esterni), barra che cambia da sola, vetro animato e rotazioni automatiche dei widget.
+
+## Fonti (consultate il 21/12/2026)
+
+- iOS 27: [Dynamic Island](https://support.apple.com/guide/iphone/view-live-activities-in-the-dynamic-island-iph28f50d10d/27/ios/27), [App Library](https://support.apple.com/guide/iphone/find-and-use-your-apps-in-app-library-iph87abad19a/27/ios/27), [Spotlight](https://support.apple.com/en-ca/guide/iphone/iph3c511548/27/ios/27), [250 novità, MacRumors](https://macrumors.com/2026/06/10/apple-lists-250-changes-ios-27-and-more/), [widget molto grandi, MacStories](https://www.macstories.net/stories/ios-and-ipados-27-review/3/)
+- Pixel e Android 17: [At a Glance](https://support.google.com/pixelphone/answer/14884067?co=GENIE.Platform%3DAndroid), [ricerca](https://support.google.com/pixelphone/answer/15629302?hl=en), [Live Updates](https://developer.android.com/develop/ui/views/notifications/live-update), [nomi nascosti, Android Central](https://androidcentral.com/apps-software/android-os/i-made-my-pixel-home-screen-cleaner-android-17-app-names), [organizzatore, PhoneArena](https://www.phonearena.com/news/pixel-users-to-further-customize-home-screen-with-android-17_id180215)

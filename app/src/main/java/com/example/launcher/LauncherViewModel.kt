@@ -211,7 +211,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** La home diventa visibile: solo da qui in poi si ascoltano sensori e sessioni. */
+    private var visible = false
+
     fun onStart() {
+        visible = true
         hardware.register()
         media.start()
         _notifAccessGranted.value = IsolaNotificationListener.isAccessEnabled(getApplication())
@@ -224,6 +227,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onStop() {
+        visible = false
+        _fresh.value = emptySet()
         hardware.unregister()
         media.stop()
         _isIslandExpanded.value = false
@@ -325,6 +330,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (signature in before) continue
                 _dismissed.update { it - item.key }
                 if (item.kind != Kind.MESSAGE && item.kind != Kind.ALERT && item.kind != Kind.CALL_INCOMING) continue
+                // A home nascosta parlano gia le notifiche: qui non si avvia nulla.
+                if (!visible) continue
                 if (_prefs.value.islandAutoExpand && item.kind != Kind.ALERT) _isIslandExpanded.value = true
                 _fresh.update { it + item.key }
                 viewModelScope.launch {
@@ -352,11 +359,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             type = IslandType.BATTERY,
             title = if (battery.isCharging) "In carica" else "Batteria",
             subtitle = listOf(hardware.networkLabel.value).filter { it.isNotBlank() }.joinToString(),
-            badgeText = "${battery.percent}%",
-            accent = if (battery.isCharging) EmeraldMint else if (battery.percent <= 20) SolarAmber else AuroraCyan,
+            badgeText = battery.label,
+            accent = if (battery.isCharging) EmeraldMint else if (battery.isLow) SolarAmber else AuroraCyan,
             batteryPercent = battery.percent,
             isCharging = battery.isCharging,
-            progress = battery.percent / 100f,
+            progress = (battery.percent / 100f).takeIf { it >= 0f },
         )
         batteryJob?.cancel()
         batteryJob = viewModelScope.launch {
@@ -456,7 +463,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
         )
-        showFeedback(if (started) "Timer di ${seconds / 60} min avviato" else "App Orologio non disponibile")
+        showFeedback(if (started) "Timer di ${seconds / 60} min inviato all'Orologio" else "App Orologio non disponibile")
     }
 
     fun openTimers() {
