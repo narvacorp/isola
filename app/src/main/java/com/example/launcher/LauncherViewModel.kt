@@ -101,6 +101,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _weather = MutableStateFlow<Weather?>(null)
     private val _notifAccessGranted = MutableStateFlow(IsolaNotificationListener.isAccessEnabled(application))
     private val phoneUsage = PhoneUsage(application)
+    private val phoneRanking = MutableStateFlow<List<String>>(emptyList())
     private val _usageAccessGranted = MutableStateFlow(phoneUsage.isGranted())
     private val _isDefaultLauncher = MutableStateFlow(hardware.isDefaultLauncher())
 
@@ -138,7 +139,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private val content = combine(
-        combine(appsRepo.loading, appsRepo.apps, usage.ranking, LiveNotifications.counts, _prefs) {
+        combine(appsRepo.loading, appsRepo.apps, combine(phoneRanking, usage.ranking) { phone, own -> (phone + own).distinct() }, LiveNotifications.counts, _prefs) {
                 loading, apps, ranking, badges, prefs ->
             LauncherUiState(
                 isLoadingApps = loading && apps.isEmpty(), apps = apps, usageRanking = ranking,
@@ -279,9 +280,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             seeded.first { it }
             appsRepo.loading.first { !it }
             val prefs = prefsRepo.preferencesFlow.first()
-            if (!prefs.homeAuto && prefs.homeApps != null) return@launch
             val apps = appsRepo.apps.value
             val byPhone = withContext(Dispatchers.IO) { phoneUsage.ranking(apps) }
+            phoneRanking.value = byPhone
+            if (!prefs.homeAuto && prefs.homeApps != null) return@launch
             val fallback = usage.ranking.value + COMMON_APPS.mapNotNull { pkg ->
                 apps.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.uniqueKey
             }

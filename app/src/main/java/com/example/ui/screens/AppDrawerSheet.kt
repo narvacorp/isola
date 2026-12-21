@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
 import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
+import com.example.launcher.apps.byUsage
 import com.example.launcher.apps.search
 import com.example.ui.components.AppIconTile
 import com.example.ui.theme.DisplayFontFamily
@@ -104,9 +105,12 @@ fun SwipeAppDrawerOverlay(
         val index = inCategory.associateBy { it.uniqueKey }
         usageRanking.distinct().mapNotNull(index::get).take(columns)
     }
-    val rows = remember(filtered, query.isBlank(), mostUsed, columns) {
+    val rows = remember(filtered, query.isBlank(), mostUsed, columns, category) {
         buildList<DrawerItem> {
-            if (query.isBlank()) {
+            if (query.isBlank() && category != null) {
+                // Una raccolta e breve: niente lettere, prima le piu usate.
+                filtered.byUsage(usageRanking).chunked(columns).forEach { add(DrawerItem.Apps(it, "category", columns)) }
+            } else if (query.isBlank()) {
                 if (mostUsed.isNotEmpty()) {
                     add(DrawerItem.Header("Più usate"))
                     add(DrawerItem.Apps(mostUsed, "used", columns))
