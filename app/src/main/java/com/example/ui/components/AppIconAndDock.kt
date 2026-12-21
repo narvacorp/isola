@@ -179,15 +179,15 @@ fun AppIconTile(
             if (badgeCount > 0) {
                 Box(
                     Modifier.align(Alignment.TopEnd)
-                        .sizeIn(minWidth = if (badgeCount == 1) 9.dp else 18.dp, minHeight = if (badgeCount == 1) 9.dp else 18.dp)
-                        .background(glass.accentCyan, CircleShape)
-                        .border(1.dp, Color(0xFF14202D), CircleShape)
+                        .offset(x = 5.dp, y = (-5).dp)
+                        .sizeIn(minWidth = 20.dp, minHeight = 20.dp)
+                        .background(Color(0xFFE5342B), CircleShape)
                         .semantics { contentDescription = "$badgeCount notifiche" }
-                        .padding(horizontal = if (badgeCount == 1) 0.dp else 3.dp),
+                        .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (badgeCount > 1) Text(if (badgeCount > 9) "9+" else badgeCount.toString(),
-                        color = Color(0xFF071620), fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (badgeCount > 99) "99+" else badgeCount.toString(),
+                        color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

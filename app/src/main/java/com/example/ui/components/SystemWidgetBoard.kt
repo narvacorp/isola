@@ -69,7 +69,7 @@ fun SystemWidgetBoard(
                     AndroidView(
                         factory = { view.also { (it.parent as? ViewGroup)?.removeView(it) } },
                         update = { host.onLongPress(view, onEnterEditMode) },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)),
                     )
                 }
                 if (isEditMode) {
