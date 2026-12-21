@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import com.example.ui.theme.LocalIconTint
 import android.graphics.Rect
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -80,6 +81,7 @@ fun WallpaperBackdrop(
                 model = customUri,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                error = painterResource(R.drawable.img_wallpaper_aurora),
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -170,7 +172,7 @@ fun AppIconTile(
                 contentAlignment = Alignment.Center,
             ) {
                 if (app.icon != null) {
-                    Image(app.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                    Image(app.icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, colorFilter = LocalIconTint.current)
                 } else {
                     Icon(Icons.Rounded.Android, null, Modifier.size(iconSize * 0.55f), tint = Color.White)
                 }

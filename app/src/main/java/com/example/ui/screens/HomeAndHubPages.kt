@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
+import com.example.launcher.WallpaperPreset
+import com.example.R
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
@@ -165,6 +175,9 @@ fun HomeMainPage(
     modifier: Modifier = Modifier,
     systemWidgets: @Composable () -> Unit = {},
     onSetIconCorner: (Int) -> Unit = {},
+    onSelectWallpaper: (WallpaperPreset) -> Unit = {},
+    onPickPhoto: () -> Unit = {},
+    onSetTintedIcons: (Boolean) -> Unit = {},
 ) {
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
@@ -237,6 +250,28 @@ fun HomeMainPage(
                     }
                 }
                 if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    Text("Sfondo", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
+                    for ((preset, image) in WALLPAPERS) {
+                        val active = state.prefs.wallpaperPreset == preset
+                        Image(
+                            painterResource(image), "Sfondo ${preset.label}", contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
+                                .border(if (active) 2.5.dp else 1.dp, if (active) glass.accentCyan else glass.border, RoundedCornerShape(16.dp))
+                                .clickable { onSelectWallpaper(preset) }.testTag("wallpaper_${preset.id}"),
+                        )
+                    }
+                    val photo = state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM
+                    Surface(onClick = onPickPhoto, shape = RoundedCornerShape(18.dp), color = if (photo) glass.accentCyan else glass.fillStrong,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallpaper_photo")) {
+                        val ink = if (photo) Color(0xFF041C2B) else Color.White
+                        Row(Modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.PhotoLibrary, null, tint = ink, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Le tue foto", color = ink, fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+                if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Text("Icone", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
                     for ((percent, name) in ICON_SHAPES) {
                         val active = kotlin.math.abs(state.prefs.iconCornerPercent - percent) <= 5
@@ -249,6 +284,14 @@ fun HomeMainPage(
                                 Spacer(Modifier.width(6.dp))
                                 Text(name, color = ink, fontSize = 12.sp, maxLines = 1)
                             }
+                        }
+                    }
+                    val tinted = state.prefs.tintedIcons
+                    Surface(onClick = { onSetTintedIcons(!tinted) }, shape = RoundedCornerShape(18.dp),
+                        color = if (tinted) glass.accentCyan else glass.fillStrong, modifier = Modifier.size(48.dp).testTag("icon_tint")) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Palette, if (tinted) "Icone a colori originali" else "Icone in tinta con lo sfondo",
+                                tint = if (tinted) Color(0xFF041C2B) else Color.White)
                         }
                     }
                 }
@@ -358,3 +401,9 @@ private fun EditActionPill(label: String, icon: ImageVector, onClick: () -> Unit
         }
     }
 }
+
+private val WALLPAPERS = listOf(
+    WallpaperPreset.AURORA to R.drawable.img_wallpaper_aurora,
+    WallpaperPreset.DUSK to R.drawable.img_wallpaper_dusk,
+    WallpaperPreset.EMERALD to R.drawable.img_wallpaper_emerald,
+)

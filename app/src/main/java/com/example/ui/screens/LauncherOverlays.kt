@@ -9,7 +9,6 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -413,6 +412,7 @@ fun SettingsBottomSheet(
     state: LauncherUiState,
     onDismiss: () -> Unit,
     onSelectWallpaper: (WallpaperPreset, String) -> Unit,
+    onPickPhoto: () -> Unit,
     onSetGridColumns: (Int) -> Unit,
     onSetShowLabels: (Boolean) -> Unit,
     onSetIconCorner: (Int) -> Unit,
@@ -439,18 +439,6 @@ fun SettingsBottomSheet(
     val context = LocalContext.current
     val saveConfig = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(onExportConfig) }
     val openConfig = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onImportConfig) }
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val persisted = runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }.isSuccess
-            if (persisted) onSelectWallpaper(WallpaperPreset.CUSTOM, uri.toString())
-            else Toast.makeText(context, "Impossibile conservare l’accesso alla foto", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -496,7 +484,7 @@ fun SettingsBottomSheet(
                 )
                 Surface(
                     onClick = {
-                        photoPicker.launch(arrayOf("image/*"))
+                        onPickPhoto()
                     },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,

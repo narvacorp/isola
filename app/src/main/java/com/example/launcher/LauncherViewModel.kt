@@ -1,5 +1,6 @@
 package com.example.launcher
 
+import kotlinx.coroutines.flow.map
 import com.example.launcher.apps.QuickAction
 import android.app.Application
 import android.content.Intent
@@ -103,6 +104,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val media = MediaSessionController(application)
     private val weatherRepo = WeatherRepository(application)
     private val newsRepo = NewsRepository(application)
+    private val wallpapers = WallpaperStore(application)
     private val _news = MutableStateFlow(NewsState())
     val news: StateFlow<NewsState> = _news.asStateFlow()
     private var newsJob: Job? = null
@@ -151,8 +153,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (activities.isEmpty()) _isIslandExpanded.value = false
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val sortedApps = combine(appsRepo.apps, _prefs.map { it.categories }.distinctUntilChanged(), CategoryChoices::apply)
+
     private val content = combine(
-        combine(appsRepo.loading, appsRepo.apps, combine(phoneRanking, usage.ranking) { phone, own -> (phone + own).distinct() }, LiveNotifications.counts, combine(_prefs, _prefsLoaded, ::Pair)) {
+        combine(appsRepo.loading, sortedApps, combine(phoneRanking, usage.ranking) { phone, own -> (phone + own).distinct() }, LiveNotifications.counts, combine(_prefs, _prefsLoaded, ::Pair)) {
                 loading, apps, ranking, badges, (prefs, loaded) ->
             LauncherUiState(
                 isLoadingApps = loading && apps.isEmpty(), apps = apps, usageRanking = ranking,
@@ -844,6 +848,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setWallpaper(preset, customUri) }
     }
 
+    fun setWallpaperPhoto(source: android.net.Uri) {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { wallpapers.import(source) }
+            if (saved == null) return@launch showFeedback("Questa foto non si lascia leggere")
+            if (!prefsRepo.setWallpaper(WallpaperPreset.CUSTOM, saved)) return@launch
+            withContext(Dispatchers.IO) { wallpapers.keepOnly(saved) }
+        }
+    }
+
     fun setGridColumns(columns: Int) {
         viewModelScope.launch { if (prefsRepo.setGridColumns(columns)) refreshHomeApps(force = true) }
     }
@@ -888,6 +901,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val next = _prefs.value.enabledThematicPages.toMutableSet()
         if (enabled) next.add(page) else next.remove(page)
         viewModelScope.launch { prefsRepo.setEnabledThematicPages(next) }
+    }
+
+    fun setTintedIcons(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setTintedIcons(enabled) }
+    }
+
+    fun setAppCategory(app: AppEntry, category: AppCategory) {
+        closeAppMenu()
+        viewModelScope.launch {
+            if (prefsRepo.setCategory(app.packageName, category)) showFeedback("${app.label} ora è in ${category.label}")
+        }
     }
 
     fun setInstantSearch(enabled: Boolean) {

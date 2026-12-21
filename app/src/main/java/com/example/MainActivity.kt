@@ -1,5 +1,11 @@
 package com.example
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.theme.LocalIconTint
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.iconTint
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.mutableIntStateOf
@@ -180,8 +186,9 @@ class MainActivity : ComponentActivity() {
                 preset = uiState.prefs.wallpaperPreset,
                 customUri = uiState.prefs.customWallpaperUri,
             )
+            val tint = remember(uiState.prefs.tintedIcons, accent) { if (uiState.prefs.tintedIcons) iconTint(accent ?: AuroraCyan) else null }
             IsolaLauncherTheme(darkTheme = uiState.prefs.darkTheme, accent = accent) {
-                IsolaLauncherRoot(
+                CompositionLocalProvider(LocalIconTint provides tint) { IsolaLauncherRoot(
                     state = uiState,
                     viewModel = viewModel,
                     homePresses = homePresses.intValue,
@@ -193,7 +200,7 @@ class MainActivity : ComponentActivity() {
                         systemWidgets.start()
                     },
                     onRequestDefaultLauncher = ::requestDefaultLauncher,
-                )
+                ) }
             }
         }
     }
@@ -307,6 +314,11 @@ private fun IsolaLauncherRoot(
         onRemoveWidget = { viewModel.removeWidget(target, it) },
         onMoveWidget = { id, delta -> viewModel.moveWidget(target, id, delta) },
     )
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(viewModel::setWallpaperPhoto) }
+    val pickPhoto: () -> Unit = {
+        runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            .onFailure { viewModel.showFeedback("Galleria non disponibile") }
+    }
     var pickingAppWidget by remember { mutableStateOf(false) }
     val newsContent: @Composable () -> Unit = {
         val news by viewModel.news.collectAsStateWithLifecycle()
@@ -420,6 +432,9 @@ private fun IsolaLauncherRoot(
                         onOpenNotifications = viewModel::openNotificationShade,
                         onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
                         onSetIconCorner = viewModel::setIconCornerPercent,
+                        onSelectWallpaper = { viewModel.setWallpaper(it) },
+                        onPickPhoto = pickPhoto,
+                        onSetTintedIcons = viewModel::setTintedIcons,
                         systemWidgets = {
                             if (widgetsSuspended) SuspendedWidgets(onResumeWidgets) else SystemWidgetBoard(
                                 widgets = state.prefs.systemWidgets,
@@ -744,6 +759,7 @@ private fun IsolaLauncherRoot(
                 state = state,
                 onDismiss = { viewModel.setSettingsOpen(false) },
                 onSelectWallpaper = viewModel::setWallpaper,
+                onPickPhoto = pickPhoto,
                 onSetGridColumns = viewModel::setGridColumns,
                 onSetShowLabels = viewModel::setShowLabels,
                 onSetIconCorner = viewModel::setIconCornerPercent,
@@ -793,6 +809,7 @@ private fun IsolaLauncherRoot(
                 onLaunchShortcut = viewModel::launchShortcut,
                 onToggleHome = viewModel::toggleHomeApp,
                 onToggleDock = viewModel::toggleDockApp,
+                onSetCategory = viewModel::setAppCategory,
                 onAppInfo = viewModel::openAppInfo,
                 onUninstall = viewModel::uninstall,
             )

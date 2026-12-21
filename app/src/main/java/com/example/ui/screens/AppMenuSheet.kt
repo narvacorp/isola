@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import com.example.launcher.AppCategory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +59,7 @@ fun AppMenuSheet(
     onLaunchShortcut: (AppShortcut) -> Unit,
     onToggleHome: (AppEntry) -> Unit,
     onToggleDock: (AppEntry) -> Unit,
+    onSetCategory: (AppEntry, AppCategory) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
 ) {
@@ -100,6 +109,15 @@ fun AppMenuSheet(
                     if (menu.inDock) "Rimuovi dal Dock" else "Aggiungi al Dock",
                     if (menu.inDock) Icons.Rounded.Remove else Icons.Rounded.Add,
                 ) { onToggleDock(menu.app) }
+                var choosing by remember(menu.app.uniqueKey) { mutableStateOf(false) }
+                MenuAction("Raccolta: ${menu.app.category.label}", Icons.Rounded.GridView) { choosing = !choosing }
+                if (choosing) FlowRow(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
+                    for (category in AppCategory.entries) FilterChip(
+                        selected = category == menu.app.category,
+                        onClick = { onSetCategory(menu.app, category) },
+                        label = { Text(category.label) },
+                    )
+                }
                 MenuAction("Informazioni app", Icons.Rounded.Info) { onAppInfo(menu.app) }
                 if (menu.canUninstall) MenuAction("Disinstalla", Icons.Rounded.DeleteOutline, glass.accentCoral) { onUninstall(menu.app) }
             }

@@ -6,6 +6,7 @@
         <exclude domain="file" path="app-usage.json.bak"/>
         <exclude domain="file" path="app-usage.json.new"/>
         <exclude domain="file" path="datastore"/>
+        <exclude domain="file" path="wallpaper"/>
         <exclude domain="sharedpref" path="isola_safe_start.xml"/>
     </cloud-backup>
     <device-transfer>

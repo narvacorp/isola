@@ -10,3 +10,4 @@
 - **Aggiornando Isola mentre e sullo schermo** Android mostra per un momento la home Motorola: basta premere Home.
 - **Non ancora provati:** riavvio reale con primo sblocco, chiamata vera, risposta a un messaggio vero, consumo su una giornata.
 - **Ultimo giro della sera:** ricerca con tastiera pronta, comandi ("batteria", "timer 10"), calcolatrice; Island con piu attivita; app recenti nelle Raccolte; salvataggio e ripristino della configurazione. Provati sul Motorola. Corretto un difetto: scorrendo la Island con tre attivita, la terza non compariva mai. Il resto e nel backlog.
+- **Sfondo e aspetto:** scelta dello sfondo dal menu della home (tre sfondi o una foto, copiata dentro Isola); icone in tinta; Raccolta modificabile dal menu di ogni app. Provati sul Motorola con una immagine di prova, poi rimossa.
