@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.launcher.live.City
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -27,7 +28,11 @@ class LauncherPreferencesRepository(private val context: Context) {
         val DOCK_PACKAGES = stringPreferencesKey("dock_packages")
         val DOCK_HEIGHT_DP = intPreferencesKey("dock_height_dp")
         val DOCK_BOTTOM_OFFSET_DP = intPreferencesKey("dock_bottom_offset_dp")
-        val HOME_APP_ORDER = stringPreferencesKey("home_app_order")
+        val HOME_APPS = stringPreferencesKey("home_apps")
+        val SYSTEM_STATUS_BAR = booleanPreferencesKey("system_status_bar")
+        val SHOW_SUGGESTIONS = booleanPreferencesKey("show_suggestions")
+        val WALLPAPER_ACCENT = booleanPreferencesKey("wallpaper_accent")
+        val WEATHER_CITY = stringPreferencesKey("weather_city")
         val ENABLED_THEMATIC_PAGES = stringPreferencesKey("enabled_thematic_pages")
         val HOME_WIDGETS = stringPreferencesKey("home_widgets")
         val HUB_WIDGETS = stringPreferencesKey("hub_widgets")
@@ -48,18 +53,18 @@ class LauncherPreferencesRepository(private val context: Context) {
             edgeSafeMarginDp = (prefs[Keys.EDGE_SAFE_MARGIN] ?: 20).coerceIn(12, 28),
             darkTheme = prefs[Keys.DARK_THEME] ?: true,
             islandAlwaysVisible = prefs[Keys.ISLAND_ALWAYS_VISIBLE] ?: true,
-            islandAutoExpand = prefs[Keys.ISLAND_AUTO_EXPAND] ?: true,
+            islandAutoExpand = prefs[Keys.ISLAND_AUTO_EXPAND] ?: false,
             islandHaptics = prefs[Keys.ISLAND_HAPTICS] ?: true,
             dockPackages = prefs[Keys.DOCK_PACKAGES]
                 ?.split("|")
-                ?.filter { it.isNotBlank() }
-                ?: emptyList(),
+                ?.filter { it.isNotBlank() },
             dockHeightDp = (prefs[Keys.DOCK_HEIGHT_DP] ?: 74).coerceIn(60, 104),
             dockBottomOffsetDp = (prefs[Keys.DOCK_BOTTOM_OFFSET_DP] ?: 10).coerceIn(0, 120),
-            homeAppOrder = prefs[Keys.HOME_APP_ORDER]
-                ?.split("|")
-                ?.filter { it.isNotBlank() }
-                ?: emptyList(),
+            homeApps = prefs[Keys.HOME_APPS]?.split("|")?.filter { it.isNotBlank() },
+            systemStatusBar = prefs[Keys.SYSTEM_STATUS_BAR] ?: false,
+            showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: true,
+            wallpaperAccent = prefs[Keys.WALLPAPER_ACCENT] ?: true,
+            weatherCity = prefs[Keys.WEATHER_CITY]?.let(::decodeCity),
             enabledThematicPages = prefs[Keys.ENABLED_THEMATIC_PAGES]?.let { raw ->
                 raw.split("|")
                     .mapNotNull { id -> ThematicPage.entries.firstOrNull { it.id == id } }
@@ -122,9 +127,32 @@ class LauncherPreferencesRepository(private val context: Context) {
         context.isolaDataStore.edit { it[Keys.DOCK_BOTTOM_OFFSET_DP] = offsetDp.coerceIn(0, 120) }
     }
 
-    suspend fun setHomeAppOrder(order: List<String>) {
-        context.isolaDataStore.edit { it[Keys.HOME_APP_ORDER] = order.joinToString("|") }
+    suspend fun setHomeApps(keys: List<String>) {
+        context.isolaDataStore.edit { it[Keys.HOME_APPS] = keys.joinToString("|") }
     }
+
+    suspend fun setSystemStatusBar(enabled: Boolean) {
+        context.isolaDataStore.edit { it[Keys.SYSTEM_STATUS_BAR] = enabled }
+    }
+
+    suspend fun setShowSuggestions(enabled: Boolean) {
+        context.isolaDataStore.edit { it[Keys.SHOW_SUGGESTIONS] = enabled }
+    }
+
+    suspend fun setWallpaperAccent(enabled: Boolean) {
+        context.isolaDataStore.edit { it[Keys.WALLPAPER_ACCENT] = enabled }
+    }
+
+    suspend fun setWeatherCity(city: City) {
+        context.isolaDataStore.edit {
+            it[Keys.WEATHER_CITY] = listOf(city.latitude, city.longitude, city.name, city.region).joinToString("~")
+        }
+    }
+
+    private fun decodeCity(raw: String): City? = runCatching {
+        val fields = raw.split("~", limit = 4)
+        City(fields[2], fields.getOrElse(3) { "" }, fields[0].toDouble(), fields[1].toDouble())
+    }.getOrNull()
 
     suspend fun setEnabledThematicPages(pages: Set<ThematicPage>) {
         context.isolaDataStore.edit {

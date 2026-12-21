@@ -1,101 +1,367 @@
 package com.example.launcher
 
+import android.app.ActivityOptions
 import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.NotificationListenerService.Ranking
+import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import com.example.launcher.LiveNotification.Kind
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
-sealed interface LiveNotificationEvent {
-    data class Posted(val activity: IslandActivity) : LiveNotificationEvent
-    data class Removed(val id: String) : LiveNotificationEvent
+data class LiveNotification(
+    val key: String,
+    val packageName: String,
+    val appLabel: String,
+    val title: String,
+    val text: String,
+    val postTime: Long,
+    val kind: Kind,
+    val progress: Float? = null,
+    val icon: ImageBitmap? = null,
+    val contentIntent: PendingIntent? = null,
+    val replyAction: Notification.Action? = null,
+    val answerAction: PendingIntent? = null,
+    val declineAction: PendingIntent? = null,
+    val hangUpAction: PendingIntent? = null,
+    /** Base in millisecondi di SystemClock.elapsedRealtime(). */
+    val chronometerBase: Long? = null,
+    val countDown: Boolean = false,
+    val isNew: Boolean = false,
+) {
+    enum class Kind { CALL_INCOMING, CALL_ONGOING, MESSAGE, PROGRESS, NAVIGATION, TIMER, ALERT }
 }
 
-object LiveNotificationBus {
-    private val _events = MutableSharedFlow<LiveNotificationEvent>(extraBufferCapacity = 32)
-    val events: SharedFlow<LiveNotificationEvent> = _events.asSharedFlow()
+internal data class NotificationFacts(
+    val category: String?,
+    val template: String = "",
+    val own: Boolean = false,
+    val summary: Boolean = false,
+    val media: Boolean = false,
+    val ongoing: Boolean = false,
+    val callType: Int = 0,
+    val canAnswer: Boolean = false,
+    val canHangUp: Boolean = false,
+    val fullScreen: Boolean = false,
+    val progress: Boolean = false,
+    val chronometer: Boolean = false,
+)
 
-    fun emitPosted(activity: IslandActivity) {
-        _events.tryEmit(LiveNotificationEvent.Posted(activity))
+internal fun classify(facts: NotificationFacts): Kind? = with(facts) {
+    when {
+        own || summary || media || template.endsWith("MediaStyle") ||
+            template.endsWith("DecoratedMediaCustomViewStyle") -> null
+        ongoing && category == Notification.CATEGORY_SERVICE -> null
+        category == Notification.CATEGORY_CALL || template.endsWith("CallStyle") -> when {
+            callType == Notification.CallStyle.CALL_TYPE_ONGOING -> Kind.CALL_ONGOING
+            callType == Notification.CallStyle.CALL_TYPE_INCOMING ||
+                callType == Notification.CallStyle.CALL_TYPE_SCREENING || canAnswer -> Kind.CALL_INCOMING
+            canHangUp || chronometer || (ongoing && !fullScreen) -> Kind.CALL_ONGOING
+            else -> Kind.CALL_INCOMING
+        }
+        category == Notification.CATEGORY_NAVIGATION -> Kind.NAVIGATION
+        category == Notification.CATEGORY_ALARM -> Kind.TIMER
+        category == Notification.CATEGORY_PROGRESS || progress || template.endsWith("ProgressStyle") -> Kind.PROGRESS
+        chronometer -> Kind.TIMER
+        category == Notification.CATEGORY_MESSAGE || template.endsWith("MessagingStyle") -> Kind.MESSAGE
+        else -> Kind.ALERT
+    }
+}
+
+internal fun isVisible(kind: Kind, secret: Boolean, quiet: Boolean): Boolean =
+    !secret && (!quiet || (kind != Kind.MESSAGE && kind != Kind.ALERT))
+
+internal fun mergeNotification(
+    previous: LiveNotification?,
+    incoming: LiveNotification,
+    seed: Boolean,
+): LiveNotification = incoming.copy(
+    isNew = !seed && (previous == null || previous.key != incoming.key ||
+        previous.title != incoming.title || previous.text != incoming.text),
+)
+
+internal fun recentNotifications(items: Collection<LiveNotification>): List<LiveNotification> =
+    items.sortedWith(compareByDescending<LiveNotification> { it.postTime }.thenBy { it.key }).take(12)
+
+private fun Notification.Action.freeInput(): RemoteInput? {
+    val target = actionIntent ?: return null
+    if (Build.VERSION.SDK_INT >= 31 && target.isImmutable) return null
+    return remoteInputs?.firstOrNull { it.allowFreeFormInput }
+}
+
+object LiveNotifications {
+    private val latest = MutableStateFlow<List<LiveNotification>>(emptyList())
+    private val badges = MutableStateFlow<Map<String, Int>>(emptyMap())
+    private val online = MutableStateFlow(false)
+    val items: StateFlow<List<LiveNotification>> = latest.asStateFlow()
+    val counts: StateFlow<Map<String, Int>> = badges.asStateFlow()
+    val connected: StateFlow<Boolean> = online.asStateFlow()
+
+    private var service: IsolaNotificationListener? = null
+    private var keys: Set<String> = emptySet()
+
+    @Synchronized
+    internal fun publish(owner: IsolaNotificationListener, all: Collection<LiveNotification>, connect: Boolean = false) {
+        if (connect) service = owner
+        if (service !== owner) return
+        keys = all.mapTo(mutableSetOf()) { it.key }
+        badges.value = all.groupingBy { it.packageName }.eachCount()
+        latest.value = recentNotifications(all)
+        online.value = true
     }
 
-    fun emitRemoved(id: String) {
-        _events.tryEmit(LiveNotificationEvent.Removed(id))
+    @Synchronized
+    internal fun disconnect(owner: IsolaNotificationListener) {
+        if (service !== owner) return
+        service = null
+        keys = emptySet()
+        online.value = false
+        latest.value = emptyList()
+        badges.value = emptyMap()
+    }
+
+    @Synchronized
+    fun dismiss(key: String): Boolean {
+        val owner = service ?: return false
+        if (key !in keys) return false
+        return runCatching { owner.cancelNotification(key) }.isSuccess
+    }
+
+    fun reply(context: Context, item: LiveNotification, text: String): Boolean {
+        if (text.isBlank()) return false
+        val action = item.replyAction ?: return false
+        val input = action.freeInput() ?: return false
+        val target = action.actionIntent ?: return false
+        return runCatching {
+            val result = Intent()
+            val values = Bundle().apply { putCharSequence(input.resultKey, text) }
+            RemoteInput.addResultsToIntent(arrayOf(input), result, values)
+            if (Build.VERSION.SDK_INT >= 28) {
+                RemoteInput.setResultsSource(result, RemoteInput.SOURCE_FREE_FORM_INPUT)
+            }
+            target.send(context, 0, result)
+        }.isSuccess
+    }
+
+    @Suppress("DEPRECATION")
+    fun send(context: Context, pendingIntent: PendingIntent?): Boolean {
+        val target = pendingIntent ?: return false
+        return runCatching {
+            val options = if (Build.VERSION.SDK_INT >= 34) {
+                val mode = if (Build.VERSION.SDK_INT >= 36) {
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE
+                } else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(mode).toBundle()
+            } else null
+            target.send(context, 0, null, null, null, null, options)
+        }.isSuccess
     }
 }
 
 class IsolaNotificationListener : NotificationListenerService() {
-
-    override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null) return
-        if (sbn.packageName == packageName) return
-        if (sbn.isOngoing && sbn.notification.category == Notification.CATEGORY_SERVICE) return
-
-        val extras = sbn.notification.extras
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-
-        if (title.isEmpty() && text.isEmpty()) return
-
-        val appLabel = try {
-            val info = packageManager.getApplicationInfo(sbn.packageName, 0)
-            packageManager.getApplicationLabel(info).toString()
-        } catch (_: Exception) {
-            sbn.packageName.substringAfterLast('.')
+    // Da Android 7 tutti i callback del servizio e le consegne differite sono sul main thread.
+    private val handler = Handler(Looper.getMainLooper())
+    private val active = mutableMapOf<String, LiveNotification>()
+    private val hidden = mutableMapOf<String, Kind>()
+    private val lastProgress = mutableMapOf<String, Long>()
+    private inner class PendingProgress(var latest: StatusBarNotification) : Runnable {
+        override fun run() {
+            pending.remove(latest.key)
+            if (listening && accept(latest, currentRanking)) publish()
         }
-
-        val isCall = sbn.notification.category == Notification.CATEGORY_CALL
-        val isMsg = sbn.notification.category == Notification.CATEGORY_MESSAGE
-
-        val activity = IslandActivity(
-            id = "notif_${sbn.key}",
-            type = when {
-                isCall -> IslandType.INCOMING_CALL
-                isMsg -> IslandType.MESSAGE
-                else -> IslandType.REAL_NOTIFICATION
-            },
-            title = title.ifEmpty { appLabel },
-            subtitle = text.ifEmpty { "Nuova notifica da $appLabel" },
-            badgeText = appLabel,
-            packageName = sbn.packageName,
-            contentIntent = sbn.notification.contentIntent,
-            supportsReply = isMsg,
-            timestampMs = sbn.postTime,
-        )
-        LiveNotificationBus.emitPosted(activity)
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        if (sbn == null) return
-        LiveNotificationBus.emitRemoved("notif_${sbn.key}")
+    private val pending = mutableMapOf<String, PendingProgress>()
+    private var listening = false
+
+    override fun onListenerConnected() {
+        clear()
+        listening = true
+        val ranking = currentRanking
+        runCatching { activeNotifications }.getOrNull()?.forEach { accept(it, ranking, seed = true) }
+        publish(connect = true)
+    }
+
+    override fun onListenerDisconnected() {
+        listening = false
+        clear()
+        LiveNotifications.disconnect(this)
+    }
+
+    override fun onDestroy() {
+        onListenerDisconnected()
+        super.onDestroy()
+    }
+
+    private fun clear() {
+        handler.removeCallbacksAndMessages(null)
+        active.clear()
+        hidden.clear()
+        lastProgress.clear()
+        pending.clear()
+    }
+
+    private fun publish(connect: Boolean = false) {
+        LiveNotifications.publish(this, active.values, connect)
+        // Il flag vale solo per lo snapshot che annuncia la modifica.
+        active.replaceAll { _, item -> if (item.isNew) item.copy(isNew = false) else item }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        if (listening && accept(sbn, rankingMap)) publish()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (remove(sbn.key)) publish()
+    }
+
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
+        if (!listening) return
+        var changed = false
+        for (item in active.values.toList()) {
+            if (!rankingMap.allows(item.key, item.kind)) {
+                remove(item.key)
+                hidden[item.key] = item.kind
+                changed = true
+            }
+        }
+        val restored = hidden.filter { (key, kind) -> rankingMap.allows(key, kind) }.keys
+        if (restored.isNotEmpty()) {
+            runCatching { getActiveNotifications(restored.toTypedArray()) }.getOrNull()?.forEach {
+                if (accept(it, rankingMap, seed = true)) changed = true
+            }
+        }
+        if (changed) publish()
+    }
+
+    private fun RankingMap.allows(key: String, kind: Kind): Boolean {
+        val rank = Ranking()
+        if (!getRanking(key, rank)) return false
+        return isVisible(
+            kind,
+            secret = Build.VERSION.SDK_INT >= 31 && rank.lockscreenVisibilityOverride == Notification.VISIBILITY_SECRET,
+            quiet = rank.importance < NotificationManager.IMPORTANCE_DEFAULT || rank.isAmbient ||
+                (Build.VERSION.SDK_INT >= 28 && rank.isSuspended),
+        )
+    }
+
+    private fun remove(key: String): Boolean {
+        hidden.remove(key)
+        pending.remove(key)?.let { handler.removeCallbacks(it) }
+        lastProgress.remove(key)
+        return active.remove(key) != null
+    }
+
+    private fun accept(sbn: StatusBarNotification, ranking: RankingMap, seed: Boolean = false): Boolean {
+        val key = sbn.key
+        val n = sbn.notification
+        val extras = n.extras
+        val kind = runCatching {
+            classify(NotificationFacts(
+                category = n.category,
+                template = extras.getString(Notification.EXTRA_TEMPLATE).orEmpty(),
+                own = sbn.packageName == packageName,
+                summary = n.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+                media = extras.containsKey(Notification.EXTRA_MEDIA_SESSION),
+                ongoing = sbn.isOngoing,
+                callType = extras.getInt(Notification.EXTRA_CALL_TYPE),
+                canAnswer = extras.containsKey(Notification.EXTRA_ANSWER_INTENT) ||
+                    extras.containsKey(Notification.EXTRA_DECLINE_INTENT),
+                canHangUp = extras.containsKey(Notification.EXTRA_HANG_UP_INTENT),
+                fullScreen = n.fullScreenIntent != null,
+                progress = extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 ||
+                    extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),
+                chronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER),
+            ))
+        }.getOrNull() ?: return remove(key)
+        if (n.visibility == Notification.VISIBILITY_SECRET) return remove(key)
+        if (!ranking.allows(key, kind)) {
+            val removed = remove(key)
+            hidden[key] = kind
+            return removed
+        }
+        hidden.remove(key)
+        if (kind == Kind.PROGRESS) {
+            val due = lastProgress[key]?.plus(1_000L)
+            if (due != null && SystemClock.uptimeMillis() < due) {
+                pending.getOrPut(key) {
+                    PendingProgress(sbn).also { handler.postAtTime(it, due) }
+                }.latest = sbn
+                return false
+            }
+        } else lastProgress.remove(key)
+
+        pending.remove(key)?.let { handler.removeCallbacks(it) }
+        val item = runCatching { readItem(sbn, kind) }.getOrNull() ?: return remove(key)
+        if (kind == Kind.PROGRESS) lastProgress[key] = SystemClock.uptimeMillis()
+        active[key] = mergeNotification(active[key], item, seed)
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readItem(sbn: StatusBarNotification, kind: Kind): LiveNotification {
+        val n = sbn.notification
+        val extras = n.extras
+        val pkg = sbn.packageName
+        val label = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+        val drawable = runCatching { n.getLargeIcon()?.loadDrawable(this) }.getOrNull()
+            ?: runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+        val icon = runCatching { drawable?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
+        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
+        val base = if (extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0L) {
+            SystemClock.elapsedRealtime() + (n.`when` - System.currentTimeMillis())
+        } else null
+        fun text(key: String) = extras.getCharSequence(key)?.toString()?.trim().orEmpty()
+        fun action(key: String): PendingIntent? =
+            if (kind == Kind.CALL_INCOMING || kind == Kind.CALL_ONGOING) extras.getParcelable(key) else null
+        return LiveNotification(
+            key = sbn.key, packageName = pkg, appLabel = label,
+            title = text(Notification.EXTRA_TITLE),
+            text = text(Notification.EXTRA_BIG_TEXT).ifBlank { text(Notification.EXTRA_TEXT) },
+            postTime = sbn.postTime, kind = kind,
+            progress = if (max > 0 && !extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) {
+                (extras.getInt(Notification.EXTRA_PROGRESS).toFloat() / max).coerceIn(0f, 1f)
+            } else null,
+            icon = icon, contentIntent = n.contentIntent,
+            replyAction = n.actions?.firstOrNull { it.freeInput() != null },
+            answerAction = action(Notification.EXTRA_ANSWER_INTENT),
+            declineAction = action(Notification.EXTRA_DECLINE_INTENT),
+            hangUpAction = action(Notification.EXTRA_HANG_UP_INTENT),
+            chronometerBase = base,
+            countDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
+        )
     }
 
     companion object {
-        fun isAccessEnabled(context: Context): Boolean {
-            val flat = Settings.Secure.getString(
-                context.contentResolver,
-                "enabled_notification_listeners",
-            ) ?: return false
-            val target = ComponentName(context, IsolaNotificationListener::class.java).flattenToString()
-            return flat.contains(target)
-        }
+        fun isAccessEnabled(context: Context): Boolean = runCatching {
+            val target = ComponentName(context, IsolaNotificationListener::class.java)
+            Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+                ?.split(':')?.any { ComponentName.unflattenFromString(it) == target } == true
+        }.getOrDefault(false)
 
-        fun openAccessSettings(context: Context) {
-            try {
-                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-            } catch (_: Exception) {
-                // Ignored if unavailable on restricted build
-            }
-        }
+        fun openAccessSettings(context: Context): Boolean = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
     }
 }

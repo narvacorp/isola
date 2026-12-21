@@ -1,9 +1,9 @@
 package com.example.launcher
 
-import android.app.PendingIntent
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import com.example.launcher.live.City
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.DuskCoral
 import com.example.ui.theme.EmeraldMint
@@ -27,8 +27,13 @@ data class AppEntry(
     val label: String,
     val category: AppCategory,
     val icon: ImageBitmap?,
+    val user: android.os.UserHandle? = null,
+    val userSerial: Long = 0L,
+    val isWorkProfile: Boolean = false,
+    val installedAt: Long = 0L,
 ) {
-    val uniqueKey: String get() = "$packageName/$activityName"
+    val uniqueKey: String = "$packageName/$activityName" +
+        if (isWorkProfile || (user != null && user != android.os.Process.myUserHandle())) "#$userSerial" else ""
 }
 
 enum class WidgetKind(val title: String, val description: String) {
@@ -38,7 +43,6 @@ enum class WidgetKind(val title: String, val description: String) {
     MUSIC("Musica Live", "Controllo brano sincronizzato con la Island"),
     TIMER("Timer Rapido", "Avvia conto alla rovescia nella Dynamic Island"),
     REMINDERS("Promemoria", "Lista interattiva salvata sul dispositivo"),
-    ISLAND_LAB("Notifiche Live", "Anteprima interattiva della Dynamic Island"),
 }
 
 enum class WidgetSize(val label: String, val columnSpan: Int) {
@@ -80,13 +84,7 @@ data class BatteryTelemetry(
     val isCharging: Boolean = false,
 )
 
-@Immutable
-data class MusicTrack(
-    val title: String,
-    val artist: String,
-    val durationSec: Int,
-)
-
+/** Una voce della Dynamic Island. Nasce solo da dati reali: notifiche, sessioni multimediali, batteria. */
 @Immutable
 data class IslandActivity(
     val id: String,
@@ -95,26 +93,28 @@ data class IslandActivity(
     val subtitle: String,
     val badgeText: String = "",
     val accent: Color = AuroraCyan,
-    val progress: Float = 0f,
+    /** null = avanzamento sconosciuto. */
+    val progress: Float? = null,
     val isPlaying: Boolean = false,
-    val remainingSec: Int = 0,
-    val totalSec: Int = 60,
-    val callDurationSec: Int = 0,
     val batteryPercent: Int = 0,
     val isCharging: Boolean = false,
     val packageName: String? = null,
-    val contentIntent: PendingIntent? = null,
-    val supportsReply: Boolean = false,
-    val timestampMs: Long = System.currentTimeMillis(),
-)
+    val icon: ImageBitmap? = null,
+    val notification: LiveNotification? = null,
+    val chronometerBase: Long? = null,
+    val countDown: Boolean = false,
+) {
+    val canReply: Boolean get() = notification?.replyAction != null
+}
 
 enum class IslandType {
-    MUSIC,
-    TIMER,
-    MESSAGE,
     INCOMING_CALL,
     ACTIVE_CALL,
-    DELIVERY,
+    MESSAGE,
+    TIMER,
+    NAVIGATION,
+    MUSIC,
+    PROGRESS,
     BATTERY,
     REAL_NOTIFICATION,
 }
@@ -136,12 +136,18 @@ data class LauncherPrefs(
     val edgeSafeMarginDp: Int = 20, // Margine laterale per display curvo 6.67" 20:9
     val darkTheme: Boolean = true,
     val islandAlwaysVisible: Boolean = true,
-    val islandAutoExpand: Boolean = true,
+    val islandAutoExpand: Boolean = false,
+    /** false: barra pulita di Isola, con la Island toccabile. true: barra di sistema. */
+    val systemStatusBar: Boolean = false,
+    val showSuggestions: Boolean = true,
+    val wallpaperAccent: Boolean = true,
+    val weatherCity: City? = null,
     val islandHaptics: Boolean = true,
-    val dockPackages: List<String> = emptyList(),
+    val dockPackages: List<String>? = null,
     val dockHeightDp: Int = 74, // Altezza/spessore barra applicazioni (60..104 dp)
     val dockBottomOffsetDp: Int = 10, // Distanza dal bordo inferiore (0..120 dp)
-    val homeAppOrder: List<String> = emptyList(),
+    /** Chiavi delle app sulla home; null = mai configurata. */
+    val homeApps: List<String>? = null,
     val enabledThematicPages: Set<ThematicPage> = setOf(
         ThematicPage.GOOGLE,
         ThematicPage.AI_TOOLS,
@@ -164,8 +170,4 @@ fun defaultHubWidgets(): List<WidgetItem> = listOf(
     WidgetItem("hub_reminders", WidgetKind.REMINDERS, WidgetSize.LARGE),
 )
 
-fun defaultReminders(): List<ReminderItem> = listOf(
-    ReminderItem("rem_1", "Provare risposta rapida nella Dynamic Island", false),
-    ReminderItem("rem_2", "Personalizzare i widget della Home", false),
-    ReminderItem("rem_3", "Scegliere la forma delle icone preferita", true),
-)
+fun defaultReminders(): List<ReminderItem> = emptyList()

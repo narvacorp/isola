@@ -59,6 +59,7 @@ class DeviceHardwareController(private val context: Context) {
                 context.registerReceiver(batteryReceiver, filter)
             }
             registered = true
+            cameraManager?.registerTorchCallback(torchCallback, null)
         } catch (_: Exception) {
             registered = false
         }
@@ -69,6 +70,7 @@ class DeviceHardwareController(private val context: Context) {
         if (!registered) return
         try {
             context.unregisterReceiver(batteryReceiver)
+            cameraManager?.unregisterTorchCallback(torchCallback)
         } catch (_: Exception) {
             // Safe cleanup
         }
@@ -81,26 +83,25 @@ class DeviceHardwareController(private val context: Context) {
         _volumeFraction.value = readVolumeFraction()
     }
 
-    fun toggleTorch(): Boolean {
-        val next = !_torchOn.value
-        val toggledHardware = try {
-            val cm = cameraManager
-            val cameraId = cm?.cameraIdList?.firstOrNull { id ->
-                cm.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    private val torchCameraId: String? by lazy {
+        runCatching {
+            cameraManager?.cameraIdList?.firstOrNull { id ->
+                cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             }
-            if (cm != null && cameraId != null) {
-                cm.setTorchMode(cameraId, next)
-                true
-            } else {
-                false
-            }
-        } catch (_: Exception) {
-            false
-        }
-        _torchOn.value = next
-        return toggledHardware
+        }.getOrNull()
     }
+
+    // Lo stato arriva dal sistema: resta giusto anche se la torcia viene accesa altrove.
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchCameraId) _torchOn.value = enabled
+        }
+    }
+
+    /** false se il telefono non ha un flash utilizzabile in questo momento. */
+    fun toggleTorch(): Boolean = runCatching {
+        cameraManager!!.setTorchMode(torchCameraId!!, !_torchOn.value)
+    }.isSuccess
 
     fun setVolume(fraction: Float) {
         val clamped = fraction.coerceIn(0f, 1f)
@@ -185,7 +186,7 @@ class DeviceHardwareController(private val context: Context) {
             val caps = cm.getNetworkCapabilities(network) ?: return "Offline"
             when {
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "5G / Dati"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Rete mobile"
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Rete"
                 else -> "Connesso"
             }

@@ -1,373 +1,311 @@
 package com.example.launcher
 
 import android.app.Application
-import androidx.compose.ui.graphics.Color
+import android.content.Intent
+import android.graphics.Rect
+import android.provider.AlarmClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.launcher.LiveNotification.Kind
+import com.example.launcher.apps.AppShortcut
+import com.example.launcher.apps.AppShortcuts
+import com.example.launcher.apps.AppUsage
+import com.example.launcher.apps.DefaultDock
+import com.example.launcher.apps.migrateKeys
+import com.example.launcher.live.City
+import com.example.launcher.live.MediaSessionController
+import com.example.launcher.live.NowPlaying
+import com.example.launcher.live.Weather
+import com.example.launcher.live.WeatherRepository
 import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.DuskCoral
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IrisViolet
 import com.example.ui.theme.SolarAmber
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
+import kotlinx.coroutines.withContext
 
 enum class WidgetBoardTarget { HOME, HUB }
 
-data class MusicPlaybackState(
-    val trackIndex: Int = 0,
-    val isPlaying: Boolean = true,
-    val elapsedSec: Int = 46,
+/** Menu della pressione lunga su un'app. */
+data class AppMenuState(
+    val app: AppEntry,
+    val shortcuts: List<AppShortcut> = emptyList(),
+    val onHome: Boolean,
+    val inDock: Boolean,
+    val canUninstall: Boolean,
+)
+
+data class CitySearchState(
+    val loading: Boolean = false,
+    val results: List<City> = emptyList(),
+    val message: String? = null,
 )
 
 data class LauncherUiState(
     val isLoadingApps: Boolean = true,
     val apps: List<AppEntry> = emptyList(),
+    val usageRanking: List<String> = emptyList(),
+    val badges: Map<String, Int> = emptyMap(),
     val prefs: LauncherPrefs = LauncherPrefs(),
     val battery: BatteryTelemetry = BatteryTelemetry(),
     val torchOn: Boolean = false,
-    val networkLabel: String = "Wi-Fi",
-    val volumeFraction: Float = 0.6f,
+    val networkLabel: String = "",
+    val volumeFraction: Float = 0f,
     val notifAccessGranted: Boolean = false,
     val isDefaultLauncher: Boolean = false,
     val activities: List<IslandActivity> = emptyList(),
     val isIslandExpanded: Boolean = false,
-    val musicState: MusicPlaybackState = MusicPlaybackState(),
-    val currentTrack: MusicTrack = DEMO_TRACKS.first(),
+    val nowPlaying: NowPlaying? = null,
+    val weather: Weather? = null,
     val isEditMode: Boolean = false,
-    val isSpotlightOpen: Boolean = false,
     val isControlCenterOpen: Boolean = false,
     val isSettingsOpen: Boolean = false,
     val isAppDrawerOpen: Boolean = false,
     val widgetPickerTarget: WidgetBoardTarget? = null,
     val editingDockSlot: Int? = null,
+    val appMenu: AppMenuState? = null,
+    val citySearch: CitySearchState? = null,
     val feedbackBanner: String? = null,
 )
 
-val DEMO_TRACKS = listOf(
-    MusicTrack("Notte di Vetro", "Luce & Onde", 214),
-    MusicTrack("Orizzonte Blu", "Sonia Mori", 189),
-    MusicTrack("Eco d'Inverno", "Marco Valli", 242),
-)
-
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
-
     private val appsRepo = InstalledAppsRepository(application)
+    private val usage = AppUsage(application)
+    private val shortcuts = AppShortcuts(application)
     private val prefsRepo = LauncherPreferencesRepository(application)
     private val hardware = DeviceHardwareController(application)
+    private val media = MediaSessionController(application)
+    private val weatherRepo = WeatherRepository(application)
 
-    private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
-    private val _isLoadingApps = MutableStateFlow(true)
     private val _prefs = MutableStateFlow(LauncherPrefs())
-
+    private val _prefsLoaded = MutableStateFlow(false)
+    private val _weather = MutableStateFlow<Weather?>(null)
     private val _notifAccessGranted = MutableStateFlow(IsolaNotificationListener.isAccessEnabled(application))
     private val _isDefaultLauncher = MutableStateFlow(hardware.isDefaultLauncher())
 
-    private val _activities = MutableStateFlow<List<IslandActivity>>(initialActivities())
     private val _isIslandExpanded = MutableStateFlow(false)
-    private val _musicState = MutableStateFlow(MusicPlaybackState())
-
     private val _isEditMode = MutableStateFlow(false)
-    private val _isSpotlightOpen = MutableStateFlow(false)
     private val _isControlCenterOpen = MutableStateFlow(false)
     private val _isSettingsOpen = MutableStateFlow(false)
     private val _isAppDrawerOpen = MutableStateFlow(false)
     private val _widgetPickerTarget = MutableStateFlow<WidgetBoardTarget?>(null)
     private val _editingDockSlot = MutableStateFlow<Int?>(null)
+    private val _appMenu = MutableStateFlow<AppMenuState?>(null)
+    private val _citySearch = MutableStateFlow<CitySearchState?>(null)
     private val _feedbackBanner = MutableStateFlow<String?>(null)
 
-    private var lastChargingState: Boolean? = null
+    /** Avvisi appena arrivati: restano nella Island pochi secondi, poi parlano solo i badge. */
+    private val _fresh = MutableStateFlow<Set<String>>(emptySet())
+    private val _dismissed = MutableStateFlow<Set<String>>(emptySet())
+    private val _promoted = MutableStateFlow<String?>(null)
+    private val _batteryFlash = MutableStateFlow<IslandActivity?>(null)
+    private var batteryJob: Job? = null
+    private var menuJob: Job? = null
+    private var cityJob: Job? = null
+    private var weatherJob: Job? = null
 
-    private val overlayFlow = combine(
-        _isEditMode,
-        _isSpotlightOpen,
-        _isControlCenterOpen,
-        _isSettingsOpen,
-        _isAppDrawerOpen,
-    ) { edit, spotlight, control, settings, drawer ->
-        OverlayBundle(edit, spotlight, control, settings, drawer)
+    private val activitiesFlow: Flow<List<IslandActivity>> = combine(
+        combine(LiveNotifications.items, _fresh, ::Pair),
+        media.nowPlaying,
+        _batteryFlash,
+        _dismissed,
+        _promoted,
+    ) { (items, fresh), playing, battery, dismissed, promoted ->
+        buildIslandActivities(items, fresh, playing, battery, dismissed, promoted)
     }
 
-    private val baseFlow = combine(
-        _isLoadingApps,
-        _apps,
-        _prefs,
-        hardware.battery,
-        hardware.torchOn,
-    ) { loading, apps, prefs, battery, torch ->
-        BaseBundle(loading, apps, prefs, battery, torch)
-    }
-
-    private val statusFlow = combine(
-        hardware.networkLabel,
-        hardware.volumeFraction,
-        _notifAccessGranted,
-        _isDefaultLauncher,
-        _editingDockSlot,
-    ) { net, vol, notif, isDefault, dockSlot ->
-        StatusBundle(net, vol, notif, isDefault, dockSlot)
-    }
-
-    private val islandFlow = combine(
-        _activities,
-        _isIslandExpanded,
-        _musicState,
-        _feedbackBanner,
-    ) { activities, expanded, music, banner ->
-        IslandBundle(activities, expanded, music, banner)
-    }
-
-    val uiState: StateFlow<LauncherUiState> = combine(
-        baseFlow,
-        statusFlow,
-        islandFlow,
-        overlayFlow,
-        _widgetPickerTarget,
-    ) { base, status, island, overlay, widgetTarget ->
-        LauncherUiState(
-            isLoadingApps = base.loading,
-            apps = base.apps,
-            prefs = base.prefs,
-            battery = base.battery,
-            torchOn = base.torch,
-            networkLabel = status.network,
-            volumeFraction = status.volume,
-            notifAccessGranted = status.notifAccess,
-            isDefaultLauncher = status.isDefaultLauncher,
-            activities = island.activities,
-            isIslandExpanded = island.expanded,
-            musicState = island.music,
-            currentTrack = DEMO_TRACKS[island.music.trackIndex.mod(DEMO_TRACKS.size)],
-            isEditMode = overlay.editMode,
-            isSpotlightOpen = overlay.spotlight,
-            isControlCenterOpen = overlay.controlCenter,
-            isSettingsOpen = overlay.settings,
-            isAppDrawerOpen = overlay.appDrawer,
-            widgetPickerTarget = widgetTarget,
-            editingDockSlot = status.editingDockSlot,
-            feedbackBanner = island.feedback,
+    private val content = combine(
+        combine(appsRepo.loading, appsRepo.apps, usage.ranking, LiveNotifications.counts, _prefs) {
+                loading, apps, ranking, badges, prefs ->
+            LauncherUiState(
+                isLoadingApps = loading && apps.isEmpty(), apps = apps, usageRanking = ranking,
+                badges = badges, prefs = prefs,
+            )
+        },
+        combine(hardware.battery, hardware.torchOn, hardware.networkLabel, hardware.volumeFraction, _weather) {
+                battery, torch, network, volume, weather ->
+            LauncherUiState(
+                battery = battery, torchOn = torch, networkLabel = network,
+                volumeFraction = volume, weather = weather,
+            )
+        },
+        combine(activitiesFlow, _isIslandExpanded, media.nowPlaying, _notifAccessGranted, _isDefaultLauncher) {
+                activities, expanded, playing, access, default ->
+            LauncherUiState(
+                activities = activities, isIslandExpanded = expanded && activities.isNotEmpty(),
+                nowPlaying = playing, notifAccessGranted = access, isDefaultLauncher = default,
+            )
+        },
+    ) { base, device, live ->
+        base.copy(
+            battery = device.battery, torchOn = device.torchOn, networkLabel = device.networkLabel,
+            volumeFraction = device.volumeFraction, weather = device.weather,
+            activities = live.activities, isIslandExpanded = live.isIslandExpanded, nowPlaying = live.nowPlaying,
+            notifAccessGranted = live.notifAccessGranted, isDefaultLauncher = live.isDefaultLauncher,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = LauncherUiState(),
-    )
+    }
+
+    private val panels = combine(
+        combine(_isEditMode, _isControlCenterOpen, _isSettingsOpen, _isAppDrawerOpen, _feedbackBanner) {
+                edit, control, settings, drawer, banner ->
+            LauncherUiState(
+                isEditMode = edit, isControlCenterOpen = control, isSettingsOpen = settings,
+                isAppDrawerOpen = drawer, feedbackBanner = banner,
+            )
+        },
+        _widgetPickerTarget, _editingDockSlot, _appMenu, _citySearch,
+    ) { base, picker, slot, menu, city ->
+        base.copy(widgetPickerTarget = picker, editingDockSlot = slot, appMenu = menu, citySearch = city)
+    }
+
+    val uiState: StateFlow<LauncherUiState> = combine(content, panels) { c, p ->
+        c.copy(
+            isEditMode = p.isEditMode, isControlCenterOpen = p.isControlCenterOpen,
+            isSettingsOpen = p.isSettingsOpen, isAppDrawerOpen = p.isAppDrawerOpen,
+            feedbackBanner = p.feedbackBanner, widgetPickerTarget = p.widgetPickerTarget,
+            editingDockSlot = p.editingDockSlot, appMenu = p.appMenu, citySearch = p.citySearch,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LauncherUiState())
 
     init {
+        appsRepo.start()
+        viewModelScope.launch {
+            prefsRepo.preferencesFlow.collect {
+                val cityChanged = it.weatherCity != _prefs.value.weatherCity
+                _prefs.value = it
+                _prefsLoaded.value = true
+                if (cityChanged) refreshWeather()
+            }
+        }
+        viewModelScope.launch { seedLayout() }
+        viewModelScope.launch { observeArrivals() }
+        viewModelScope.launch { observeCharging() }
+    }
+
+    /** La home diventa visibile: solo da qui in poi si ascoltano sensori e sessioni. */
+    fun onStart() {
         hardware.register()
-        observePreferences()
-        loadApps()
-        observeRealNotifications()
-        observeBatteryChanges()
-        startLiveActivityTicker()
+        media.start()
+        _notifAccessGranted.value = IsolaNotificationListener.isAccessEnabled(getApplication())
+        _isDefaultLauncher.value = hardware.isDefaultLauncher()
+        refreshWeather()
+    }
+
+    fun onStop() {
+        hardware.unregister()
+        media.stop()
+        _isIslandExpanded.value = false
     }
 
     override fun onCleared() {
-        super.onCleared()
         hardware.unregister()
+        media.stop()
+        appsRepo.stop()
     }
 
-    fun onResumeRefresh() {
-        hardware.refreshTelemetry()
-        _notifAccessGranted.value = IsolaNotificationListener.isAccessEnabled(getApplication())
-        _isDefaultLauncher.value = hardware.isDefaultLauncher()
+    /** Tasto Home: chiude tutto. La pagina iniziale la ripristina l'interfaccia. */
+    fun onHomePressed() {
+        _isIslandExpanded.value = false
+        _isEditMode.value = false
+        _isControlCenterOpen.value = false
+        _isSettingsOpen.value = false
+        _isAppDrawerOpen.value = false
+        _widgetPickerTarget.value = null
+        _editingDockSlot.value = null
+        closeAppMenu()
+        closeCitySearch()
     }
 
-    private fun observePreferences() {
-        viewModelScope.launch {
-            prefsRepo.preferencesFlow.collect { loaded ->
-                _prefs.value = loaded
-                if (loaded.dockPackages.isEmpty() && _apps.value.isNotEmpty()) {
-                    val defaults = appsRepo.pickDefaultDockApps(_apps.value)
-                    if (defaults.isNotEmpty()) prefsRepo.setDockPackages(defaults)
+    /** Prima configurazione e conversione delle vecchie chiavi (solo pacchetto) in chiavi univoche. */
+    private suspend fun seedLayout() {
+        _prefsLoaded.first { it }
+        val apps = appsRepo.apps.first { it.isNotEmpty() }
+        val prefs = _prefs.value
+        val dock = prefs.dockPackages
+        val dockKeys = if (dock == null) {
+            withContext(Dispatchers.IO) { DefaultDock(getApplication()).resolveDefaultDock(apps) }
+        } else migrateKeys(dock, apps)
+        if (dockKeys != dock) prefsRepo.setDockPackages(dockKeys)
+        val home = prefs.homeApps
+        val homeKeys = if (home == null) defaultHomeApps(apps, dockKeys.toSet()) else migrateKeys(home, apps)
+        if (homeKeys != home) prefsRepo.setHomeApps(homeKeys)
+    }
+
+    private suspend fun observeArrivals() {
+        var known: Set<String>? = null
+        combine(LiveNotifications.connected, LiveNotifications.items, ::Pair).collect { (connected, items) ->
+            if (!connected) {
+                known = null
+                _fresh.value = emptySet()
+                return@collect
+            }
+            val signatures = items.associateBy { "${it.key}\u0000${it.title}\u0000${it.text}" }
+            val before = known
+            known = signatures.keys
+            if (before == null) return@collect
+            for ((signature, item) in signatures) {
+                if (signature in before) continue
+                _dismissed.update { it - item.key }
+                if (item.kind != Kind.MESSAGE && item.kind != Kind.ALERT && item.kind != Kind.CALL_INCOMING) continue
+                if (_prefs.value.islandAutoExpand && item.kind != Kind.ALERT) _isIslandExpanded.value = true
+                _fresh.update { it + item.key }
+                viewModelScope.launch {
+                    delay(FRESH_MS)
+                    // Non sparire sotto le dita di chi sta leggendo o rispondendo.
+                    _isIslandExpanded.first { !it }
+                    _fresh.update { it - item.key }
                 }
             }
         }
     }
 
-    fun loadApps() {
-        viewModelScope.launch {
-            _isLoadingApps.value = true
-            val list = appsRepo.loadInstalledApps()
-            _apps.value = list
-            if (_prefs.value.dockPackages.isEmpty() && list.isNotEmpty()) {
-                val defaults = appsRepo.pickDefaultDockApps(list)
-                if (defaults.isNotEmpty()) prefsRepo.setDockPackages(defaults)
-            }
-            _isLoadingApps.value = false
+    private suspend fun observeCharging() {
+        var previous: Boolean? = null
+        hardware.battery.collect { battery ->
+            val changed = previous != null && previous != battery.isCharging
+            previous = battery.isCharging
+            if (changed) flashBattery(battery)
         }
     }
 
-    private fun observeRealNotifications() {
-        viewModelScope.launch {
-            LiveNotificationBus.events.collect { event ->
-                when (event) {
-                    is LiveNotificationEvent.Posted -> {
-                        val current = _activities.value.filterNot { it.id == event.activity.id }
-                        _activities.value = listOf(event.activity) + current.take(4)
-                        if (_prefs.value.islandAutoExpand) {
-                            _isIslandExpanded.value = true
-                        }
-                    }
-                    is LiveNotificationEvent.Removed -> {
-                        _activities.value = _activities.value.filterNot { it.id == event.id }
-                        if (_activities.value.isEmpty()) _isIslandExpanded.value = false
-                    }
-                }
-            }
-        }
-    }
-
-    private fun observeBatteryChanges() {
-        viewModelScope.launch {
-            hardware.battery.collect { telemetry ->
-                val prev = lastChargingState
-                lastChargingState = telemetry.isCharging
-                if (prev != null && prev != telemetry.isCharging) {
-                    pushIslandActivity(
-                        IslandActivity(
-                            id = "battery_live",
-                            type = IslandType.BATTERY,
-                            title = if (telemetry.isCharging) "In carica" else "Alimentazione scollegata",
-                            subtitle = "${telemetry.percent}% batteria disponibile",
-                            badgeText = "${telemetry.percent}%",
-                            accent = if (telemetry.isCharging) EmeraldMint else SolarAmber,
-                            batteryPercent = telemetry.percent,
-                            isCharging = telemetry.isCharging,
-                            progress = telemetry.percent / 100f,
-                        ),
-                        autoExpand = _prefs.value.islandAutoExpand,
-                    )
-                }
-            }
-        }
-    }
-
-    private fun startLiveActivityTicker() {
-        viewModelScope.launch {
-            while (true) {
-                delay(1_000L)
-                val m = _musicState.value
-                val track = DEMO_TRACKS[m.trackIndex.mod(DEMO_TRACKS.size)]
-                if (m.isPlaying) {
-                    val nextElapsed = m.elapsedSec + 1
-                    val updatedMusic = if (nextElapsed >= track.durationSec) {
-                        m.copy(trackIndex = (m.trackIndex + 1) % DEMO_TRACKS.size, elapsedSec = 0)
-                    } else {
-                        m.copy(elapsedSec = nextElapsed)
-                    }
-                    _musicState.value = updatedMusic
-                    val currentTrack = DEMO_TRACKS[updatedMusic.trackIndex.mod(DEMO_TRACKS.size)]
-                    updateMusicActivity(updatedMusic, currentTrack)
-                }
-
-                val currentList = _activities.value
-                if (currentList.isNotEmpty()) {
-                    var changed = false
-                    val nextList = currentList.mapNotNull { item ->
-                        when (item.type) {
-                            IslandType.TIMER -> {
-                                if (item.isPlaying && item.remainingSec > 0) {
-                                    changed = true
-                                    val rem = item.remainingSec - 1
-                                    if (rem == 0) {
-                                        showFeedback("Timer terminato!")
-                                        item.copy(
-                                            remainingSec = 0,
-                                            isPlaying = false,
-                                            progress = 1f,
-                                            subtitle = "Tempo scaduto",
-                                            accent = DuskCoral,
-                                        )
-                                    } else {
-                                        val frac = 1f - (rem.toFloat() / item.totalSec.coerceAtLeast(1))
-                                        item.copy(remainingSec = rem, progress = frac)
-                                    }
-                                } else {
-                                    item
-                                }
-                            }
-                            IslandType.ACTIVE_CALL -> {
-                                changed = true
-                                item.copy(callDurationSec = item.callDurationSec + 1)
-                            }
-                            IslandType.DELIVERY -> {
-                                if (item.progress < 0.99f) {
-                                    changed = true
-                                    val np = (item.progress + 0.015f).coerceAtMost(1f)
-                                    val mins = ((1f - np) * 12).toInt().coerceAtLeast(0)
-                                    item.copy(
-                                        progress = np,
-                                        subtitle = if (mins > 0) "Arrivo stimato: $mins min" else "Il corriere è sotto casa",
-                                    )
-                                } else {
-                                    item
-                                }
-                            }
-                            else -> item
-                        }
-                    }
-                    if (changed) _activities.value = nextList
-                }
-            }
-        }
-    }
-
-    private fun initialActivities(): List<IslandActivity> {
-        val track = DEMO_TRACKS.first()
-        return listOf(
-            IslandActivity(
-                id = "music_live",
-                type = IslandType.MUSIC,
-                title = track.title,
-                subtitle = track.artist,
-                badgeText = "Musica",
-                accent = IrisViolet,
-                isPlaying = true,
-                progress = 46f / track.durationSec.toFloat(),
-            )
+    private fun flashBattery(battery: BatteryTelemetry) {
+        _batteryFlash.value = IslandActivity(
+            id = BATTERY_ID,
+            type = IslandType.BATTERY,
+            title = if (battery.isCharging) "In carica" else "Batteria",
+            subtitle = listOf(hardware.networkLabel.value).filter { it.isNotBlank() }.joinToString(),
+            badgeText = "${battery.percent}%",
+            accent = if (battery.isCharging) EmeraldMint else if (battery.percent <= 20) SolarAmber else AuroraCyan,
+            batteryPercent = battery.percent,
+            isCharging = battery.isCharging,
+            progress = battery.percent / 100f,
         )
+        batteryJob?.cancel()
+        batteryJob = viewModelScope.launch {
+            delay(FRESH_MS)
+            _isIslandExpanded.first { !it }
+            _batteryFlash.value = null
+        }
     }
 
-    private fun updateMusicActivity(state: MusicPlaybackState, track: MusicTrack) {
-        val current = _activities.value
-        val existingIdx = current.indexOfFirst { it.id == "music_live" }
-        if (existingIdx < 0) return
-        val updated = current[existingIdx].copy(
-            title = track.title,
-            subtitle = track.artist,
-            isPlaying = state.isPlaying,
-            progress = (state.elapsedSec.toFloat() / track.durationSec.coerceAtLeast(1)).coerceIn(0f, 1f),
-        )
-        _activities.value = current.toMutableList().apply { set(existingIdx, updated) }
-    }
-
-    // ---- Dynamic Island Controls ----
+    // ---- Dynamic Island ----
 
     fun toggleIslandExpanded() {
-        if (_activities.value.isEmpty()) {
-            val b = hardware.battery.value
-            pushIslandActivity(
-                IslandActivity(
-                    id = "battery_live",
-                    type = IslandType.BATTERY,
-                    title = if (b.isCharging) "In carica" else "Stato batteria",
-                    subtitle = "${b.percent}% • ${hardware.networkLabel.value}",
-                    badgeText = "${b.percent}%",
-                    accent = if (b.isCharging) EmeraldMint else AuroraCyan,
-                    batteryPercent = b.percent,
-                    isCharging = b.isCharging,
-                    progress = b.percent / 100f,
-                ),
-                autoExpand = true,
-            )
+        if (uiState.value.activities.isEmpty()) {
+            flashBattery(hardware.battery.value)
+            _isIslandExpanded.value = true
         } else {
             _isIslandExpanded.value = !_isIslandExpanded.value
         }
@@ -378,270 +316,231 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun cyclePrimaryActivity(forward: Boolean) {
-        val list = _activities.value
-        if (list.size <= 1) return
-        _activities.value = if (forward) {
-            list.drop(1) + list.first()
-        } else {
-            listOf(list.last()) + list.dropLast(1)
-        }
+        val list = uiState.value.activities
+        if (list.size > 1) _promoted.value = if (forward) list[1].id else list.last().id
     }
 
     fun promoteActivity(id: String) {
-        val list = _activities.value
-        val target = list.firstOrNull { it.id == id } ?: return
-        _activities.value = listOf(target) + list.filterNot { it.id == id }
+        _promoted.value = id
         _isIslandExpanded.value = true
     }
 
     fun dismissActivity(id: String) {
-        val next = _activities.value.filterNot { it.id == id }
-        _activities.value = next
-        if (id == "music_live") {
-            _musicState.value = _musicState.value.copy(isPlaying = false)
-        }
-        if (next.isEmpty()) _isIslandExpanded.value = false
+        val activity = uiState.value.activities.firstOrNull { it.id == id } ?: return
+        if (id == BATTERY_ID) _batteryFlash.value = null
+        // Le notifiche si chiudono davvero; quelle non eliminabili si nascondono soltanto dalla Island.
+        activity.notification?.let { LiveNotifications.dismiss(it.key) }
+        _dismissed.update { it + id }
+        if (uiState.value.activities.size <= 1) _isIslandExpanded.value = false
     }
 
     fun toggleMusicPlayPause() {
-        val next = _musicState.value.copy(isPlaying = !_musicState.value.isPlaying)
-        _musicState.value = next
-        val track = DEMO_TRACKS[next.trackIndex.mod(DEMO_TRACKS.size)]
-        val exists = _activities.value.any { it.id == "music_live" }
-        if (!exists) {
-            pushIslandActivity(
-                IslandActivity(
-                    id = "music_live",
-                    type = IslandType.MUSIC,
-                    title = track.title,
-                    subtitle = track.artist,
-                    badgeText = "Musica",
-                    accent = IrisViolet,
-                    isPlaying = next.isPlaying,
-                    progress = next.elapsedSec.toFloat() / track.durationSec.coerceAtLeast(1),
-                ),
-                autoExpand = false,
-            )
-        } else {
-            updateMusicActivity(next, track)
-        }
+        _dismissed.update { it - MUSIC_ID }
+        if (!media.playPause()) showFeedback("Nessun lettore attivo")
     }
 
     fun skipTrack(delta: Int) {
-        val nextIndex = (_musicState.value.trackIndex + delta).mod(DEMO_TRACKS.size)
-        val next = MusicPlaybackState(trackIndex = nextIndex, isPlaying = true, elapsedSec = 0)
-        _musicState.value = next
-        val track = DEMO_TRACKS[nextIndex]
-        val exists = _activities.value.any { it.id == "music_live" }
-        if (!exists) {
-            pushIslandActivity(
-                IslandActivity(
-                    id = "music_live",
-                    type = IslandType.MUSIC,
-                    title = track.title,
-                    subtitle = track.artist,
-                    badgeText = "Musica",
-                    accent = IrisViolet,
-                    isPlaying = true,
-                    progress = 0f,
-                ),
-                autoExpand = false,
-            )
+        if (!(if (delta > 0) media.next() else media.previous())) showFeedback("Comando non disponibile in questa app")
+    }
+
+    fun seekMusic(positionMs: Long) {
+        media.seekTo(positionMs)
+    }
+
+    fun openPlayer() {
+        val pkg = media.nowPlaying.value?.packageName
+        if (!media.openApp() && (pkg == null || !appsRepo.launchByPackage(pkg))) showFeedback("Nessun lettore attivo")
+        _isIslandExpanded.value = false
+    }
+
+    fun replyToMessage(activityId: String, text: String) {
+        val item = uiState.value.activities.firstOrNull { it.id == activityId }?.notification ?: return
+        if (LiveNotifications.reply(getApplication(), item, text)) {
+            showFeedback("Risposta passata a ${item.appLabel}")
+            _isIslandExpanded.value = false
+            _fresh.update { it - item.key }
         } else {
-            updateMusicActivity(next, track)
+            showFeedback("Risposta non inviata: apri ${item.appLabel}")
         }
     }
 
-    fun seekMusic(fraction: Float) {
-        val track = DEMO_TRACKS[_musicState.value.trackIndex.mod(DEMO_TRACKS.size)]
-        val sec = (fraction.coerceIn(0f, 1f) * track.durationSec).toInt()
-        val next = _musicState.value.copy(elapsedSec = sec)
-        _musicState.value = next
-        updateMusicActivity(next, track)
-    }
+    fun answerCall(activityId: String) = callAction(activityId) { it.answerAction }
 
-    fun startTimer(seconds: Int, autoExpand: Boolean = false) {
-        pushIslandActivity(
-            IslandActivity(
-                id = "timer_live",
-                type = IslandType.TIMER,
-                title = "Timer",
-                subtitle = "In corso",
-                badgeText = "Timer",
-                accent = SolarAmber,
-                isPlaying = true,
-                remainingSec = seconds,
-                totalSec = seconds,
-                progress = 0f,
-            ),
-            autoExpand = autoExpand,
-        )
-        showFeedback("Timer avviato nella Dynamic Island")
-    }
+    fun endCall(activityId: String) = callAction(activityId) { it.declineAction ?: it.hangUpAction }
 
-    fun toggleTimerPause() {
-        _activities.value = _activities.value.map { item ->
-            if (item.id == "timer_live") {
-                val running = !item.isPlaying
-                item.copy(
-                    isPlaying = running,
-                    subtitle = if (running) "In corso" else "In pausa",
-                )
-            } else {
-                item
-            }
-        }
-    }
-
-    fun addMinuteToTimer() {
-        _activities.value = _activities.value.map { item ->
-            if (item.id == "timer_live") {
-                val newRem = item.remainingSec + 60
-                val newTotal = maxOf(item.totalSec, newRem)
-                item.copy(
-                    remainingSec = newRem,
-                    totalSec = newTotal,
-                    isPlaying = true,
-                    subtitle = "In corso",
-                    accent = SolarAmber,
-                )
-            } else {
-                item
-            }
-        }
-    }
-
-    fun triggerLivePreview(type: IslandType) {
-        _isControlCenterOpen.value = false
-        when (type) {
-            IslandType.MESSAGE -> pushIslandActivity(
-                IslandActivity(
-                    id = "msg_${UUID.randomUUID()}",
-                    type = IslandType.MESSAGE,
-                    title = "Giulia Conti",
-                    subtitle = "Sei libero per un caffè alle 17:30 in centro?",
-                    badgeText = "Messaggi",
-                    accent = EmeraldMint,
-                    supportsReply = true,
-                ),
-                autoExpand = true,
-            )
-            IslandType.INCOMING_CALL -> pushIslandActivity(
-                IslandActivity(
-                    id = "call_live",
-                    type = IslandType.INCOMING_CALL,
-                    title = "Lorenzo Ferri",
-                    subtitle = "Chiamata vocale in arrivo",
-                    badgeText = "Telefono",
-                    accent = EmeraldMint,
-                ),
-                autoExpand = true,
-            )
-            IslandType.DELIVERY -> pushIslandActivity(
-                IslandActivity(
-                    id = "delivery_live",
-                    type = IslandType.DELIVERY,
-                    title = "Consegna in arrivo",
-                    subtitle = "Arrivo stimato: 9 min",
-                    badgeText = "Live",
-                    accent = AuroraCyan,
-                    progress = 0.28f,
-                ),
-                autoExpand = true,
-            )
-            IslandType.TIMER -> startTimer(seconds = 300, autoExpand = true)
-            IslandType.BATTERY -> {
-                val b = hardware.battery.value
-                pushIslandActivity(
-                    IslandActivity(
-                        id = "battery_live",
-                        type = IslandType.BATTERY,
-                        title = if (b.isCharging) "Ricarica rapida attiva" else "Livello batteria",
-                        subtitle = "${b.percent}% rimanente • Modalità bilanciata",
-                        badgeText = "${b.percent}%",
-                        accent = if (b.isCharging) EmeraldMint else SolarAmber,
-                        batteryPercent = b.percent,
-                        isCharging = b.isCharging,
-                        progress = b.percent / 100f,
-                    ),
-                    autoExpand = true,
-                )
-            }
-            IslandType.MUSIC -> {
-                val track = DEMO_TRACKS[_musicState.value.trackIndex.mod(DEMO_TRACKS.size)]
-                _musicState.value = _musicState.value.copy(isPlaying = true)
-                pushIslandActivity(
-                    IslandActivity(
-                        id = "music_live",
-                        type = IslandType.MUSIC,
-                        title = track.title,
-                        subtitle = track.artist,
-                        badgeText = "Musica",
-                        accent = IrisViolet,
-                        isPlaying = true,
-                        progress = _musicState.value.elapsedSec.toFloat() / track.durationSec.coerceAtLeast(1),
-                    ),
-                    autoExpand = true,
-                )
-            }
-            else -> {}
-        }
-    }
-
-    fun replyToMessage(activityId: String, replyText: String) {
-        if (replyText.isBlank()) return
-        dismissActivity(activityId)
-        showFeedback("Risposta inviata: \"$replyText\"")
-    }
-
-    fun answerCall(activityId: String) {
-        _activities.value = _activities.value.map {
-            if (it.id == activityId) {
-                it.copy(
-                    type = IslandType.ACTIVE_CALL,
-                    subtitle = "Chiamata attiva",
-                    callDurationSec = 0,
-                    accent = EmeraldMint,
-                )
-            } else {
-                it
-            }
-        }
+    private fun callAction(activityId: String, pick: (LiveNotification) -> android.app.PendingIntent?) {
+        val activity = uiState.value.activities.firstOrNull { it.id == activityId } ?: return
+        val action = activity.notification?.let(pick)
+        if (action != null && LiveNotifications.send(getApplication(), action)) return
+        openIslandActivity(activity)
     }
 
     fun openIslandActivity(activity: IslandActivity) {
-        try {
-            if (activity.contentIntent != null) {
-                activity.contentIntent.send()
-                _isIslandExpanded.value = false
-                return
-            }
-            val pkg = activity.packageName
-            if (pkg != null && appsRepo.launchByPackage(pkg)) {
-                _isIslandExpanded.value = false
-                return
-            }
-        } catch (_: Exception) {
-            // Fall through to feedback
-        }
-        dismissActivity(activity.id)
-        showFeedback("Notifica aperta: ${activity.title}")
+        _isIslandExpanded.value = false
+        if (activity.type == IslandType.MUSIC) return openPlayer()
+        if (LiveNotifications.send(getApplication(), activity.notification?.contentIntent)) return
+        val pkg = activity.packageName ?: return
+        if (!appsRepo.launchByPackage(pkg)) showFeedback("Impossibile aprire ${activity.badgeText}")
     }
 
-    private fun pushIslandActivity(activity: IslandActivity, autoExpand: Boolean) {
-        val current = _activities.value.filterNot { it.id == activity.id }
-        _activities.value = listOf(activity) + current.take(4)
-        if (autoExpand) _isIslandExpanded.value = true
+    /** Timer vero, affidato all'app Orologio: suona anche se la home viene chiusa. */
+    fun startTimer(seconds: Int) {
+        val started = startSystem(
+            Intent(AlarmClock.ACTION_SET_TIMER)
+                .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+        )
+        showFeedback(if (started) "Timer di ${seconds / 60} min avviato" else "App Orologio non disponibile")
     }
 
-    // ---- Apps & Launch ----
+    fun openTimers() {
+        if (!startSystem(Intent(AlarmClock.ACTION_SHOW_TIMERS))) showFeedback("App Orologio non disponibile")
+    }
 
-    fun launchApp(app: AppEntry) {
-        _isSpotlightOpen.value = false
-        val launched = appsRepo.launchApp(app)
-        if (!launched) {
-            showFeedback("Impossibile aprire ${app.label}")
+    fun openSystemScreen(action: String) {
+        if (!startSystem(Intent(action))) showFeedback("Schermata non disponibile su questo telefono")
+    }
+
+    private fun startSystem(intent: Intent): Boolean = runCatching {
+        getApplication<Application>().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.isSuccess
+
+    // ---- Meteo ----
+
+    private fun refreshWeather() {
+        if (weatherJob?.isActive == true && _weather.value?.city == _prefs.value.weatherCity) return
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
+            _prefsLoaded.first { it }
+            val city = _prefs.value.weatherCity
+            if (city == null) {
+                _weather.value = null
+                return@launch
+            }
+            if (_weather.value?.city != city) {
+                _weather.value = withContext(Dispatchers.IO) { weatherRepo.loadCached() }?.takeIf { it.city == city }
+            }
+            val shown = _weather.value
+            if (shown == null || WeatherRepository.isStale(shown, System.currentTimeMillis())) {
+                weatherRepo.fetch(city).onSuccess { _weather.value = it }
+            }
         }
+    }
+
+    fun openCitySearch() {
+        _isSettingsOpen.value = false
+        _citySearch.value = CitySearchState()
+    }
+
+    fun closeCitySearch() {
+        cityJob?.cancel()
+        _citySearch.value = null
+    }
+
+    fun searchCity(query: String) {
+        cityJob?.cancel()
+        if (query.trim().length < 2) {
+            _citySearch.value = CitySearchState()
+            return
+        }
+        cityJob = viewModelScope.launch {
+            delay(350L)
+            _citySearch.value = CitySearchState(loading = true)
+            _citySearch.value = weatherRepo.searchCity(query).fold(
+                { CitySearchState(results = it, message = "Nessuna località trovata".takeIf { _ -> it.isEmpty() }) },
+                { CitySearchState(message = "Ricerca non riuscita: controlla la connessione") },
+            )
+        }
+    }
+
+    fun selectCity(city: City) {
+        closeCitySearch()
+        viewModelScope.launch { prefsRepo.setWeatherCity(city) }
+    }
+
+    // ---- App ----
+
+    fun launchApp(app: AppEntry, bounds: Rect? = null) {
+        if (!appsRepo.launchApp(app, bounds)) showFeedback("Impossibile aprire ${app.label}")
+    }
+
+    fun openAppMenu(app: AppEntry) {
+        menuJob?.cancel()
+        _appMenu.value = AppMenuState(
+            app = app,
+            onHome = app.uniqueKey in _prefs.value.homeApps.orEmpty(),
+            inDock = app.uniqueKey in _prefs.value.dockPackages.orEmpty(),
+            canUninstall = !appsRepo.isSystemApp(app),
+        )
+        menuJob = viewModelScope.launch {
+            val list = shortcuts.shortcutsFor(app)
+            _appMenu.update { if (it?.app?.uniqueKey == app.uniqueKey) it.copy(shortcuts = list) else it }
+        }
+    }
+
+    fun closeAppMenu() {
+        menuJob?.cancel()
+        _appMenu.value = null
+    }
+
+    fun launchShortcut(shortcut: AppShortcut) {
+        closeAppMenu()
+        if (!shortcuts.start(shortcut, null)) showFeedback("Scorciatoia non disponibile")
+    }
+
+    fun openAppInfo(app: AppEntry) {
+        closeAppMenu()
+        if (!appsRepo.openAppInfo(app)) showFeedback("Informazioni non disponibili")
+    }
+
+    fun uninstall(app: AppEntry) {
+        closeAppMenu()
+        if (!appsRepo.requestUninstall(app)) showFeedback("${app.label} non si può disinstallare")
+    }
+
+    fun toggleHomeApp(app: AppEntry) {
+        closeAppMenu()
+        val current = _prefs.value.homeApps.orEmpty()
+        val key = app.uniqueKey
+        val adding = key !in current
+        viewModelScope.launch { prefsRepo.setHomeApps(if (adding) current + key else current - key) }
+        showFeedback(if (adding) "${app.label} aggiunta alla home" else "${app.label} tolta dalla home")
+    }
+
+    fun toggleDockApp(app: AppEntry) {
+        closeAppMenu()
+        val current = _prefs.value.dockPackages.orEmpty()
+        val key = app.uniqueKey
+        when {
+            key in current -> viewModelScope.launch { prefsRepo.setDockPackages(current - key) }
+            current.size >= 4 -> showFeedback("Dock pieno: togli prima un'app")
+            else -> viewModelScope.launch { prefsRepo.setDockPackages(current + key) }
+        }
+    }
+
+    fun moveHomeApp(fromKey: String, toKey: String) {
+        val list = _prefs.value.homeApps.orEmpty().toMutableList()
+        val from = list.indexOf(fromKey)
+        val to = list.indexOf(toKey)
+        if (from < 0 || to < 0 || from == to) return
+        list.add(to, list.removeAt(from))
+        _prefs.update { it.copy(homeApps = list) }
+        viewModelScope.launch { prefsRepo.setHomeApps(list) }
+    }
+
+    fun swapDockSlots(fromSlot: Int, toSlot: Int) {
+        val list = _prefs.value.dockPackages.orEmpty().toMutableList()
+        if (fromSlot == toSlot || fromSlot !in list.indices || toSlot !in list.indices) return
+        list.add(toSlot, list.removeAt(fromSlot))
+        _prefs.update { it.copy(dockPackages = list) }
+        viewModelScope.launch { prefsRepo.setDockPackages(list) }
+    }
+
+    fun assignDockSlot(slotIndex: Int, key: String) {
+        val list = _prefs.value.dockPackages.orEmpty().filter { it != key }.toMutableList()
+        if (slotIndex in list.indices) list[slotIndex] = key else list.add(key)
+        _editingDockSlot.value = null
+        viewModelScope.launch { prefsRepo.setDockPackages(list.take(4)) }
     }
 
     // ---- Google Section Actions (Pixel / Motorola style) ----
@@ -740,44 +639,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // ---- Hardware Actions ----
+    // ---- Dispositivo ----
 
     fun toggleTorch() {
-        val hw = hardware.toggleTorch()
-        val nowOn = hardware.torchOn.value
-        if (!hw) {
-            showFeedback(if (nowOn) "Torcia attivata (nessun flash fisico)" else "Torcia disattivata")
-        }
+        if (!hardware.toggleTorch()) showFeedback("Torcia non disponibile in questo momento")
     }
 
-    fun setVolume(fraction: Float) {
-        hardware.setVolume(fraction)
-    }
+    fun setVolume(fraction: Float) = hardware.setVolume(fraction)
 
     fun openNotificationAccessSettings() {
-        IsolaNotificationListener.openAccessSettings(getApplication())
+        if (!IsolaNotificationListener.openAccessSettings(getApplication())) showFeedback("Impostazione non disponibile")
     }
 
-    fun requestDefaultLauncher() {
-        hardware.requestDefaultLauncher()
-    }
+    fun requestDefaultLauncher() = hardware.requestDefaultLauncher()
 
     // ---- Overlays ----
 
     fun setEditMode(enabled: Boolean) {
         _isEditMode.value = enabled
         if (enabled) {
-            _isSpotlightOpen.value = false
             _isControlCenterOpen.value = false
             _isSettingsOpen.value = false
-        }
-    }
-
-    fun setSpotlightOpen(open: Boolean) {
-        _isSpotlightOpen.value = open
-        if (open) {
-            _isControlCenterOpen.value = false
-            _isIslandExpanded.value = false
         }
     }
 
@@ -785,7 +667,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _isControlCenterOpen.value = open
         if (open) {
             hardware.refreshTelemetry()
-            _isSpotlightOpen.value = false
             _isIslandExpanded.value = false
         }
     }
@@ -794,7 +675,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _isSettingsOpen.value = open
         if (open) {
             _isControlCenterOpen.value = false
-            _isSpotlightOpen.value = false
             _isAppDrawerOpen.value = false
             _isEditMode.value = false
         }
@@ -804,7 +684,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _isAppDrawerOpen.value = open
         if (open) {
             _isControlCenterOpen.value = false
-            _isSpotlightOpen.value = false
             _isSettingsOpen.value = false
             _isIslandExpanded.value = false
             _isEditMode.value = false
@@ -819,7 +698,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _editingDockSlot.value = slot
     }
 
-    // ---- Persistence Updates ----
+    // ---- Preferenze ----
 
     fun setWallpaper(preset: WallpaperPreset, customUri: String = "") {
         viewModelScope.launch { prefsRepo.setWallpaper(preset, customUri) }
@@ -839,20 +718,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setEdgeSafeMarginDp(marginDp: Int) {
         viewModelScope.launch { prefsRepo.setEdgeSafeMarginDp(marginDp) }
-    }
-
-    fun pinAppToDock(app: AppEntry) {
-        viewModelScope.launch {
-            val current = _prefs.value.dockPackages.toMutableList()
-            if (app.packageName in current) {
-                showFeedback("${app.label} è già nel Dock")
-                return@launch
-            }
-            if (current.size >= 4) current.removeAt(current.lastIndex)
-            current.add(app.packageName)
-            prefsRepo.setDockPackages(current.take(4))
-            showFeedback("${app.label} fissata nel Dock")
-        }
     }
 
     fun setDarkTheme(dark: Boolean) {
@@ -886,36 +751,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setEnabledThematicPages(next) }
     }
 
-    fun swapHomeApps(orderedKeys: List<String>, fromPkg: String, toPkg: String) {
-        if (fromPkg == toPkg) return
-        val mutable = orderedKeys.toMutableList()
-        val fromIdx = mutable.indexOf(fromPkg)
-        val toIdx = mutable.indexOf(toPkg)
-        if (fromIdx < 0 || toIdx < 0) return
-        val item = mutable.removeAt(fromIdx)
-        mutable.add(toIdx, item)
-        _prefs.value = _prefs.value.copy(homeAppOrder = mutable)
-        viewModelScope.launch { prefsRepo.setHomeAppOrder(mutable) }
+    fun setSystemStatusBar(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setSystemStatusBar(enabled) }
     }
 
-    fun swapDockSlots(fromSlot: Int, toSlot: Int) {
-        val current = _prefs.value.dockPackages.toMutableList()
-        if (fromSlot == toSlot || fromSlot !in current.indices || toSlot !in current.indices) return
-        val item = current.removeAt(fromSlot)
-        current.add(toSlot, item)
-        _prefs.value = _prefs.value.copy(dockPackages = current)
-        viewModelScope.launch { prefsRepo.setDockPackages(current) }
+    fun setShowSuggestions(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setShowSuggestions(enabled) }
     }
 
-    fun assignDockSlot(slotIndex: Int, packageName: String) {
-        viewModelScope.launch {
-            val current = _prefs.value.dockPackages.toMutableList()
-            while (current.size <= slotIndex) current.add("")
-            current[slotIndex] = packageName
-            prefsRepo.setDockPackages(current.filter { it.isNotBlank() }.distinct().take(4))
-            _editingDockSlot.value = null
-            showFeedback("Dock aggiornato")
-        }
+    fun setWallpaperAccent(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setWallpaperAccent(enabled) }
     }
 
     fun addWidget(target: WidgetBoardTarget, kind: WidgetKind, size: WidgetSize = WidgetSize.COMPACT) {
@@ -1008,34 +853,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _feedbackBanner.value = null
     }
 
-    private data class BaseBundle(
-        val loading: Boolean,
-        val apps: List<AppEntry>,
-        val prefs: LauncherPrefs,
-        val battery: BatteryTelemetry,
-        val torch: Boolean,
-    )
-
-    private data class StatusBundle(
-        val network: String,
-        val volume: Float,
-        val notifAccess: Boolean,
-        val isDefaultLauncher: Boolean,
-        val editingDockSlot: Int?,
-    )
-
-    private data class IslandBundle(
-        val activities: List<IslandActivity>,
-        val expanded: Boolean,
-        val music: MusicPlaybackState,
-        val feedback: String?,
-    )
-
-    private data class OverlayBundle(
-        val editMode: Boolean,
-        val spotlight: Boolean,
-        val controlCenter: Boolean,
-        val settings: Boolean,
-        val appDrawer: Boolean,
-    )
+    private companion object {
+        const val FRESH_MS = 7_000L
+    }
 }
