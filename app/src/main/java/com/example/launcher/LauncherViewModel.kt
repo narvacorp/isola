@@ -250,6 +250,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Prima configurazione e conversione delle vecchie chiavi (solo pacchetto) in chiavi univoche. */
     private suspend fun seedLayout() {
         _prefsLoaded.first { it }
+        // Con un elenco ancora parziale la barra verrebbe riempita con app a caso.
+        appsRepo.loading.first { !it }
         val apps = appsRepo.apps.first { it.isNotEmpty() }
         val prefs = _prefs.value
         val dock = prefs.dockPackages
@@ -939,6 +941,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             "com.google.android.apps.photos", "com.google.android.youtube", "com.spotify.music",
             "org.telegram.messenger", "com.google.android.apps.docs", "com.google.android.deskclock",
             "com.android.vending", "com.android.settings",
+            "com.google.android.contacts", "com.google.android.googlequicksearchbox", "com.google.android.keep",
         )
     }
 }

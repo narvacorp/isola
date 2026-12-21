@@ -25,7 +25,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         val ISLAND_ALWAYS_VISIBLE = booleanPreferencesKey("island_always_visible")
         val ISLAND_AUTO_EXPAND = booleanPreferencesKey("island_auto_expand")
         val ISLAND_HAPTICS = booleanPreferencesKey("island_haptics")
-        val DOCK_PACKAGES = stringPreferencesKey("dock_packages")
+        val DOCK_PACKAGES = stringPreferencesKey("dock_apps_v2") // le voci del prototipo erano scelte automatiche errate
         val DOCK_HEIGHT_DP = intPreferencesKey("dock_height_dp")
         val DOCK_BOTTOM_OFFSET_DP = intPreferencesKey("dock_bottom_offset_dp")
         val HOME_APPS = stringPreferencesKey("home_apps")

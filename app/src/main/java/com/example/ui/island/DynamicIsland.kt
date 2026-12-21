@@ -135,7 +135,7 @@ fun DynamicIslandOverlay(
     val targetHeight = when {
         isExpanded && primary != null -> expandedHeightFor(primary) + geometry.statusBarHeight - geometry.compactTop
         primary != null -> IslandGeometry.COMPACT_HEIGHT
-        else -> IslandGeometry.COMPACT_HEIGHT - 4.dp
+        else -> IslandGeometry.COMPACT_HEIGHT
     }
     val targetCorner = when {
         isExpanded && primary != null -> 36.dp
