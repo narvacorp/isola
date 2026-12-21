@@ -97,7 +97,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val appsRepo = InstalledAppsRepository(application)
     private val usage = AppUsage(application)
     private val shortcuts = AppShortcuts(application)
-    private val prefsRepo = LauncherPreferencesRepository(application) { showFeedback("Preferenze non salvate") }
+    private val prefsRepo = LauncherPreferencesRepository(application, ::showFeedback)
     private val hardware = DeviceHardwareController(application)
     private val media = MediaSessionController(application)
     private val weatherRepo = WeatherRepository(application)
@@ -414,10 +414,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun dismissActivity(id: String) {
-        val activity = uiState.value.activities.firstOrNull { it.id == id } ?: return
+        if (uiState.value.activities.none { it.id == id }) return
         if (id == BATTERY_ID) _batteryFlash.value = null
-        // Le notifiche si chiudono davvero; quelle non eliminabili si nascondono soltanto dalla Island.
-        activity.notification?.let { LiveNotifications.dismiss(it.key) }
+        // Solo dalla Island: l'avviso originale resta nella tendina di Android.
         _dismissed.update { it + id }
         if (uiState.value.activities.size <= 1) _isIslandExpanded.value = false
     }
@@ -465,6 +464,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val action = activity.notification?.let(pick)
         if (action != null && LiveNotifications.send(getApplication(), action)) return
         openIslandActivity(activity)
+    }
+
+    fun runLiveAction(action: LiveAction) {
+        if (!LiveNotifications.send(getApplication(), action.target)) showFeedback("Comando non più disponibile")
     }
 
     fun openIslandActivity(activity: IslandActivity) {
@@ -893,10 +896,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setWallpaperAccent(enabled) }
     }
 
-    fun addSystemWidget(widget: SystemWidget, info: android.appwidget.AppWidgetProviderInfo) {
+    fun addSystemWidget(widget: SystemWidget, info: android.appwidget.AppWidgetProviderInfo, onFailed: () -> Unit) {
         viewModelScope.launch {
             val weather = info.provider.packageName == "com.Meteosolutions.Meteo3b"
-            prefsRepo.editSystemWidgets { it + if (weather) widget.copy(heightDp = 380) else widget }
+            if (!prefsRepo.editSystemWidgets { it + if (weather) widget.copy(heightDp = 380) else widget }) {
+                onFailed()
+                return@launch
+            }
             // 3B Meteo mostra gia ora e previsioni: quelli di Isola sarebbero doppioni.
             if (weather) {
                 prefsRepo.setHomeWidgets(_prefs.value.homeWidgets.filterNot { it.kind == WidgetKind.CLOCK_DATE || it.kind == WidgetKind.WEATHER })
@@ -910,8 +916,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun removeSystemWidget(id: Int) {
-        viewModelScope.launch { prefsRepo.editSystemWidgets { list -> list.filterNot { it.id == id } } }
+    fun removeSystemWidget(id: Int, onRemoved: () -> Unit) {
+        viewModelScope.launch { if (prefsRepo.editSystemWidgets { list -> list.filterNot { it.id == id } }) onRemoved() }
     }
 
     fun addWidget(target: WidgetBoardTarget, kind: WidgetKind, size: WidgetSize = WidgetSize.COMPACT) {

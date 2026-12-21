@@ -91,6 +91,17 @@ fun SystemWidgetBoard(
     }
 }
 
+/** Dopo un avvio di emergenza i widget restano spenti finche l'utente non li riaccende. */
+@Composable
+fun SuspendedWidgets(onResume: () -> Unit) {
+    val glass = IsolaTheme.glass
+    Text(
+        "Widget sospesi dopo un errore. Tocca per riattivarli.", color = Color.White, fontSize = 14.sp,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(glass.fillStrong)
+            .clickable(onClick = onResume).padding(20.dp),
+    )
+}
+
 private class WidgetChoice(val info: AppWidgetProviderInfo, val app: String, val label: String, val size: String)
 
 @OptIn(ExperimentalMaterial3Api::class)

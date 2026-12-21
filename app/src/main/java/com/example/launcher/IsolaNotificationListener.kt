@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.os.UserHandle
 import android.os.UserManager
+import android.text.format.DateUtils
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.Ranking
@@ -46,6 +47,10 @@ data class LiveNotification(
     /** Base in millisecondi di SystemClock.elapsedRealtime(). */
     val chronometerBase: Long? = null,
     val countDown: Boolean = false,
+    /** Il dato che conta, gia pronto da mostrare ("Al ritiro", timer in pausa). */
+    val critical: String? = null,
+    /** I pulsanti veri della notifica, esclusi quelli che chiedono un testo. */
+    val actions: List<LiveAction> = emptyList(),
     val isNew: Boolean = false,
     val user: UserHandle? = null,
     val userSerial: Long = -1L,
@@ -56,6 +61,8 @@ data class LiveNotification(
 
     val replyRecipient: ReplyRecipient?
         get() {
+            // Senza identita certa della conversazione si apre l'app: mai rispondere alla persona sbagliata.
+            if (conversationId.isNullOrBlank()) return null
             val action = replyAction ?: return null
             val input = action.freeInput() ?: return null
             val target = action.actionIntent ?: return null
@@ -63,6 +70,8 @@ data class LiveNotification(
                 action.title.toString(), input.resultKey)
         }
 }
+
+data class LiveAction(val title: String, val target: PendingIntent)
 
 data class ReplyRecipient(
     val key: String,
@@ -87,13 +96,17 @@ internal data class NotificationFacts(
     val fullScreen: Boolean = false,
     val progress: Boolean = false,
     val chronometer: Boolean = false,
+    /** Aggiornamento in tempo reale riconosciuto da Android 16 e successivi. */
+    val promoted: Boolean = false,
+    /** Timer o cronometro nel formato MetricStyle di Android 17. */
+    val timeMetric: Boolean = false,
 )
 
 internal fun classify(facts: NotificationFacts): Kind? = with(facts) {
     when {
         own || summary || media || template.endsWith("MediaStyle") ||
             template.endsWith("DecoratedMediaCustomViewStyle") -> null
-        ongoing && category == Notification.CATEGORY_SERVICE -> null
+        ongoing && category == Notification.CATEGORY_SERVICE && !promoted -> null
         category == Notification.CATEGORY_CALL || template.endsWith("CallStyle") -> when {
             callType == Notification.CallStyle.CALL_TYPE_ONGOING -> Kind.CALL_ONGOING
             callType == Notification.CallStyle.CALL_TYPE_INCOMING ||
@@ -104,7 +117,8 @@ internal fun classify(facts: NotificationFacts): Kind? = with(facts) {
         category == Notification.CATEGORY_NAVIGATION -> Kind.NAVIGATION
         category == Notification.CATEGORY_ALARM -> Kind.TIMER
         category == Notification.CATEGORY_PROGRESS || progress || template.endsWith("ProgressStyle") -> Kind.PROGRESS
-        chronometer -> Kind.TIMER
+        chronometer || timeMetric -> Kind.TIMER
+        promoted -> Kind.PROGRESS
         category == Notification.CATEGORY_MESSAGE || template.endsWith("MessagingStyle") -> Kind.MESSAGE
         else -> Kind.ALERT
     }
@@ -143,14 +157,13 @@ object LiveNotifications {
     val connected: StateFlow<Boolean> = online.asStateFlow()
 
     private var service: IsolaNotificationListener? = null
-    private var keys: Set<String> = emptySet()
 
     @Synchronized
     internal fun publish(owner: IsolaNotificationListener, all: Collection<LiveNotification>, connect: Boolean = false) {
         if (connect) service = owner
         if (service !== owner) return
-        keys = all.mapTo(mutableSetOf()) { it.key }
-        badges.value = all.groupingBy { badgeKey(it.packageName, it.userSerial) }.eachCount()
+        // I contatori parlano di cose da leggere: timer e avanzamenti stanno gia nella Island.
+        badges.value = all.filter { it.kind == Kind.MESSAGE || it.kind == Kind.ALERT }.groupingBy { badgeKey(it.packageName, it.userSerial) }.eachCount()
         latest.value = recentNotifications(all)
         online.value = true
     }
@@ -159,17 +172,9 @@ object LiveNotifications {
     internal fun disconnect(owner: IsolaNotificationListener) {
         if (service !== owner) return
         service = null
-        keys = emptySet()
         online.value = false
         latest.value = emptyList()
         badges.value = emptyMap()
-    }
-
-    @Synchronized
-    fun dismiss(key: String): Boolean {
-        val owner = service ?: return false
-        if (key !in keys) return false
-        return runCatching { owner.cancelNotification(key) }.isSuccess
     }
 
     @Synchronized
@@ -329,6 +334,8 @@ class IsolaNotificationListener : NotificationListenerService() {
                 progress = extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0 ||
                     extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE),
                 chronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER),
+                promoted = Build.VERSION.SDK_INT >= 36 && n.flags and Notification.FLAG_PROMOTED_ONGOING != 0,
+                timeMetric = timeMetric(n) != null,
             ))
         }.getOrNull() ?: return remove(key)
         if (n.visibility == Notification.VISIBILITY_SECRET) return remove(key)
@@ -370,6 +377,7 @@ class IsolaNotificationListener : NotificationListenerService() {
         val base = if (extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0L) {
             SystemClock.elapsedRealtime() + (n.`when` - System.currentTimeMillis())
         } else null
+        val metric = timeMetric(n)
         fun text(key: String) = extras.getCharSequence(key)?.toString()?.trim().orEmpty()
         fun action(key: String): PendingIntent? =
             if (kind == Kind.CALL_INCOMING || kind == Kind.CALL_ONGOING) extras.getParcelable(key) else null
@@ -380,7 +388,7 @@ class IsolaNotificationListener : NotificationListenerService() {
         } else null
         return LiveNotification(
             key = sbn.key, packageName = pkg, appLabel = label,
-            title = text(Notification.EXTRA_TITLE),
+            title = text(Notification.EXTRA_TITLE).ifBlank { metric?.label.orEmpty() },
             text = text(Notification.EXTRA_BIG_TEXT).ifBlank { text(Notification.EXTRA_TEXT) },
             postTime = sbn.postTime, kind = kind,
             progress = if (max > 0 && !extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) {
@@ -391,13 +399,37 @@ class IsolaNotificationListener : NotificationListenerService() {
             answerAction = action(Notification.EXTRA_ANSWER_INTENT),
             declineAction = action(Notification.EXTRA_DECLINE_INTENT),
             hangUpAction = action(Notification.EXTRA_HANG_UP_INTENT),
-            chronometerBase = base,
-            countDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
+            chronometerBase = if (metric != null) metric.base else base,
+            countDown = metric?.countDown ?: extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
+            critical = metric?.paused ?: if (Build.VERSION.SDK_INT >= 36) n.shortCriticalText?.takeIf(String::isNotBlank) else null,
+            actions = n.actions.orEmpty().filter { it.remoteInputs.isNullOrEmpty() }.mapNotNull { action ->
+                val target = action.actionIntent ?: return@mapNotNull null
+                action.title?.toString()?.trim()?.takeIf(String::isNotEmpty)?.let { LiveAction(it, target) }
+            },
             user = sbn.user,
             userSerial = runCatching { getSystemService(UserManager::class.java)?.getSerialNumberForUser(sbn.user) }.getOrNull() ?: -1L,
             conversationId = conversationId,
             conversationTitle = text(Notification.EXTRA_CONVERSATION_TITLE),
         )
+    }
+
+    private class TimeMetric(val label: String, val base: Long?, val countDown: Boolean, val paused: String?)
+
+    /** Il timer dell'Orologio di Android 17 non usa piu il cronometro classico ma una "metrica" di tempo. */
+    private fun timeMetric(n: Notification): TimeMetric? {
+        if (Build.VERSION.SDK_INT < 37 || n.extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("MetricStyle") != true) return null
+        return runCatching {
+            val style = Notification.Builder.recoverBuilder(this, n).style as? Notification.MetricStyle
+            val metric = style?.criticalMetric?.takeIf { it.value is Notification.Metric.TimeDifference }
+                ?: style?.metrics?.firstOrNull { it.value is Notification.Metric.TimeDifference } ?: return null
+            val time = metric.value as Notification.Metric.TimeDifference
+            val base = time.zeroElapsedRealtime
+                ?: time.zeroTime?.let { SystemClock.elapsedRealtime() + it.toEpochMilli() - System.currentTimeMillis() }
+            TimeMetric(
+                metric.label?.toString()?.trim().orEmpty(), base, time.isTimer,
+                paused = if (base == null) time.pausedDuration?.let { DateUtils.formatElapsedTime(it.seconds) } else null,
+            )
+        }.getOrNull()
     }
 
     companion object {

@@ -307,7 +307,8 @@ fun SwipeAppDrawerOverlay(
                                         listState.layoutInfo.visibleItemsInfo.any { item -> item.key == firstRow?.key }
                                     }
                                     onLaunchApp(first, bounds)
-                                } else if (query.isNotBlank()) onSearchGoogle(query)
+                                }
+                                // Mai sul web da solo: serve il tasto "Cerca su Google".
                             }),
                             decorationBox = { inner ->
                                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }

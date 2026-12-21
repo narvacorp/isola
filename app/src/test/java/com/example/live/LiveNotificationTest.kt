@@ -42,6 +42,9 @@ class LiveNotificationTest {
         assertEquals(Kind.PROGRESS, classify(NotificationFacts(Notification.CATEGORY_PROGRESS, chronometer = true)))
         assertEquals(Kind.NAVIGATION, classify(NotificationFacts(Notification.CATEGORY_NAVIGATION, progress = true)))
         assertEquals(Kind.TIMER, classify(NotificationFacts(null, chronometer = true)))
+        assertEquals(Kind.TIMER, classify(NotificationFacts(null, ongoing = true, promoted = true, timeMetric = true)))
+        assertEquals(Kind.PROGRESS, classify(NotificationFacts(null, ongoing = true, promoted = true)))
+        assertEquals(Kind.PROGRESS, classify(NotificationFacts(Notification.CATEGORY_SERVICE, ongoing = true, promoted = true)))
     }
 
     @Test fun segreteSempreEscluseAncheQuandoInCorso() {

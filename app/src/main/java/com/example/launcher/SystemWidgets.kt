@@ -9,6 +9,9 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.util.SizeF
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -49,8 +52,32 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
             ?.let { pending = it.getInt(STATE_PENDING, AppWidgetManager.INVALID_APPWIDGET_ID) }
     }
 
-    fun start() { runCatching { host.startListening() } }
-    fun stop() { runCatching { host.stopListening() } }
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun start() {
+        // App aggiornate o disinstallate mentre la home era coperta: la vista vecchia non vale piu.
+        views.keys.filter { runCatching { manager.getAppWidgetInfo(it) }.getOrNull() == null }.forEach(views::remove)
+        listen(attempt = 0)
+    }
+
+    private fun listen(attempt: Int) {
+        runCatching { host.startListening() }.onFailure {
+            Log.w("Isola", "Ascolto dei widget non riuscito", it)
+            if (attempt < 3) handler.postDelayed({ listen(attempt + 1) }, 2_000L shl attempt)
+        }
+    }
+
+    fun stop() {
+        handler.removeCallbacksAndMessages(null)
+        runCatching { host.stopListening() }
+    }
+
+    /** Senza widget salvati non tocca nulla: preferenze azzerate non devono cancellare widget ancora validi. */
+    fun reconcile(saved: List<SystemWidget>) {
+        if (saved.isEmpty()) return
+        val known = saved.mapTo(mutableSetOf(pending)) { it.id }
+        runCatching { host.appWidgetIds.filterNot(known::contains).forEach(host::deleteAppWidgetId) }
+    }
 
     fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders
         .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
@@ -100,22 +127,24 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
         host.deleteAppWidgetId(id)
     }
 
-    /** null se l'app del widget e stata disinstallata. */
-    fun view(id: Int): AppWidgetHostView? = views[id] ?: manager.getAppWidgetInfo(id)?.let { info ->
-        (host.createView(activity.applicationContext, id, info) as IsolaWidgetView).also {
-            it.setPadding(0, 0, 0, 0)
-            views[id] = it
+    /** null se l'app del widget e stata disinstallata o il widget non si lascia creare. */
+    fun view(id: Int): AppWidgetHostView? = views[id] ?: runCatching {
+        manager.getAppWidgetInfo(id)?.let { info ->
+            (host.createView(activity.applicationContext, id, info) as IsolaWidgetView).also {
+                it.setPadding(0, 0, 0, 0)
+                views[id] = it
+            }
         }
-    }
+    }.onFailure { Log.w("Isola", "Widget $id non creato", it) }.getOrNull()
 
-    fun resize(view: AppWidgetHostView, widthDp: Int, heightDp: Int) {
+    fun resize(view: AppWidgetHostView, widthDp: Int, heightDp: Int) = runCatching {
         if (Build.VERSION.SDK_INT >= 31) {
             view.updateAppWidgetSize(android.os.Bundle(), listOf(SizeF(widthDp.toFloat(), heightDp.toFloat())))
         } else {
             @Suppress("DEPRECATION")
             view.updateAppWidgetSize(null, widthDp, heightDp, widthDp, heightDp)
         }
-    }
+    }.onFailure { Log.w("Isola", "Misura del widget rifiutata", it) }
 
     fun onLongPress(view: AppWidgetHostView, action: () -> Unit) { (view as? IsolaWidgetView)?.longPress = action }
 }

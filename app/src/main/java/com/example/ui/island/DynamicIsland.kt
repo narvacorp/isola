@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Timer
 import com.example.launcher.IslandActivity
 import com.example.launcher.IslandType
+import com.example.launcher.LiveAction
 import com.example.launcher.ReplyRecipient
 import com.example.launcher.live.NowPlaying
 import com.example.ui.theme.IrisViolet
@@ -89,6 +90,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -118,6 +120,7 @@ fun DynamicIslandOverlay(
     onAnswerCall: (String) -> Unit,
     onEndCall: (String) -> Unit,
     onOpenActivity: (IslandActivity) -> Unit,
+    onAction: (LiveAction) -> Unit,
     geometry: IslandGeometry,
     modifier: Modifier = Modifier,
 ) {
@@ -126,6 +129,8 @@ fun DynamicIslandOverlay(
     val artAccent = rememberArtAccent(nowPlaying?.art, IrisViolet)
     val primary = activities.firstOrNull()?.let { if (it.type == IslandType.MUSIC) it.copy(accent = artAccent) else it }
     val secondary = activities.getOrNull(1)
+    // Con caratteri grandi la scheda cresce insieme al testo.
+    val fontGrowth = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     val shouldShow = alwaysVisible || primary != null
 
     val targetWidth = when {
@@ -134,7 +139,7 @@ fun DynamicIslandOverlay(
         else -> geometry.holeWidth + 62.dp
     }
     val targetHeight = when {
-        isExpanded && primary != null -> expandedHeightFor(primary) + geometry.statusBarHeight - geometry.compactTop
+        isExpanded && primary != null -> expandedHeightFor(primary) * fontGrowth + geometry.statusBarHeight - geometry.compactTop
         primary != null -> IslandGeometry.COMPACT_HEIGHT
         else -> IslandGeometry.COMPACT_HEIGHT
     }
@@ -301,6 +306,7 @@ fun DynamicIslandOverlay(
                                 onAnswerCall = { onAnswerCall(primary.id) },
                                 onEndCall = { onEndCall(primary.id) },
                                 onOpen = { onOpenActivity(primary) },
+                                onAction = onAction,
                             )
                         } else if (primary != null) {
                             CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
@@ -350,7 +356,7 @@ private fun expandedHeightFor(activity: IslandActivity) = when (activity.type) {
     IslandType.MUSIC -> 176.dp
     IslandType.MESSAGE -> if (activity.canReply) 206.dp else 134.dp
     IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL -> 92.dp
-    IslandType.TIMER -> 96.dp
+    IslandType.TIMER -> if (activity.notification?.actions.isNullOrEmpty()) 96.dp else 142.dp
     IslandType.BATTERY -> 84.dp
     IslandType.PROGRESS, IslandType.NAVIGATION -> 138.dp
     IslandType.REAL_NOTIFICATION -> 134.dp
@@ -377,6 +383,7 @@ private fun CompactIslandPill(primary: IslandActivity, holeWidth: androidx.compo
                 primary.type == IslandType.MUSIC -> EqualizerBars(primary.isPlaying, primary.accent)
                 primary.type == IslandType.BATTERY -> CompactText(primary.badgeText, primary.accent)
                 clock != null -> CompactText(clock, primary.accent)
+                primary.notification?.critical != null -> CompactText(primary.notification.critical, primary.accent)
                 primary.progress != null -> MiniProgressRing(primary.progress, primary.accent)
                 else -> CompactText(primary.title.substringBefore(' '), Color.White)
             }

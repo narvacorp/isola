@@ -86,7 +86,10 @@ import com.example.launcher.ThematicPage
 import com.example.launcher.WidgetBoardTarget
 import com.example.ui.components.FloatingGlassDock
 import androidx.activity.result.contract.ActivityResultContracts
+import com.example.launcher.SafeStart
+import com.example.launcher.SystemWidget
 import com.example.launcher.SystemWidgets
+import com.example.ui.components.SuspendedWidgets
 import com.example.ui.components.NewsFeed
 import com.example.ui.components.SystemWidgetBoard
 import com.example.ui.components.SystemWidgetPicker
@@ -124,8 +127,16 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: LauncherViewModel by viewModels()
     private val homePresses = mutableIntStateOf(0)
-    private val systemWidgets = SystemWidgets(this) { widget, info -> viewModel.addSystemWidget(widget, info) }
+    private val systemWidgets: SystemWidgets = SystemWidgets(this) { widget, info -> addWidget(widget, info) }
+    private val safeStart by lazy { SafeStart(this) }
+    private var recovering = false
+    private val widgetsSuspended = mutableStateOf(false)
+    private val markStable = Runnable { safeStart.stable() }
     private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.onStart() }
+
+    private fun addWidget(widget: SystemWidget, info: android.appwidget.AppWidgetProviderInfo) {
+        viewModel.addSystemWidget(widget, info) { systemWidgets.delete(widget.id) }
+    }
 
     private fun requestDefaultLauncher() {
         val request = viewModel.homeRoleRequest() ?: return viewModel.openHomeSettings()
@@ -142,6 +153,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        recovering = safeStart.begin()
+        if (recovering) {
+            setContentView(
+                recoveryHome(
+                    this,
+                    onRetry = { safeStart.stable(); recreate() },
+                    onRetryWithoutWidgets = { safeStart.stable(); safeStart.widgetsSuspended = true; recreate() },
+                ),
+            )
+            return
+        }
+        widgetsSuspended.value = safeStart.widgetsSuspended
         systemWidgets.restore()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -160,6 +183,12 @@ class MainActivity : ComponentActivity() {
                     viewModel = viewModel,
                     homePresses = homePresses.intValue,
                     widgetHost = systemWidgets,
+                    widgetsSuspended = widgetsSuspended.value,
+                    onResumeWidgets = {
+                        safeStart.widgetsSuspended = false
+                        widgetsSuspended.value = false
+                        systemWidgets.start()
+                    },
                     onRequestDefaultLauncher = ::requestDefaultLauncher,
                 )
             }
@@ -168,18 +197,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (recovering) return
         viewModel.onStart()
-        systemWidgets.start()
+        if (!widgetsSuspended.value) systemWidgets.start()
+        window.decorView.postDelayed(markStable, SafeStart.STABLE_AFTER_MS)
     }
 
     override fun onStop() {
-        viewModel.onStop()
-        systemWidgets.stop()
+        if (!recovering) {
+            window.decorView.removeCallbacks(markStable)
+            safeStart.stable()
+            viewModel.onStop()
+            systemWidgets.stop()
+        }
         super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (recovering) return
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.onHomePressed()
             homePresses.intValue++
@@ -196,6 +232,8 @@ private fun IsolaLauncherRoot(
     viewModel: LauncherViewModel,
     homePresses: Int,
     widgetHost: SystemWidgets,
+    widgetsSuspended: Boolean,
+    onResumeWidgets: () -> Unit,
     onRequestDefaultLauncher: () -> Unit,
 ) {
     val activePages = remember(state.prefs.enabledThematicPages) {
@@ -218,6 +256,11 @@ private fun IsolaLauncherRoot(
 
     LaunchedEffect(state.prefsLoaded) {
         if (state.prefsLoaded) pagerState.scrollToPage(homePageIndex)
+    }
+
+    // Identificativi rimasti da aggiunte interrotte: si liberano una volta, a preferenze lette.
+    LaunchedEffect(state.prefsLoaded, widgetsSuspended) {
+        if (state.prefsLoaded && !widgetsSuspended) widgetHost.reconcile(state.prefs.systemWidgets)
     }
 
     LaunchedEffect(activePages.size) {
@@ -310,8 +353,10 @@ private fun IsolaLauncherRoot(
             object : NestedScrollConnection {
                 var pulled = 0f
                 override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                    val atEdge = firstIsGoogle && pagerState.currentPage == 0 && consumed.x == 0f
-                    if (source == NestedScrollSource.UserInput && atEdge && available.x > 0f) pulled += available.x
+                    if (source != NestedScrollSource.UserInput) return Offset.Zero
+                    // Conta lo spostamento netto: chi torna indietro ha cambiato idea.
+                    val atEdge = firstIsGoogle && pagerState.currentPage == 0 && consumed.x <= 0f
+                    pulled = if (atEdge) (pulled + available.x + consumed.x).coerceAtLeast(0f) else 0f
                     return Offset.Zero
                 }
                 override suspend fun onPreFling(available: Velocity): Velocity {
@@ -361,13 +406,13 @@ private fun IsolaLauncherRoot(
                         onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
                         onSetIconCorner = viewModel::setIconCornerPercent,
                         systemWidgets = {
-                            SystemWidgetBoard(
+                            if (widgetsSuspended) SuspendedWidgets(onResumeWidgets) else SystemWidgetBoard(
                                 widgets = state.prefs.systemWidgets,
                                 host = widgetHost,
                                 isEditMode = state.isEditMode,
                                 onEnterEditMode = { viewModel.setEditMode(true) },
                                 onResize = viewModel::resizeSystemWidget,
-                                onRemove = { viewModel.removeSystemWidget(it); widgetHost.delete(it) },
+                                onRemove = { id -> viewModel.removeSystemWidget(id) { widgetHost.delete(id) } },
                             )
                         },
                         onEnterEditMode = { viewModel.setEditMode(true) },
@@ -654,6 +699,7 @@ private fun IsolaLauncherRoot(
             onAnswerCall = viewModel::answerCall,
             onEndCall = viewModel::endCall,
             onOpenActivity = viewModel::openIslandActivity,
+            onAction = viewModel::runLiveAction,
             geometry = islandGeometry,
             modifier = Modifier
                 .align(Alignment.TopCenter)

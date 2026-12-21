@@ -38,5 +38,6 @@ class ReplyRecipientTest {
         assertNotEquals(recipient, item.copy(replyAction = action(2)).replyRecipient)
         assertNotEquals(recipient, item.copy(replyAction = action(1, "other")).replyRecipient)
         assertNull(item.copy(replyAction = null).replyRecipient)
+        assertNull(item.copy(conversationId = null).replyRecipient)
     }
 }

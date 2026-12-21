@@ -24,7 +24,7 @@ private val Context.isolaDataStore by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
-class LauncherPreferencesRepository(private val context: Context, private val onWriteError: () -> Unit = {}) {
+class LauncherPreferencesRepository(private val context: Context, private val onProblem: (String) -> Unit = {}) {
 
     @Volatile private var readable = false
 
@@ -59,8 +59,9 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data
         .map(::decode)
         .onEach { readable = true }
-        .retryWhen { cause, _ ->
+        .retryWhen { cause, attempt ->
             if (cause !is IOException) return@retryWhen false
+            if (attempt == 0L) onProblem("Preferenze non leggibili: riprovo")
             readable = false
             delay(2_000L)
             true
@@ -109,14 +110,14 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     private suspend fun edit(transform: suspend (MutablePreferences) -> Unit): Boolean {
         // Senza una lettura valida, l'interfaccia puo mostrare valori provvisori.
         if (!readable) {
-            onWriteError()
+            onProblem("Preferenze non salvate")
             return false
         }
         return try {
             context.isolaDataStore.edit(transform)
             true
         } catch (_: IOException) {
-            onWriteError()
+            onProblem("Preferenze non salvate")
             false
         }
     }

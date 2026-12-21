@@ -56,6 +56,11 @@ class IslandFeedTest {
         )
     }
 
+    @Test fun chiamataInArrivoPrimaDellAttivitaPromossa() {
+        val items = listOf(note(Kind.TIMER), note(Kind.CALL_INCOMING))
+        assertEquals(listOf("CALL_INCOMING", "TIMER"), build(items, promoted = "TIMER"))
+    }
+
     @Test fun musicaInPausaPerUltima() {
         assertEquals(
             listOf("PROGRESS", BATTERY_ID, "ALERT", MUSIC_ID),
@@ -67,10 +72,10 @@ class IslandFeedTest {
     }
 
     @Test fun promossaPerPrima() {
-        val items = listOf(note(Kind.CALL_INCOMING), note(Kind.TIMER))
-        assertEquals(listOf("TIMER", "CALL_INCOMING"), build(items, promoted = "TIMER"))
+        val items = listOf(note(Kind.CALL_ONGOING), note(Kind.TIMER))
+        assertEquals(listOf("TIMER", "CALL_ONGOING"), build(items, promoted = "TIMER"))
         assertEquals(
-            listOf(MUSIC_ID, "CALL_INCOMING", "TIMER"),
+            listOf(MUSIC_ID, "CALL_ONGOING", "TIMER"),
             build(items, playing = music(playing = false), promoted = MUSIC_ID),
         )
     }

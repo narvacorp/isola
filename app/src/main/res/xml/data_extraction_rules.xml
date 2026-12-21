@@ -1,21 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Promemoria, citta e abitudini non vanno nel cloud. Passando a un telefono nuovo la configurazione si trasferisce. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="app-usage.json"/>
         <exclude domain="file" path="app-usage.json.bak"/>
         <exclude domain="file" path="app-usage.json.new"/>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="file" path="datastore"/>
+        <exclude domain="sharedpref" path="isola_safe_start.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="app-usage.json"/>
         <exclude domain="file" path="app-usage.json.bak"/>
         <exclude domain="file" path="app-usage.json.new"/>
+        <exclude domain="sharedpref" path="isola_safe_start.xml"/>
     </device-transfer>
 </data-extraction-rules>

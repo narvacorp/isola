@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.launcher.IslandActivity
 import com.example.launcher.IslandType
+import com.example.launcher.LiveAction
 import com.example.launcher.ReplyRecipient
 import com.example.launcher.live.NowPlaying
 import com.example.ui.theme.EmeraldMint
@@ -84,7 +85,9 @@ fun DynamicIslandExpandedCard(
     onAnswerCall: () -> Unit,
     onEndCall: () -> Unit,
     onOpen: () -> Unit,
+    onAction: (LiveAction) -> Unit,
 ) {
+    val actions = activity.notification?.actions.orEmpty().take(2)
     Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, bottom = 14.dp)) {
         // Le "orecchie" accanto alla fotocamera: app a sinistra, conteggio e chiusura a destra.
         Row(
@@ -109,8 +112,12 @@ fun DynamicIslandExpandedCard(
             }
             IslandType.MESSAGE -> MessageCard(activity, onReply, onOpen)
             IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL -> CallCard(activity, onAnswerCall, onEndCall, onOpen)
-            IslandType.TIMER -> Header(activity, Modifier.weight(1f), onOpen) {
-                rememberChronometer(activity.chronometerBase, activity.countDown)?.let { BigValue(it, activity.accent) }
+            IslandType.TIMER -> {
+                Header(activity, Modifier.weight(1f), onOpen) {
+                    (rememberChronometer(activity.chronometerBase, activity.countDown) ?: activity.notification?.critical)
+                        ?.let { BigValue(it, activity.accent) }
+                }
+                if (actions.isNotEmpty()) ActionRow(actions, activity.accent, onAction)
             }
             IslandType.BATTERY -> Header(activity, Modifier.weight(1f), onClick = null) {
                 BigValue("${activity.batteryPercent}%", activity.accent)
@@ -123,11 +130,19 @@ fun DynamicIslandExpandedCard(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).height(5.dp).clip(CircleShape),
                     )
                 }
-                Row(Modifier.fillMaxWidth()) { Pill("Apri", activity.accent, onOpen) }
+                if (actions.isEmpty()) Row(Modifier.fillMaxWidth()) { Pill("Apri", activity.accent, onOpen) }
+                else ActionRow(actions, activity.accent, onAction)
             }
         }
     }
 }
+
+/** I comandi dell'app stessa: "Pausa", "Aggiungi 1 min". Per aprirla basta toccare la scheda. */
+@Composable
+private fun ActionRow(actions: List<LiveAction>, accent: Color, onAction: (LiveAction) -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (action in actions) Pill(action.title, accent) { onAction(action) }
+    }
 
 @Composable
 private fun Header(

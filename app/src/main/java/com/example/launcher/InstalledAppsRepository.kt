@@ -36,6 +36,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +91,13 @@ class InstalledAppsRepository(context: Context) {
             busy.value = true
             current.job = CoroutineScope(Dispatchers.IO).launch {
                 refresh(current, null)
+                // Subito dopo un riavvio il sistema puo non rispondere ancora: una home vuota non e accettabile.
+                var wait = 1_000L
+                while (entries.value.isEmpty()) {
+                    delay(wait)
+                    wait = (wait * 2).coerceAtMost(60_000L)
+                    refresh(current, null)
+                }
                 for (change in current.events) refresh(current, change)
             }
             true
@@ -134,8 +142,10 @@ class InstalledAppsRepository(context: Context) {
         override fun onPackageRemoved(pkg: String, user: UserHandle) = send(user, arrayOf(pkg), true)
         override fun onPackagesAvailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
             send(user, pkgs)
-        override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) =
-            send(user, pkgs, true)
+        override fun onPackagesUnavailable(pkgs: Array<out String>, user: UserHandle, replacing: Boolean) {
+            // Durante un aggiornamento l'app torna subito: toglierla farebbe sparire l'icona.
+            if (!replacing) send(user, pkgs, true)
+        }
         override fun onPackagesSuspended(pkgs: Array<out String>, user: UserHandle) = send(user, pkgs, true)
         override fun onPackagesUnsuspended(pkgs: Array<out String>, user: UserHandle) = send(user, pkgs)
 

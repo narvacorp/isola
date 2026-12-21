@@ -73,6 +73,10 @@ fun NewsFeed(
                     .clickable(enabled = news.failed) { onSelectTopic(news.topic) }.padding(vertical = 14.dp),
             )
         }
+        if (news.failed && news.items.isNotEmpty()) Text(
+            "Titoli non aggiornati. Tocca per riprovare.", color = glass.subContent, fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onSelectTopic(news.topic) }.padding(vertical = 14.dp),
+        )
         news.items.forEachIndexed { index, item -> NewsCard(item, lead = index == 0) { onOpen(item) } }
     }
 }
