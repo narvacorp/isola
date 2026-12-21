@@ -70,6 +70,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -209,6 +216,10 @@ private fun IsolaLauncherRoot(
     val scope = rememberCoroutineScope()
     val glass = IsolaTheme.glass
 
+    LaunchedEffect(state.prefsLoaded) {
+        if (state.prefsLoaded) pagerState.scrollToPage(homePageIndex)
+    }
+
     LaunchedEffect(activePages.size) {
         if (pagerState.currentPage >= activePages.size) {
             pagerState.scrollToPage(homePageIndex)
@@ -292,6 +303,25 @@ private fun IsolaLauncherRoot(
             )
         }
 
+        // Google non concede Discover dentro i launcher esterni: oltre la prima pagina si apre la sua app.
+        val pullLimit = with(LocalDensity.current) { 90.dp.toPx() }
+        val firstIsGoogle by rememberUpdatedState(activePages.firstOrNull() == LauncherPage.GOOGLE)
+        val discoverPull = remember(pagerState, pullLimit) {
+            object : NestedScrollConnection {
+                var pulled = 0f
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    val atEdge = firstIsGoogle && pagerState.currentPage == 0 && consumed.x == 0f
+                    if (source == NestedScrollSource.UserInput && atEdge && available.x > 0f) pulled += available.x
+                    return Offset.Zero
+                }
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    val open = pulled > pullLimit
+                    pulled = 0f
+                    if (open) viewModel.openGoogleDiscover()
+                    return Velocity.Zero
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -299,9 +329,11 @@ private fun IsolaLauncherRoot(
         ) {
             HorizontalPager(
                 state = pagerState,
+                key = { activePages[it] },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .nestedScroll(discoverPull),
             ) { pageIndex ->
                 when (activePages.getOrNull(pageIndex) ?: LauncherPage.HOME) {
                     LauncherPage.GOOGLE -> GoogleFeedPage(

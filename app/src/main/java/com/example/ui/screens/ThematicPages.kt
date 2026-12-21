@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.launcher.AppCategory
 import com.example.launcher.AppEntry
+import com.example.launcher.badgeKey
 import com.example.launcher.apps.byUsage
 import com.example.launcher.LauncherUiState
 import com.example.ui.components.AppIconTile
@@ -519,7 +520,7 @@ private fun InstalledAppsStrip(
                     iconCornerPercent = iconCornerPercent,
                     showLabel = true,
                     isEditMode = false,
-                    badgeCount = badges[app.packageName] ?: 0,
+                    badgeCount = badges[badgeKey(app.packageName, app.userSerial)] ?: 0,
                     onClick = { bounds -> onLaunchApp(app, bounds) },
                     onLongClick = { onOpenAppMenu(app) },
                     modifier = Modifier.width(68.dp),

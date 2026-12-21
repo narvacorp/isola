@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.launcher.IslandActivity
 import com.example.launcher.IslandType
+import com.example.launcher.ReplyRecipient
 import com.example.launcher.live.NowPlaying
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.SignalRed
@@ -79,7 +80,7 @@ fun DynamicIslandExpandedCard(
     onSkipNext: () -> Unit,
     onSkipPrev: () -> Unit,
     onSeekMusic: (Long) -> Unit,
-    onReply: (String) -> Unit,
+    onReply: (ReplyRecipient, String) -> Unit,
     onAnswerCall: () -> Unit,
     onEndCall: () -> Unit,
     onOpen: () -> Unit,
@@ -201,11 +202,12 @@ private fun CallCard(activity: IslandActivity, onAnswer: () -> Unit, onEnd: () -
 }
 
 @Composable
-private fun MessageCard(activity: IslandActivity, onReply: (String) -> Unit, onOpen: () -> Unit) {
-    var text by remember(activity.id) { mutableStateOf("") }
+private fun MessageCard(activity: IslandActivity, onReply: (ReplyRecipient, String) -> Unit, onOpen: () -> Unit) {
+    val recipient = activity.notification?.replyRecipient
+    var text by remember(activity.id, recipient) { mutableStateOf("") }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Header(activity, onClick = onOpen)
-        if (!activity.canReply) {
+        if (recipient == null) {
             Row(Modifier.fillMaxWidth()) { Pill("Apri", activity.accent, onOpen) }
             return@Column
         }
@@ -227,14 +229,14 @@ private fun MessageCard(activity: IslandActivity, onReply: (String) -> Unit, onO
                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                 cursorBrush = SolidColor(activity.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) onReply(text.trim()) }),
+                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) onReply(recipient, text.trim()) }),
                 modifier = Modifier.weight(1f).testTag("island_reply_input"),
                 decorationBox = { field ->
                     if (text.isEmpty()) Text("Rispondi…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
                     field()
                 },
             )
-            IconButton(onClick = { onReply(text.trim()) }, enabled = text.isNotBlank()) {
+            IconButton(onClick = { onReply(recipient, text.trim()) }, enabled = text.isNotBlank()) {
                 Icon(
                     Icons.AutoMirrored.Rounded.Send, "Invia", modifier = Modifier.size(20.dp),
                     tint = activity.accent.copy(alpha = if (text.isBlank()) 0.35f else 1f),

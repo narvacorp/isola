@@ -8,6 +8,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.draw.shadow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -57,6 +61,7 @@ import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.launcher.AppEntry
+import com.example.launcher.badgeKey
 import com.example.launcher.WallpaperPreset
 import com.example.launcher.apps.DOCK_SLOTS
 import com.example.ui.theme.IsolaTheme
@@ -176,20 +181,7 @@ fun AppIconTile(
                     Icon(Icons.Rounded.Work, "Profilo di lavoro", Modifier.size(11.dp), tint = Color.White)
                 }
             }
-            if (badgeCount > 0) {
-                Box(
-                    Modifier.align(Alignment.TopEnd)
-                        .offset(x = 5.dp, y = (-5).dp)
-                        .sizeIn(minWidth = 20.dp, minHeight = 20.dp)
-                        .background(Color(0xFFE5342B), CircleShape)
-                        .semantics { contentDescription = "$badgeCount notifiche" }
-                        .padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(if (badgeCount > 99) "99+" else badgeCount.toString(),
-                        color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold)
-                }
-            }
+            if (badgeCount > 0) CountBadge(badgeCount, Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp))
         }
         if (showLabel) {
             Spacer(Modifier.height(5.dp))
@@ -199,6 +191,36 @@ fun AppIconTile(
         }
     }
 }
+
+/** Contatore delle notifiche: un piccolo rimbalzo quando il numero cambia, poi resta fermo. */
+@Composable
+private fun CountBadge(count: Int, modifier: Modifier) {
+    val scale = remember { Animatable(1f) }
+    val shown = remember { intArrayOf(count) }
+    LaunchedEffect(count) {
+        if (shown[0] == count) return@LaunchedEffect
+        shown[0] = count
+        scale.snapTo(0.6f)
+        scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f))
+    }
+    Box(
+        modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .shadow(5.dp, CircleShape, ambientColor = BadgeRed, spotColor = BadgeRed)
+            .background(Color.White, CircleShape).padding(1.5.dp)
+            .background(BadgeBrush, CircleShape)
+            .sizeIn(minWidth = 19.dp, minHeight = 19.dp).padding(horizontal = 5.dp)
+            .semantics { contentDescription = "$count notifiche" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (count > 99) "99+" else count.toString(), color = Color.White, fontSize = 11.sp, lineHeight = 11.sp,
+            fontWeight = FontWeight.Bold, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+        )
+    }
+}
+
+private val BadgeRed = Color(0xFFE11D48)
+private val BadgeBrush = Brush.linearGradient(listOf(Color(0xFFFF7A59), Color(0xFFF43F5E), BadgeRed))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -305,7 +327,7 @@ fun FloatingGlassDock(
                                 contentAlignment = Alignment.Center) {
                                 if (app != null) {
                                     AppIconTile(app, iconSize, iconCornerPercent, showLabel = false,
-                                        isEditMode = isEditMode, isDragging = dragging, badgeCount = badges[app.packageName] ?: 0,
+                                        isEditMode = isEditMode, isDragging = dragging, badgeCount = badges[badgeKey(app.packageName, app.userSerial)] ?: 0,
                                         onClick = { bounds -> if (isEditMode) onEditSlot(slot) else onLaunchApp(app, bounds) },
                                         onLongClick = { if (isEditMode) onEditSlot(slot) else onOpenAppMenu(app) })
                                 } else if (isEditMode) {

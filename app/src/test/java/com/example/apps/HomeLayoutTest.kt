@@ -1,6 +1,9 @@
 package com.example.apps
 
+import com.example.launcher.LauncherPrefs
+import com.example.launcher.apps.assignDockKey
 import com.example.launcher.apps.refreshHome
+import com.example.launcher.apps.refreshedHome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -106,5 +109,38 @@ class HomeLayoutTest {
             val twice = refresh(once, ranking, dock = setOf("g"), pinned = setOf("z"), hidden = setOf("c"))
             assertEquals("partendo da $current", once, twice)
         }
+    }
+
+    @Test fun aggiornamentoRispettaDisattivazioneERiordinoDuranteLaClassifica() {
+        val previous = keys("abcdefghijkl")
+        val manual = previous.reversed()
+        val stored = LauncherPrefs(homeApps = manual)
+        assertEquals(manual, refreshedHome(stored, all, all.toSet(), true, previous))
+        assertEquals(manual, refreshedHome(stored.copy(homeAuto = false), all.reversed(), all.toSet(), true, previous))
+    }
+
+    @Test fun aggiornamentoUsaVincoliEColonneCorrenti() {
+        val stored = LauncherPrefs(
+            homeApps = keys("abcdefghijkl"), gridColumns = 5,
+            dockPackages = listOf("a"), homePinned = setOf("z"), homeHidden = setOf("b"),
+        )
+        val result = refreshedHome(stored, all, all.toSet(), false, keys("abcdefghijkl")).orEmpty()
+        assertEquals(15, result.size)
+        assertFalse("a" in result)
+        assertFalse("b" in result)
+        assertTrue("z" in result)
+    }
+
+    @Test fun assegnazioneDockScambiaLeAppGiaPresenti() {
+        val current = keys("ABCDE")
+        assertEquals(keys("CBADE"), assignDockKey(current, 2, "A"))
+        assertEquals(keys("ABEDC"), assignDockKey(current, 2, "E"))
+        assertEquals(current, assignDockKey(current, 2, "C"))
+    }
+
+    @Test fun assegnazioneDockSostituisceOAggiunge() {
+        assertEquals(keys("ABXDE"), assignDockKey(keys("ABCDE"), 2, "X"))
+        assertEquals(keys("BCA"), assignDockKey(keys("ABC"), 4, "A"))
+        assertEquals(keys("ABCX"), assignDockKey(keys("ABC"), 4, "X"))
     }
 }

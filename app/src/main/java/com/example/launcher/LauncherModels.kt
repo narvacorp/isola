@@ -28,6 +28,8 @@ enum class AppCategory(val label: String, val accent: Color) {
     OTHER("Altre app", Color(0xFF8EA1C7)),
 }
 
+fun badgeKey(packageName: String, userSerial: Long): String = "$packageName#$userSerial"
+
 @Immutable
 data class AppEntry(
     val packageName: String,
@@ -116,7 +118,7 @@ data class IslandActivity(
     val chronometerBase: Long? = null,
     val countDown: Boolean = false,
 ) {
-    val canReply: Boolean get() = notification?.replyAction != null
+    val canReply: Boolean get() = notification?.replyRecipient != null
 }
 
 enum class IslandType {

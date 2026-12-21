@@ -14,7 +14,7 @@ import com.example.launcher.apps.DOCK_SLOTS
 import com.example.launcher.apps.DefaultDock
 import com.example.launcher.apps.HOME_ROWS
 import com.example.launcher.apps.PhoneUsage
-import com.example.launcher.apps.refreshHome
+import com.example.launcher.apps.assignDockKey
 import com.example.launcher.apps.migrateKeys
 import com.example.launcher.live.City
 import com.example.launcher.live.MediaSessionController
@@ -32,13 +32,14 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -67,6 +68,7 @@ data class LauncherUiState(
     val usageRanking: List<String> = emptyList(),
     val badges: Map<String, Int> = emptyMap(),
     val prefs: LauncherPrefs = LauncherPrefs(),
+    val prefsLoaded: Boolean = false,
     val battery: BatteryTelemetry = BatteryTelemetry(),
     val torchOn: Boolean = false,
     val networkLabel: String = "",
@@ -95,7 +97,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val appsRepo = InstalledAppsRepository(application)
     private val usage = AppUsage(application)
     private val shortcuts = AppShortcuts(application)
-    private val prefsRepo = LauncherPreferencesRepository(application)
+    private val prefsRepo = LauncherPreferencesRepository(application) { showFeedback("Preferenze non salvate") }
     private val hardware = DeviceHardwareController(application)
     private val media = MediaSessionController(application)
     private val weatherRepo = WeatherRepository(application)
@@ -136,7 +138,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var cityJob: Job? = null
     private var weatherJob: Job? = null
 
-    private val activitiesFlow: Flow<List<IslandActivity>> = combine(
+    private val activitiesFlow = combine(
         combine(LiveNotifications.items, _fresh, ::Pair),
         media.nowPlaying,
         _batteryFlash,
@@ -144,14 +146,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _promoted,
     ) { (items, fresh), playing, battery, dismissed, promoted ->
         buildIslandActivities(items, fresh, playing, battery, dismissed, promoted)
-    }
+    }.distinctUntilChanged().onEach { activities ->
+        if (activities.isEmpty()) _isIslandExpanded.value = false
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val content = combine(
-        combine(appsRepo.loading, appsRepo.apps, combine(phoneRanking, usage.ranking) { phone, own -> (phone + own).distinct() }, LiveNotifications.counts, _prefs) {
-                loading, apps, ranking, badges, prefs ->
+        combine(appsRepo.loading, appsRepo.apps, combine(phoneRanking, usage.ranking) { phone, own -> (phone + own).distinct() }, LiveNotifications.counts, combine(_prefs, _prefsLoaded, ::Pair)) {
+                loading, apps, ranking, badges, (prefs, loaded) ->
             LauncherUiState(
                 isLoadingApps = loading && apps.isEmpty(), apps = apps, usageRanking = ranking,
-                badges = badges, prefs = prefs,
+                badges = badges, prefs = if (loaded) _prefs.value else prefs, prefsLoaded = loaded,
             )
         },
         combine(hardware.battery, hardware.torchOn, hardware.networkLabel, hardware.volumeFraction, _weather) {
@@ -267,17 +271,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Con un elenco ancora parziale la barra verrebbe riempita con app a caso.
         appsRepo.loading.first { !it }
         val apps = appsRepo.apps.first { it.isNotEmpty() }
-        val prefs = _prefs.value
-        val dock = prefs.dockPackages
-        val dockKeys = if (dock == null) {
-            withContext(Dispatchers.IO) { DefaultDock(getApplication()).resolveDefaultDock(apps) }
-        } else migrateKeys(dock, apps)
-        if (dockKeys != dock) prefsRepo.setDockPackages(dockKeys)
-        prefs.homeApps?.let { home ->
-            val keys = migrateKeys(home, apps)
-            if (keys != home) prefsRepo.setHomeApps(keys)
+        while (!seeded.value) {
+            val prefs = _prefs.value
+            val dock = prefs.dockPackages
+            val dockKeys = if (dock == null) {
+                withContext(Dispatchers.IO) { DefaultDock(getApplication()).resolveDefaultDock(apps) }
+            } else migrateKeys(dock, apps)
+            if (dockKeys != dock && !prefsRepo.setDockPackages(dockKeys)) {
+                delay(5_000L)
+                continue
+            }
+            val home = prefs.homeApps
+            if (home != null) {
+                val keys = migrateKeys(home, apps)
+                if (keys != home && !prefsRepo.setHomeApps(keys)) {
+                    delay(5_000L)
+                    continue
+                }
+            }
+            seeded.value = true
         }
-        seeded.value = true
     }
 
     private var homeJob: Job? = null
@@ -287,36 +300,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun refreshHomeApps(force: Boolean = false, fromScratch: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
         if (!force && homeRefreshedAt != 0L && now - homeRefreshedAt < 12 * 60 * 60 * 1000L) return
-        homeRefreshedAt = now
         homeJob?.cancel()
         homeJob = viewModelScope.launch {
             seeded.first { it }
             appsRepo.loading.first { !it }
-            val prefs = prefsRepo.preferencesFlow.first()
+            val previousHome = _prefs.value.homeApps
             val apps = appsRepo.apps.value
             val byPhone = withContext(Dispatchers.IO) { phoneUsage.ranking(apps) }
             phoneRanking.value = byPhone
-            if (!prefs.homeAuto && prefs.homeApps != null) return@launch
             val fallback = usage.ranking.value + COMMON_APPS.mapNotNull { pkg ->
                 apps.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.uniqueKey
             }
-            val keys = refreshHome(
-                current = if (fromScratch) emptyList() else prefs.homeApps.orEmpty(),
+            if (prefsRepo.refreshHomeApps(
                 ranking = byPhone + fallback,
                 available = apps.mapTo(mutableSetOf()) { it.uniqueKey },
-                dock = prefs.dockPackages.orEmpty().toSet(),
-                pinned = prefs.homePinned,
-                hidden = prefs.homeHidden,
-                capacity = HOME_ROWS * prefs.gridColumns,
-            )
-            if (keys != prefs.homeApps) prefsRepo.setHomeApps(keys)
+                fromScratch = fromScratch,
+                previousHome = previousHome,
+            )) homeRefreshedAt = now
         }
     }
 
     fun setHomeAuto(enabled: Boolean) {
         viewModelScope.launch {
-            prefsRepo.setHomeAuto(enabled)
-            if (enabled) refreshHomeApps(force = true)
+            if (prefsRepo.setHomeAuto(enabled) && enabled) refreshHomeApps(force = true)
         }
     }
 
@@ -384,7 +390,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // ---- Dynamic Island ----
 
     fun toggleIslandExpanded() {
-        if (uiState.value.activities.isEmpty()) {
+        if (activitiesFlow.value.isEmpty()) {
             flashBattery(hardware.battery.value)
             _isIslandExpanded.value = true
         } else {
@@ -402,6 +408,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun promoteActivity(id: String) {
+        if (activitiesFlow.value.none { it.id == id }) return
         _promoted.value = id
         _isIslandExpanded.value = true
     }
@@ -434,14 +441,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _isIslandExpanded.value = false
     }
 
-    fun replyToMessage(activityId: String, text: String) {
-        val item = uiState.value.activities.firstOrNull { it.id == activityId }?.notification ?: return
-        if (LiveNotifications.reply(getApplication(), item, text)) {
+    fun replyToMessage(recipient: ReplyRecipient, text: String) {
+        val item = LiveNotifications.items.value.firstOrNull { it.key == recipient.key && it.replyRecipient == recipient }
+        if (item == null) {
+            showFeedback("Risposta non inviata: destinatario cambiato o non disponibile")
+            return
+        }
+        if (LiveNotifications.reply(getApplication(), recipient, text)) {
             showFeedback("Risposta passata a ${item.appLabel}")
             _isIslandExpanded.value = false
             _fresh.update { it - item.key }
         } else {
-            showFeedback("Risposta non inviata: apri ${item.appLabel}")
+            showFeedback("Risposta non inviata: destinatario cambiato o non disponibile")
         }
     }
 
@@ -461,7 +472,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (activity.type == IslandType.MUSIC) return openPlayer()
         if (LiveNotifications.send(getApplication(), activity.notification?.contentIntent)) return
         val pkg = activity.packageName ?: return
-        if (!appsRepo.launchByPackage(pkg)) showFeedback("Impossibile aprire ${activity.badgeText}")
+        val notification = activity.notification
+        val opened = if (notification != null) {
+            notification.user?.let { appsRepo.launchByPackage(pkg, it) } == true
+        } else appsRepo.launchByPackage(pkg)
+        if (!opened) showFeedback("Impossibile aprire ${activity.badgeText}")
     }
 
     /** Timer vero, affidato all'app Orologio: suona anche se la home viene chiusa. */
@@ -614,11 +629,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val key = app.uniqueKey
         val adding = key !in current
         viewModelScope.launch {
-            prefsRepo.setHomeChoice(key, adding)
+            if (!prefsRepo.setHomeChoice(key, adding)) return@launch
             if (_prefs.value.homeAuto) refreshHomeApps(force = true)
-            else prefsRepo.setHomeApps(if (adding) (current + key).takeLast(HOME_ROWS * _prefs.value.gridColumns) else current - key)
+            else if (!prefsRepo.setHomeApps(if (adding) (current + key).takeLast(HOME_ROWS * _prefs.value.gridColumns) else current - key)) return@launch
+            showFeedback(if (adding) "${app.label} aggiunta alla home" else "${app.label} tolta dalla home")
         }
-        showFeedback(if (adding) "${app.label} aggiunta alla home" else "${app.label} tolta dalla home")
     }
 
     fun toggleDockApp(app: AppEntry) {
@@ -638,7 +653,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val to = list.indexOf(toKey)
         if (from < 0 || to < 0 || from == to) return
         list.add(to, list.removeAt(from))
-        _prefs.update { it.copy(homeApps = list) }
         viewModelScope.launch { prefsRepo.setHomeApps(list) }
     }
 
@@ -646,21 +660,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val list = _prefs.value.dockPackages.orEmpty().toMutableList()
         if (fromSlot == toSlot || fromSlot !in list.indices || toSlot !in list.indices) return
         list.add(toSlot, list.removeAt(fromSlot))
-        _prefs.update { it.copy(dockPackages = list) }
         viewModelScope.launch { prefsRepo.setDockPackages(list) }
     }
 
     fun assignDockSlot(slotIndex: Int, key: String) {
-        val list = _prefs.value.dockPackages.orEmpty().filter { it != key }.toMutableList()
-        if (slotIndex in list.indices) list[slotIndex] = key else list.add(key)
+        val list = assignDockKey(_prefs.value.dockPackages.orEmpty(), slotIndex, key)
         _editingDockSlot.value = null
-        saveDock(list.take(DOCK_SLOTS))
+        saveDock(list)
     }
 
     private fun saveDock(keys: List<String>) {
         viewModelScope.launch {
-            prefsRepo.setDockPackages(keys)
-            refreshHomeApps(force = true)
+            if (prefsRepo.setDockPackages(keys)) refreshHomeApps(force = true)
         }
     }
 
@@ -829,7 +840,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setGridColumns(columns: Int) {
-        viewModelScope.launch { prefsRepo.setGridColumns(columns); refreshHomeApps(force = true) }
+        viewModelScope.launch { if (prefsRepo.setGridColumns(columns)) refreshHomeApps(force = true) }
     }
 
     fun setShowLabels(show: Boolean) {
@@ -871,7 +882,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun toggleThematicPage(page: ThematicPage, enabled: Boolean) {
         val next = _prefs.value.enabledThematicPages.toMutableSet()
         if (enabled) next.add(page) else next.remove(page)
-        _prefs.value = _prefs.value.copy(enabledThematicPages = next)
         viewModelScope.launch { prefsRepo.setEnabledThematicPages(next) }
     }
 
@@ -911,10 +921,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 kind = kind,
                 size = size,
             )
-            when (target) {
+            val saved = when (target) {
                 WidgetBoardTarget.HOME -> prefsRepo.setHomeWidgets(_prefs.value.homeWidgets + newItem)
                 WidgetBoardTarget.HUB -> prefsRepo.setHubWidgets(_prefs.value.hubWidgets + newItem)
             }
+            if (!saved) return@launch
             _widgetPickerTarget.value = null
             showFeedback("Widget aggiunto")
         }

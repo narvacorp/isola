@@ -13,6 +13,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.UserHandle
+import android.os.UserManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.Ranking
@@ -45,9 +47,32 @@ data class LiveNotification(
     val chronometerBase: Long? = null,
     val countDown: Boolean = false,
     val isNew: Boolean = false,
+    val user: UserHandle? = null,
+    val userSerial: Long = -1L,
+    val conversationId: String? = null,
+    val conversationTitle: String = "",
 ) {
     enum class Kind { CALL_INCOMING, CALL_ONGOING, MESSAGE, PROGRESS, NAVIGATION, TIMER, ALERT }
+
+    val replyRecipient: ReplyRecipient?
+        get() {
+            val action = replyAction ?: return null
+            val input = action.freeInput() ?: return null
+            val target = action.actionIntent ?: return null
+            return ReplyRecipient(key, conversationId, conversationTitle, title, target,
+                action.title.toString(), input.resultKey)
+        }
 }
+
+data class ReplyRecipient(
+    val key: String,
+    val conversationId: String?,
+    val conversationTitle: String,
+    val title: String,
+    val target: PendingIntent,
+    val actionTitle: String,
+    val inputKey: String,
+)
 
 internal data class NotificationFacts(
     val category: String?,
@@ -97,8 +122,11 @@ internal fun mergeNotification(
         previous.title != incoming.title || previous.text != incoming.text),
 )
 
-internal fun recentNotifications(items: Collection<LiveNotification>): List<LiveNotification> =
-    items.sortedWith(compareByDescending<LiveNotification> { it.postTime }.thenBy { it.key }).take(12)
+internal fun recentNotifications(items: Collection<LiveNotification>): List<LiveNotification> {
+    val sorted = items.sortedWith(compareByDescending<LiveNotification> { it.postTime }.thenBy { it.key })
+    val (ordinary, persistent) = sorted.partition { it.kind == Kind.MESSAGE || it.kind == Kind.ALERT }
+    return persistent + ordinary.take(12)
+}
 
 private fun Notification.Action.freeInput(): RemoteInput? {
     val target = actionIntent ?: return null
@@ -122,7 +150,7 @@ object LiveNotifications {
         if (connect) service = owner
         if (service !== owner) return
         keys = all.mapTo(mutableSetOf()) { it.key }
-        badges.value = all.groupingBy { it.packageName }.eachCount()
+        badges.value = all.groupingBy { badgeKey(it.packageName, it.userSerial) }.eachCount()
         latest.value = recentNotifications(all)
         online.value = true
     }
@@ -144,8 +172,12 @@ object LiveNotifications {
         return runCatching { owner.cancelNotification(key) }.isSuccess
     }
 
-    fun reply(context: Context, item: LiveNotification, text: String): Boolean {
+    @Synchronized
+    fun reply(context: Context, recipient: ReplyRecipient, text: String): Boolean {
         if (text.isBlank()) return false
+        if (latest.value.none { it.key == recipient.key && it.replyRecipient == recipient }) return false
+        val item = service?.currentReply(recipient.key) ?: return false
+        if (item.replyRecipient != recipient) return false
         val action = item.replyAction ?: return false
         val input = action.freeInput() ?: return false
         val target = action.actionIntent ?: return false
@@ -223,6 +255,14 @@ class IsolaNotificationListener : NotificationListenerService() {
         // Il flag vale solo per lo snapshot che annuncia la modifica.
         active.replaceAll { _, item -> if (item.isNew) item.copy(isNew = false) else item }
     }
+
+    internal fun currentReply(key: String): LiveNotification? = runCatching {
+        // Il sistema puo aver gia sostituito la notifica prima del callback.
+        val sbn = getActiveNotifications(arrayOf(key))?.firstOrNull { it.key == key } ?: return@runCatching null
+        val ranking = currentRanking
+        if (sbn.notification.visibility == Notification.VISIBILITY_SECRET || !ranking.allows(key, Kind.MESSAGE)) return@runCatching null
+        readItem(sbn, Kind.MESSAGE, ranking)
+    }.getOrNull()
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
         if (listening && accept(sbn, rankingMap)) publish()
@@ -309,14 +349,14 @@ class IsolaNotificationListener : NotificationListenerService() {
         } else lastProgress.remove(key)
 
         pending.remove(key)?.let { handler.removeCallbacks(it) }
-        val item = runCatching { readItem(sbn, kind) }.getOrNull() ?: return remove(key)
+        val item = runCatching { readItem(sbn, kind, ranking) }.getOrNull() ?: return remove(key)
         if (kind == Kind.PROGRESS) lastProgress[key] = SystemClock.uptimeMillis()
         active[key] = mergeNotification(active[key], item, seed)
         return true
     }
 
     @Suppress("DEPRECATION")
-    private fun readItem(sbn: StatusBarNotification, kind: Kind): LiveNotification {
+    private fun readItem(sbn: StatusBarNotification, kind: Kind, ranking: RankingMap): LiveNotification {
         val n = sbn.notification
         val extras = n.extras
         val pkg = sbn.packageName
@@ -333,6 +373,11 @@ class IsolaNotificationListener : NotificationListenerService() {
         fun text(key: String) = extras.getCharSequence(key)?.toString()?.trim().orEmpty()
         fun action(key: String): PendingIntent? =
             if (kind == Kind.CALL_INCOMING || kind == Kind.CALL_ONGOING) extras.getParcelable(key) else null
+        val shortcutId = if (Build.VERSION.SDK_INT >= 26) n.shortcutId else null
+        val conversationId = shortcutId ?: if (Build.VERSION.SDK_INT >= 30) {
+            val rank = Ranking()
+            if (ranking.getRanking(sbn.key, rank)) rank.conversationShortcutInfo?.id else null
+        } else null
         return LiveNotification(
             key = sbn.key, packageName = pkg, appLabel = label,
             title = text(Notification.EXTRA_TITLE),
@@ -348,6 +393,10 @@ class IsolaNotificationListener : NotificationListenerService() {
             hangUpAction = action(Notification.EXTRA_HANG_UP_INTENT),
             chronometerBase = base,
             countDown = extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN),
+            user = sbn.user,
+            userSerial = runCatching { getSystemService(UserManager::class.java)?.getSerialNumberForUser(sbn.user) }.getOrNull() ?: -1L,
+            conversationId = conversationId,
+            conversationTitle = text(Notification.EXTRA_CONVERSATION_TITLE),
         )
     }
 

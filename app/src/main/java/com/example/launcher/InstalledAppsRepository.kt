@@ -276,17 +276,22 @@ class InstalledAppsRepository(context: Context) {
         return launch(ComponentName(app.packageName, app.activityName), user, app.uniqueKey, sourceBounds, options)
     }
 
-    fun launchByPackage(pkg: String): Boolean {
+    fun launchByPackage(pkg: String, user: UserHandle = primary): Boolean {
         if (pkg.isBlank() || pkg == context.packageName) return false
         val component = try {
-            val candidates = launcher.getActivityList(pkg, primary)
-            val preferred = context.packageManager.getLaunchIntentForPackage(pkg)?.component
+            val candidates = launcher.getActivityList(pkg, user)
+            val preferred = if (user == primary) context.packageManager.getLaunchIntentForPackage(pkg)?.component else null
             (candidates.find { it.componentName == preferred } ?: candidates.firstOrNull())
                 ?.componentName ?: return false
         } catch (_: RuntimeException) {
             return false
         }
-        return launch(component, primary, component.flattenToString(), null, null)
+        val key = component.flattenToString() + if (user != primary) {
+            val serial = runCatching { users.getSerialNumberForUser(user) }.getOrDefault(-1L)
+            if (serial < 0) return false
+            "#$serial"
+        } else ""
+        return launch(component, user, key, null, null)
     }
 
     private fun launch(
