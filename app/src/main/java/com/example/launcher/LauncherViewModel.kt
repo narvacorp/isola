@@ -10,7 +10,11 @@ import com.example.launcher.LiveNotification.Kind
 import com.example.launcher.apps.AppShortcut
 import com.example.launcher.apps.AppShortcuts
 import com.example.launcher.apps.AppUsage
+import com.example.launcher.apps.DOCK_SLOTS
 import com.example.launcher.apps.DefaultDock
+import com.example.launcher.apps.HOME_ROWS
+import com.example.launcher.apps.PhoneUsage
+import com.example.launcher.apps.refreshHome
 import com.example.launcher.apps.migrateKeys
 import com.example.launcher.live.City
 import com.example.launcher.live.MediaSessionController
@@ -64,6 +68,7 @@ data class LauncherUiState(
     val networkLabel: String = "",
     val volumeFraction: Float = 0f,
     val notifAccessGranted: Boolean = false,
+    val usageAccessGranted: Boolean = false,
     val isDefaultLauncher: Boolean = false,
     val activities: List<IslandActivity> = emptyList(),
     val isIslandExpanded: Boolean = false,
@@ -93,6 +98,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _prefsLoaded = MutableStateFlow(false)
     private val _weather = MutableStateFlow<Weather?>(null)
     private val _notifAccessGranted = MutableStateFlow(IsolaNotificationListener.isAccessEnabled(application))
+    private val phoneUsage = PhoneUsage(application)
+    private val _usageAccessGranted = MutableStateFlow(phoneUsage.isGranted())
     private val _isDefaultLauncher = MutableStateFlow(hardware.isDefaultLauncher())
 
     private val _isIslandExpanded = MutableStateFlow(false)
@@ -111,6 +118,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _dismissed = MutableStateFlow<Set<String>>(emptySet())
     private val _promoted = MutableStateFlow<String?>(null)
     private val _batteryFlash = MutableStateFlow<IslandActivity?>(null)
+    private val seeded = MutableStateFlow(false)
     private var batteryJob: Job? = null
     private var menuJob: Job? = null
     private var cityJob: Job? = null
@@ -141,11 +149,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 volumeFraction = volume, weather = weather,
             )
         },
-        combine(activitiesFlow, _isIslandExpanded, media.nowPlaying, _notifAccessGranted, _isDefaultLauncher) {
-                activities, expanded, playing, access, default ->
+        combine(activitiesFlow, _isIslandExpanded, media.nowPlaying,
+            combine(_notifAccessGranted, _usageAccessGranted, ::Pair), _isDefaultLauncher) {
+                activities, expanded, playing, (access, usageAccess), default ->
             LauncherUiState(
                 activities = activities, isIslandExpanded = expanded && activities.isNotEmpty(),
-                nowPlaying = playing, notifAccessGranted = access, isDefaultLauncher = default,
+                nowPlaying = playing, notifAccessGranted = access, usageAccessGranted = usageAccess,
+                isDefaultLauncher = default,
             )
         },
     ) { base, device, live ->
@@ -153,7 +163,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             battery = device.battery, torchOn = device.torchOn, networkLabel = device.networkLabel,
             volumeFraction = device.volumeFraction, weather = device.weather,
             activities = live.activities, isIslandExpanded = live.isIslandExpanded, nowPlaying = live.nowPlaying,
-            notifAccessGranted = live.notifAccessGranted, isDefaultLauncher = live.isDefaultLauncher,
+            notifAccessGranted = live.notifAccessGranted, usageAccessGranted = live.usageAccessGranted,
+            isDefaultLauncher = live.isDefaultLauncher,
         )
     }
 
@@ -200,6 +211,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         media.start()
         _notifAccessGranted.value = IsolaNotificationListener.isAccessEnabled(getApplication())
         _isDefaultLauncher.value = hardware.isDefaultLauncher()
+        val usageGranted = phoneUsage.isGranted()
+        val justGranted = usageGranted && !_usageAccessGranted.value
+        _usageAccessGranted.value = usageGranted
+        refreshHomeApps(force = justGranted)
         refreshWeather()
     }
 
@@ -238,10 +253,53 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             withContext(Dispatchers.IO) { DefaultDock(getApplication()).resolveDefaultDock(apps) }
         } else migrateKeys(dock, apps)
         if (dockKeys != dock) prefsRepo.setDockPackages(dockKeys)
-        val home = prefs.homeApps
-        val homeKeys = if (home == null) defaultHomeApps(apps, dockKeys.toSet()) else migrateKeys(home, apps)
-        if (homeKeys != home) prefsRepo.setHomeApps(homeKeys)
+        prefs.homeApps?.let { home ->
+            val keys = migrateKeys(home, apps)
+            if (keys != home) prefsRepo.setHomeApps(keys)
+        }
+        seeded.value = true
     }
+
+    private var homeJob: Job? = null
+    private var homeRefreshedAt = 0L
+
+    /** Al massimo ogni 12 ore, salvo cambi espliciti: la memoria visiva conta piu della classifica del momento. */
+    private fun refreshHomeApps(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && homeRefreshedAt != 0L && now - homeRefreshedAt < 12 * 60 * 60 * 1000L) return
+        homeRefreshedAt = now
+        homeJob?.cancel()
+        homeJob = viewModelScope.launch {
+            seeded.first { it }
+            appsRepo.loading.first { !it }
+            val prefs = prefsRepo.preferencesFlow.first()
+            if (!prefs.homeAuto && prefs.homeApps != null) return@launch
+            val apps = appsRepo.apps.value
+            val byPhone = withContext(Dispatchers.IO) { phoneUsage.ranking(apps) }
+            val fallback = usage.ranking.value + COMMON_APPS.mapNotNull { pkg ->
+                apps.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.uniqueKey
+            }
+            val keys = refreshHome(
+                current = prefs.homeApps.orEmpty(),
+                ranking = byPhone + fallback,
+                available = apps.mapTo(mutableSetOf()) { it.uniqueKey },
+                dock = prefs.dockPackages.orEmpty().toSet(),
+                pinned = prefs.homePinned,
+                hidden = prefs.homeHidden,
+                capacity = HOME_ROWS * prefs.gridColumns,
+            )
+            if (keys != prefs.homeApps) prefsRepo.setHomeApps(keys)
+        }
+    }
+
+    fun setHomeAuto(enabled: Boolean) {
+        viewModelScope.launch {
+            prefsRepo.setHomeAuto(enabled)
+            if (enabled) refreshHomeApps(force = true)
+        }
+    }
+
+    fun openUsageAccessSettings() = openSystemScreen(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
 
     private suspend fun observeArrivals() {
         var known: Set<String>? = null
@@ -503,7 +561,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val current = _prefs.value.homeApps.orEmpty()
         val key = app.uniqueKey
         val adding = key !in current
-        viewModelScope.launch { prefsRepo.setHomeApps(if (adding) current + key else current - key) }
+        viewModelScope.launch {
+            prefsRepo.setHomeChoice(key, adding)
+            if (_prefs.value.homeAuto) refreshHomeApps(force = true)
+            else prefsRepo.setHomeApps(if (adding) (current + key).takeLast(HOME_ROWS * _prefs.value.gridColumns) else current - key)
+        }
         showFeedback(if (adding) "${app.label} aggiunta alla home" else "${app.label} tolta dalla home")
     }
 
@@ -513,7 +575,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val key = app.uniqueKey
         when {
             key in current -> viewModelScope.launch { prefsRepo.setDockPackages(current - key) }
-            current.size >= 4 -> showFeedback("Dock pieno: togli prima un'app")
+            current.size >= DOCK_SLOTS -> showFeedback("Dock pieno: togli prima un'app")
             else -> viewModelScope.launch { prefsRepo.setDockPackages(current + key) }
         }
     }
@@ -540,7 +602,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val list = _prefs.value.dockPackages.orEmpty().filter { it != key }.toMutableList()
         if (slotIndex in list.indices) list[slotIndex] = key else list.add(key)
         _editingDockSlot.value = null
-        viewModelScope.launch { prefsRepo.setDockPackages(list.take(4)) }
+        viewModelScope.launch { prefsRepo.setDockPackages(list.take(DOCK_SLOTS)) }
     }
 
     // ---- Google Section Actions (Pixel / Motorola style) ----
@@ -705,7 +767,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setGridColumns(columns: Int) {
-        viewModelScope.launch { prefsRepo.setGridColumns(columns) }
+        viewModelScope.launch { prefsRepo.setGridColumns(columns); refreshHomeApps(force = true) }
     }
 
     fun setShowLabels(show: Boolean) {
@@ -753,10 +815,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setSystemStatusBar(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setSystemStatusBar(enabled) }
-    }
-
-    fun setShowSuggestions(enabled: Boolean) {
-        viewModelScope.launch { prefsRepo.setShowSuggestions(enabled) }
     }
 
     fun setWallpaperAccent(enabled: Boolean) {
@@ -855,5 +913,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private companion object {
         const val FRESH_MS = 7_000L
+        val COMMON_APPS = listOf(
+            "com.google.android.apps.maps", "com.google.android.calendar", "com.google.android.gm",
+            "com.google.android.apps.photos", "com.google.android.youtube", "com.spotify.music",
+            "org.telegram.messenger", "com.google.android.apps.docs", "com.google.android.deskclock",
+            "com.android.vending", "com.android.settings",
+        )
     }
 }

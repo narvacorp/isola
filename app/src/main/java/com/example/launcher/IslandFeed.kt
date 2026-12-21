@@ -59,16 +59,3 @@ private fun LiveNotification.toIsland(): IslandActivity {
         chronometerBase = chronometerBase, countDown = countDown,
     )
 }
-
-/** Prima home: poche app riconoscibili, al massimo tre righe. Il resto lo sceglie l'utente. */
-internal fun defaultHomeApps(apps: List<AppEntry>, exclude: Set<String>): List<String> {
-    val wanted = listOf(
-        "com.whatsapp", "com.google.android.apps.maps", "com.google.android.calendar", "com.google.android.gm",
-        "com.google.android.apps.photos", "com.google.android.youtube", "com.spotify.music",
-        "org.telegram.messenger", "com.google.android.apps.docs", "com.google.android.deskclock",
-        "com.android.vending", "com.android.settings",
-    )
-    return wanted.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg && !it.isWorkProfile }?.uniqueKey }
-        .filterNot { it in exclude }
-        .take(8)
-}

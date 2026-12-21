@@ -41,16 +41,19 @@ class DefaultDock(private val context: Context) {
         }
         val sms = runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
         choose(null, listOf("messagg", "messages", "messaging", "sms"), sms)
-        val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/"))
-            .addCategory(Intent.CATEGORY_BROWSABLE)
-        choose(resolve(web), listOf("browser", "chrome", "firefox", "brave", "edge"))
         choose(resolve(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)), listOf("camera", "fotocamera"))
+        personal.firstOrNull { it.packageName == "com.whatsapp" }?.let(picked::add)
+        val chrome = personal.firstOrNull { it.packageName == "com.android.chrome" }
+        if (chrome != null) picked.add(chrome) else {
+            val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.org/")).addCategory(Intent.CATEGORY_BROWSABLE)
+            choose(resolve(web), listOf("browser", "firefox", "brave", "edge"))
+        }
 
-        if (picked.size < 4) {
+        if (picked.size < DOCK_SLOTS) {
             val preferred = listOf(AppCategory.COMMUNICATION, AppCategory.PRODUCTIVITY, AppCategory.MEDIA)
             for (app in personal.sortedBy { if (it.category in preferred) 0 else 1 }) {
                 if (picked.none { it.packageName == app.packageName }) picked.add(app)
-                if (picked.size == 4) break
+                if (picked.size == DOCK_SLOTS) break
             }
         }
         return picked.map { it.uniqueKey }

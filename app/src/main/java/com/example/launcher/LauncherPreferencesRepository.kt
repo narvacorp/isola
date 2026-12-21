@@ -30,7 +30,9 @@ class LauncherPreferencesRepository(private val context: Context) {
         val DOCK_BOTTOM_OFFSET_DP = intPreferencesKey("dock_bottom_offset_dp")
         val HOME_APPS = stringPreferencesKey("home_apps")
         val SYSTEM_STATUS_BAR = booleanPreferencesKey("system_status_bar")
-        val SHOW_SUGGESTIONS = booleanPreferencesKey("show_suggestions")
+        val HOME_AUTO = booleanPreferencesKey("home_auto")
+        val HOME_PINNED = stringPreferencesKey("home_pinned")
+        val HOME_HIDDEN = stringPreferencesKey("home_hidden")
         val WALLPAPER_ACCENT = booleanPreferencesKey("wallpaper_accent")
         val WEATHER_CITY = stringPreferencesKey("weather_city")
         val ENABLED_THEMATIC_PAGES = stringPreferencesKey("enabled_thematic_pages")
@@ -62,7 +64,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             dockBottomOffsetDp = (prefs[Keys.DOCK_BOTTOM_OFFSET_DP] ?: 10).coerceIn(0, 120),
             homeApps = prefs[Keys.HOME_APPS]?.split("|")?.filter { it.isNotBlank() },
             systemStatusBar = prefs[Keys.SYSTEM_STATUS_BAR] ?: false,
-            showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: true,
+            homeAuto = prefs[Keys.HOME_AUTO] ?: true,
+            homePinned = prefs[Keys.HOME_PINNED].orEmpty().split("|").filter { it.isNotBlank() }.toSet(),
+            homeHidden = prefs[Keys.HOME_HIDDEN].orEmpty().split("|").filter { it.isNotBlank() }.toSet(),
             wallpaperAccent = prefs[Keys.WALLPAPER_ACCENT] ?: true,
             weatherCity = prefs[Keys.WEATHER_CITY]?.let(::decodeCity),
             enabledThematicPages = prefs[Keys.ENABLED_THEMATIC_PAGES]?.let { raw ->
@@ -116,7 +120,7 @@ class LauncherPreferencesRepository(private val context: Context) {
     }
 
     suspend fun setDockPackages(packages: List<String>) {
-        context.isolaDataStore.edit { it[Keys.DOCK_PACKAGES] = packages.take(4).joinToString("|") }
+        context.isolaDataStore.edit { it[Keys.DOCK_PACKAGES] = packages.take(5).joinToString("|") }
     }
 
     suspend fun setDockHeightDp(heightDp: Int) {
@@ -135,8 +139,18 @@ class LauncherPreferencesRepository(private val context: Context) {
         context.isolaDataStore.edit { it[Keys.SYSTEM_STATUS_BAR] = enabled }
     }
 
-    suspend fun setShowSuggestions(enabled: Boolean) {
-        context.isolaDataStore.edit { it[Keys.SHOW_SUGGESTIONS] = enabled }
+    suspend fun setHomeAuto(enabled: Boolean) {
+        context.isolaDataStore.edit { it[Keys.HOME_AUTO] = enabled }
+    }
+
+    /** Scelta esplicita dell'utente su una singola app: prevale sempre sulla classifica d'uso. */
+    suspend fun setHomeChoice(key: String, onHome: Boolean) {
+        context.isolaDataStore.edit { prefs ->
+            fun read(k: androidx.datastore.preferences.core.Preferences.Key<String>) =
+                prefs[k].orEmpty().split("|").filter { it.isNotBlank() }.toSet()
+            prefs[Keys.HOME_PINNED] = read(Keys.HOME_PINNED).let { if (onHome) it + key else it - key }.joinToString("|")
+            prefs[Keys.HOME_HIDDEN] = read(Keys.HOME_HIDDEN).let { if (onHome) it - key else it + key }.joinToString("|")
+        }
     }
 
     suspend fun setWallpaperAccent(enabled: Boolean) {

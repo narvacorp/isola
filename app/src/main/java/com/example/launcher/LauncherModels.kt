@@ -139,7 +139,6 @@ data class LauncherPrefs(
     val islandAutoExpand: Boolean = false,
     /** false: barra pulita di Isola, con la Island toccabile. true: barra di sistema. */
     val systemStatusBar: Boolean = false,
-    val showSuggestions: Boolean = true,
     val wallpaperAccent: Boolean = true,
     val weatherCity: City? = null,
     val islandHaptics: Boolean = true,
@@ -148,6 +147,10 @@ data class LauncherPrefs(
     val dockBottomOffsetDp: Int = 10, // Distanza dal bordo inferiore (0..120 dp)
     /** Chiavi delle app sulla home; null = mai configurata. */
     val homeApps: List<String>? = null,
+    /** true: le tre righe seguono le app piu usate. */
+    val homeAuto: Boolean = true,
+    val homePinned: Set<String> = emptySet(),
+    val homeHidden: Set<String> = emptySet(),
     val enabledThematicPages: Set<ThematicPage> = setOf(
         ThematicPage.GOOGLE,
         ThematicPage.AI_TOOLS,
