@@ -18,7 +18,7 @@
 14. **La X toglie solo dalla Island.** L'avviso originale resta nella tendina.
 15. **Risposta rapida solo con identita certa** della conversazione; altrimenti si apre l'app.
 16. **Home di emergenza dopo due avvii falliti** in tre minuti: due, perche dopo il secondo Android mostra gia il proprio blocco.
-17. **Schermata solo in verticale:** in orizzontale il foro e di lato. Rivedere con I-29.
+17. **Schermata solo in verticale:** in orizzontale il foro e di lato. Rivedere con I-29. Da Android 16 i tablet possono ignorare il blocco: l'orizzontale su schermo grande e provato e usabile.
 18. **Vecchie chiavi di home e barra:** nessuna migrazione aggiuntiva; l'unico telefono in uso e gia convertito.
 19. **Cartelle come caselle fissate:** la classifica d'uso non le sposta e le app al loro interno non occupano altre caselle. Home e cartelle si salvano insieme.
 20. **Banner e Island mai insieme:** Isola non puo spegnere il banner di un'altra app, quindi gli cede il passo per 6 secondi e poi mostra solo la pillola. Nessuna notifica viene rinviata o cancellata.
@@ -29,3 +29,9 @@
 25. **Eliminare una pagina non elimina i suoi widget:** passano nella pagina dei widget. Lo stesso vale per annullamento e ripristino da file.
 26. **Codici e importi coperti solo nella Island:** la notifica originale non si tocca. Il riconoscimento usa parole chiave: puo sbagliare, non e una protezione assoluta.
 27. **Espressione degli occhi** decisa sul telefono con poche parole ed emoji del messaggio; niente si salva o esce.
+28. **Island e fotocamera:** foro o notch centrale abbracciati, fori laterali ignorati con la pillola al centro, notch largo aggirato da sotto. Le regolazioni a mano si sommano, ma lo spazio della fotocamera resta sempre vuoto e la pillola sempre nello schermo.
+29. **Regolazioni della Island solo su questo telefono:** fuori dal file di configurazione e dal trasferimento.
+30. **La guida legge lo stato vero dei consensi,** mai un appunto salvato. Gli appunti stanno fuori da ogni copia di sicurezza, cosi su un telefono nuovo la guida riparte. Chi aggiorna non la rivede.
+31. **«Isola e la Home?» si chiede al ruolo di sistema:** la risoluzione dell'intent, senza vedere gli altri launcher, rispondeva sempre di si.
+32. **Consenso tolto:** un solo avviso in Home; chiudendolo non torna piu.
+33. **Ordine dei widget separato dai widget:** i numeri di quelli di altre app non escono dal telefono, dove indicherebbero widget diversi.

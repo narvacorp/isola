@@ -24,3 +24,12 @@
 - **Occhi anche durante l'uso:** al ritorno sulla home e al cambio pagina, al massimo ogni 45 secondi, nel colore dello sfondo.
 - **Prima giornata d'uso (8:58-20:26):** circa 10 ore a batteria. Isola 12 mAh di processore su circa 1.370 stimati (0,9%), di cui 4 a schermo spento. Riavvio riuscito: riparte da sola, notifiche comprese, 11 ore e mezza senza crash. Memoria 219-239 MB contro 176 al mattino: una sola schermata aperta, nessun segno di perdita, da ricontrollare dopo piu giorni. A riposo 0 fotogrammi e 0 processore in 15 secondi.
 - **Ancora da provare:** chiamata vera dopo la correzione, memoria dopo piu giorni, pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
+
+## 2026-12-22, sera: verso la 1.0
+
+- **Fatti:** Island su ogni schermo con regolazione dal vivo, prima configurazione guidata, ordine unico di pagine e widget, README.
+- **Difetti trovati provando:** Isola si credeva sempre la Home predefinita; diventando la Home la guida ripartiva da capo; le misure del ritaglio si leggevano una volta sola; su Android 7 la barra di sistema si sovrapponeva a quella di Isola. Tutti corretti, come i sette rilievi di Codex.
+- **Provati su emulatore:** Android 15 con foro d'angolo a destra e a sinistra, notch, bordi curvi, nessun ritaglio; tablet in verticale e in orizzontale; Android 7; guida completa, rifiuto, consenso revocato, blocco «impostazioni con limitazioni» simulato.
+- **Provati sul Motorola:** aggiornamento senza perdere nulla e senza rivedere la guida, regolazione dal vivo, 0 fotogrammi e 0 processore in 10 secondi a riposo.
+- **Cronologia controllata:** nessuna chiave, password o dato personale nei file; l'email dell'autore e nei commit.
+- **Ancora da provare:** altri telefoni veri, persona che non conosce l'app, chiamata vera dopo la correzione, memoria dopo piu giorni (l'aggiornamento di stasera ha azzerato il conteggio), pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
