@@ -1,5 +1,6 @@
 package com.example.ui.island
 
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.LifecycleStartEffect
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -130,7 +131,7 @@ fun IslandToolsOverlay(
         val full = minOf(356.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp)
         var opened by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { opened = true }
-        val inset = geometry.statusBarHeight - geometry.compactTop
+        val inset = geometry.headerHeight
         val body = when (shown) {
             IslandTool.MENU -> 176.dp
             IslandTool.BREATH -> 96.dp
@@ -139,8 +140,8 @@ fun IslandToolsOverlay(
             else -> 108.dp
         } * grow
         val spec = spring<Dp>(dampingRatio = 0.78f, stiffness = 420f)
-        val width by animateDpAsState(if (!opened) geometry.holeWidth + 62.dp else if (shown == IslandTool.BREATH) 236.dp else full, spec, label = "w")
-        val height by animateDpAsState(if (opened) body + inset else IslandGeometry.COMPACT_HEIGHT, spec, label = "h")
+        val width by animateDpAsState(if (!opened) geometry.idleWidth else if (shown == IslandTool.BREATH) 236.dp else full, spec, label = "w")
+        val height by animateDpAsState(if (opened) body + inset else geometry.height, spec, label = "h")
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f))
                 .clickable(remember { MutableInteractionSource() }, null) { onTool(null) },
@@ -148,16 +149,16 @@ fun IslandToolsOverlay(
         ) {
             val shape = RoundedCornerShape(36.dp)
             Column(
-                Modifier.offset(x = geometry.offsetX, y = geometry.compactTop)
+                Modifier.offset { IntOffset(geometry.offsetFor(width + (full - 236.dp) * breath.value).roundToPx(), geometry.compactTop.roundToPx()) }
                     .width(width + (full - 236.dp) * breath.value).height(height + 70.dp * breath.value)
                     .clip(shape).background(IslandObsidian).border(1.dp, Color.White.copy(alpha = 0.16f), shape)
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .padding(horizontal = 18.dp).testTag("island_tools"),
             ) {
-                Row(Modifier.fillMaxWidth().height(inset), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(inset).padding(start = geometry.earStart(full), end = geometry.earEnd(full)), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(
                         shown.title, color = AuroraCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(if (shown == IslandTool.BREATH) 76.dp else 120.dp).clickable { onTool(IslandTool.MENU) },
+                        modifier = Modifier.width(if (shown == IslandTool.BREATH) 76.dp else geometry.earWidth(full)).clickable { onTool(IslandTool.MENU) },
                     )
                     IconButton({ onTool(null) }) { Icon(Icons.Rounded.Close, "Chiudi", Modifier.size(18.dp), Color.White.copy(alpha = 0.7f)) }
                 }

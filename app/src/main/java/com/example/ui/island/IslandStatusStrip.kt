@@ -59,19 +59,21 @@ fun IslandStatusStrip(
             }
         }
     }
+    // Con un notch largo resta poco posto ai lati: si tengono solo ora e batteria.
+    val tight = geometry.screenWidth - geometry.compactWidth < 200.dp
     val style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .offset(y = geometry.centerY - 12.dp)
+            .offset(y = geometry.stripY - 12.dp)
             .height(24.dp)
-            .padding(horizontal = 26.dp),
+            .padding(start = geometry.stripStart, end = geometry.stripEnd),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(remember(now) { DateFormat.getTimeFormat(context).format(Date(now)) }, style = style)
-            if (notificationCount > 0) {
+            if (notificationCount > 0 && !tight) {
                 Icon(
                     Icons.Rounded.Notifications, "$notificationCount notifiche",
                     tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(14.dp),
@@ -79,7 +81,7 @@ fun IslandStatusStrip(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(
+            if (!tight) Icon(
                 when (networkLabel) {
                     "Wi-Fi" -> Icons.Rounded.Wifi
                     "Offline", "" -> Icons.Rounded.CloudOff

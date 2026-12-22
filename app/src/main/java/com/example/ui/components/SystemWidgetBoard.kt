@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -66,8 +68,20 @@ fun SystemWidgetBoard(
     onResize: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
+    isFirst: Boolean = true,
+    isLast: Boolean = true,
 ) {
     val glass = IsolaTheme.glass
+    var removing by remember { mutableStateOf<Int?>(null) }
+    removing?.let { id ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Togliere il widget?", fontSize = 19.sp) },
+            text = { Text("L'app resta installata. Per rivederlo dovrai aggiungerlo di nuovo.") },
+            confirmButton = { TextButton({ removing = null; onRemove(id) }) { Text("Togli", color = Color(0xFFFF7A85)) } },
+            dismissButton = { TextButton({ removing = null }) { Text("Annulla") } },
+        )
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (widget in widgets) key(widget.id) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(widget.heightDp.dp)) {
@@ -95,14 +109,14 @@ fun SystemWidgetBoard(
                         Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xF0101628)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (widgets.size > 1) {
+                        if (widgets.size > 1 || !isFirst || !isLast) {
                             IconButton({ onMove(widget.id, -1) }) { Icon(Icons.Rounded.KeyboardArrowUp, "Sposta su", tint = Color.White) }
                             IconButton({ onMove(widget.id, 1) }) { Icon(Icons.Rounded.KeyboardArrowDown, "Sposta giù", tint = Color.White) }
                         }
                         IconButton({ onResize(widget.id, widget.heightDp - 30) }) { Icon(Icons.Rounded.Remove, "Riduci altezza", tint = Color.White) }
                         Text("${widget.heightDp} dp", color = Color.White, fontSize = 12.sp)
                         IconButton({ onResize(widget.id, widget.heightDp + 30) }) { Icon(Icons.Rounded.Add, "Aumenta altezza", tint = Color.White) }
-                        IconButton({ onRemove(widget.id) }) { Icon(Icons.Rounded.Close, "Rimuovi widget", tint = glass.accentCoral) }
+                        IconButton({ removing = widget.id }) { Icon(Icons.Rounded.Close, "Rimuovi widget", tint = glass.accentCoral) }
                     }
                 }
             }

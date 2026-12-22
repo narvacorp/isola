@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.key
+import com.example.launcher.tileOf
+import com.example.launcher.tileRuns
+import com.example.launcher.tiles
+import com.example.launcher.HealthIssue
+import com.example.launcher.WIDGETS_PAGE
+import com.example.launcher.HOME_PAGE
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.ui.res.painterResource
@@ -89,8 +96,27 @@ class WidgetActions(
 )
 
 @Composable
-private fun PageWidgetBoard(state: LauncherUiState, widgets: List<WidgetItem>, actions: WidgetActions) {
+private fun Tiles(state: LauncherUiState, page: String, actions: WidgetActions, appWidgets: AppWidgets) {
+    val runs = remember(state.prefs) { tileRuns(state.prefs.tiles(page)) }
+    val own = if (page == HOME_PAGE) state.prefs.homeWidgets else state.prefs.hubWidgets
+    runs.forEachIndexed { index, run ->
+        val first = index == 0
+        val last = index == runs.lastIndex
+        key(run.first()) {
+            if (run.first().startsWith("s")) appWidgets(run.map { it.drop(1).toInt() }, first, last)
+            else PageWidgetBoard(state, run.mapNotNull { tile -> own.firstOrNull { tileOf(it) == tile } }, actions, first, last)
+        }
+    }
+}
+
+/** Disegna i widget di altre app con questi identificativi; dice se il gruppo apre o chiude la pagina. */
+typealias AppWidgets = @Composable (ids: List<Int>, isFirst: Boolean, isLast: Boolean) -> Unit
+
+@Composable
+private fun PageWidgetBoard(state: LauncherUiState, widgets: List<WidgetItem>, actions: WidgetActions, isFirst: Boolean, isLast: Boolean) {
     WidgetBoard(
+        isFirst = isFirst,
+        isLast = isLast,
         widgets = widgets,
         isEditMode = state.isEditMode,
         battery = state.battery,
@@ -124,7 +150,7 @@ fun WidgetHubPage(
     widgetActions: WidgetActions,
     onOpenWidgetPicker: () -> Unit,
     onToggleEditMode: () -> Unit,
-    widgets: @Composable () -> Unit,
+    widgets: AppWidgets,
     modifier: Modifier = Modifier,
 ) {
     val glass = IsolaTheme.glass
@@ -144,8 +170,7 @@ fun WidgetHubPage(
                 }
             }
         }
-        PageWidgetBoard(state, state.prefs.hubWidgets, widgetActions)
-        widgets()
+        Tiles(state, WIDGETS_PAGE, widgetActions, widgets)
         Surface(onClick = onOpenWidgetPicker, shape = RoundedCornerShape(20.dp), color = glass.fill,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("hub_add_widget_button")) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.Center,
@@ -173,11 +198,13 @@ fun HomeMainPage(
     onExitEditMode: () -> Unit,
     onOpenWidgetPicker: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenUsageAccess: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier,
-    systemWidgets: @Composable () -> Unit = {},
+    systemWidgets: AppWidgets,
+    health: HealthIssue? = null,
+    onFixHealth: (HealthIssue) -> Unit = {},
+    onIgnoreHealth: (HealthIssue) -> Unit = {},
     onSetIconCorner: (Int) -> Unit = {},
     onSelectWallpaper: (WallpaperPreset) -> Unit = {},
     onPickPhoto: () -> Unit = {},
@@ -196,7 +223,6 @@ fun HomeMainPage(
         }.take(HOME_ROWS * columns)
     }
     val rows = remember(homeApps, columns) { homeApps.chunked(columns) }
-    var dismissedUsage by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     var dragKey by remember { mutableStateOf<String?>(null) }
     var mergeKey by remember { mutableStateOf<String?>(null) }
@@ -302,23 +328,22 @@ fun HomeMainPage(
                         }
                     }
                 }
-                if (state.prefs.systemWidgets.isNotEmpty()) systemWidgets()
-                if (state.prefs.homeWidgets.isNotEmpty()) PageWidgetBoard(state, state.prefs.homeWidgets, widgetActions)
-                if (!state.usageAccessGranted && !dismissedUsage) {
+                Tiles(state, HOME_PAGE, widgetActions, systemWidgets)
+                if (health != null) {
                     Surface(color = glass.fill, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Riempi la home con le app che usi di più", color = Color.White, fontSize = 13.sp)
-                                Surface(onClick = onOpenUsageAccess, color = Color.Transparent,
+                                Text(health.text, color = Color.White, fontSize = 13.sp)
+                                Surface(onClick = { onFixHealth(health) }, color = Color.Transparent,
                                     modifier = Modifier.heightIn(min = 48.dp)) {
                                     Box(contentAlignment = Alignment.CenterStart) {
-                                        Text("Attiva accesso all'utilizzo", color = glass.accentCyan, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text("Riattiva", color = glass.accentCyan, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     }
                                 }
                             }
-                            IconButton(onClick = { dismissedUsage = true }) {
-                                Icon(Icons.Rounded.Close, "Chiudi suggerimento", tint = Color.White)
+                            IconButton(onClick = { onIgnoreHealth(health) }) {
+                                Icon(Icons.Rounded.Close, "Va bene così", tint = Color.White)
                             }
                         }
                     }

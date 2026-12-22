@@ -1,5 +1,15 @@
 package com.example.ui.screens
 
+import com.example.launcher.orderedPages
+import com.example.launcher.IslandTune
+import com.example.launcher.HOME_PAGE
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.runtime.key
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.launcher.MAX_CUSTOM_PAGES
@@ -422,6 +432,10 @@ fun SettingsBottomSheet(
     onSetIslandMask: (Boolean) -> Unit,
     onCreatePage: () -> Unit,
     onEditPage: (CustomPage) -> Unit,
+    onMovePage: (String, Int) -> Unit,
+    onTuneIsland: () -> Unit,
+    onOpenSetup: () -> Unit,
+    onChangeLauncher: () -> Unit,
     loadHistory: suspend () -> List<LayoutSnapshot>,
     onRestoreLayout: (LayoutSnapshot) -> Unit,
     onExportConfig: (Uri) -> Unit,
@@ -436,10 +450,20 @@ fun SettingsBottomSheet(
     onRequestDefaultLauncher: () -> Unit,
 ) {
     val historyScope = rememberCoroutineScope()
+    var importing by remember { mutableStateOf<Uri?>(null) }
+    importing?.let { file ->
+        AlertDialog(
+            onDismissRequest = { importing = null },
+            title = { Text("Sostituire la configurazione?", fontSize = 19.sp) },
+            text = { Text("Home, barra, pagine e aspetto diventano quelli del file. Home, barra e pagine si possono riportare indietro con «Annulla una modifica».") },
+            confirmButton = { TextButton({ importing = null; onImportConfig(file) }) { Text("Sostituisci") } },
+            dismissButton = { TextButton({ importing = null }) { Text("Annulla") } },
+        )
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val saveConfig = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(onExportConfig) }
-    val openConfig = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onImportConfig) }
+    val openConfig = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { importing = it }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -708,36 +732,36 @@ fun SettingsBottomSheet(
                 onClick = onOpenUsageAccess,
             )
 
-            Text("Pagine tematiche", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            ThematicPage.entries.forEach { page ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(page.label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text(page.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Pagine, da sinistra a destra", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            val order = state.prefs.orderedPages()
+            for (id in order) key(id) {
+                val theme = ThematicPage.entries.firstOrNull { it.name == id }
+                val own = state.prefs.customPages.firstOrNull { it.id == id }
+                val title = theme?.label ?: own?.title ?: if (id == HOME_PAGE) "Home" else "Widget"
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ onMovePage(id, -1) }, enabled = id != order.first()) { Icon(Icons.Rounded.KeyboardArrowUp, "Sposta $title prima") }
+                    IconButton({ onMovePage(id, 1) }, enabled = id != order.last()) { Icon(Icons.Rounded.KeyboardArrowDown, "Sposta $title dopo") }
+                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        if (theme != null) Text(theme.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(
-                        checked = page in state.prefs.enabledThematicPages,
-                        onCheckedChange = { onToggleThematicPage(page, it) },
-                        modifier = Modifier.semantics { contentDescription = page.label },
+                    if (theme != null) Switch(
+                        checked = theme in state.prefs.enabledThematicPages, onCheckedChange = { onToggleThematicPage(theme, it) },
+                        modifier = Modifier.semantics { contentDescription = title },
                     )
+                    if (own != null) TextButton({ onEditPage(own) }) { Text("Modifica") }
                 }
-            }
-
-            for (page in state.prefs.customPages) Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onEditPage(page) }.heightIn(min = 48.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                Icon(pageIcon(page), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Text(page.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Text("Modifica", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
             }
             if (state.prefs.customPages.size < MAX_CUSTOM_PAGES) Button(onCreatePage, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Crea una pagina tua") }
 
             Text("Dynamic Island", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            ActionSettingCard(
+                title = "Posizione e misura",
+                description = if (state.prefs.islandTune == IslandTune()) "Automatica, attorno alla fotocamera" else "Regolata a mano",
+                buttonLabel = "Regola",
+                icon = Icons.Rounded.Tune,
+                onClick = onTuneIsland,
+            )
             SettingSwitchRow("Mostra sempre la pillola", state.prefs.islandAlwaysVisible, onSetIslandAlways)
             SettingSwitchRow("Espandi nuove notifiche", state.prefs.islandAutoExpand, onSetIslandAutoExpand)
             SettingSwitchRow("Island viva: luna, carica, occhi", state.prefs.islandLively, onSetIslandLively)
@@ -758,10 +782,17 @@ fun SettingsBottomSheet(
 
             ActionSettingCard(
                 title = stringResource(R.string.default_launcher_title),
-                description = if (state.isDefaultLauncher) "Isola è già la tua Home predefinita." else stringResource(R.string.default_launcher_desc),
-                buttonLabel = if (state.isDefaultLauncher) "OK" else stringResource(R.string.default_launcher_action),
+                description = if (state.isDefaultLauncher) "Isola è la tua Home. Da qui puoi tornare a quella di prima." else stringResource(R.string.default_launcher_desc),
+                buttonLabel = if (state.isDefaultLauncher) "Cambia" else stringResource(R.string.default_launcher_action),
                 icon = Icons.Rounded.Home,
-                onClick = onRequestDefaultLauncher,
+                onClick = { if (state.isDefaultLauncher) onChangeLauncher() else onRequestDefaultLauncher() },
+            )
+            ActionSettingCard(
+                title = "Configurazione guidata",
+                description = "Rivedi consensi, città e Island un passo alla volta.",
+                buttonLabel = "Apri",
+                icon = Icons.Rounded.AutoAwesome,
+                onClick = onOpenSetup,
             )
             var history by remember { mutableStateOf<List<LayoutSnapshot>?>(null) }
             ActionSettingCard(

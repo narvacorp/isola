@@ -66,15 +66,19 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val ISLAND_MODES = stringPreferencesKey("island_modes")
         /** Solo per questo telefono: fuori dal file di configurazione. */
         val LAYOUT_HISTORY = stringPreferencesKey("layout_history")
+        val PAGE_ORDER = stringPreferencesKey("page_order")
+        val TILE_ORDER = stringPreferencesKey("tile_order")
+        /** Regolazione a mano della Island: vale solo per questo schermo. */
+        val ISLAND_TUNE = stringPreferencesKey("island_tune")
         val CUSTOM_PAGES = stringPreferencesKey("custom_pages")
         val HOME_FOLDERS = stringPreferencesKey("home_folders")
         val APP_CATEGORIES = stringPreferencesKey("app_categories")
 
         val TEXTS = listOf(WALLPAPER, DOCK_PACKAGES, HOME_APPS, HOME_PINNED, HOME_HIDDEN, WEATHER_CITY,
-            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS, QUICK_LINKS, CUSTOM_PAGES, ISLAND_MODES).associateBy { it.name }
+            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS, QUICK_LINKS, CUSTOM_PAGES, ISLAND_MODES, PAGE_ORDER, TILE_ORDER).associateBy { it.name }
         /** Cio che l'utente sistema a mano: e quello che la cronologia sa riportare indietro. */
         val LAYOUT = listOf(HOME_APPS, HOME_FOLDERS, HOME_PINNED, HOME_HIDDEN, DOCK_PACKAGES, HOME_WIDGETS, HUB_WIDGETS,
-            QUICK_LINKS, ENABLED_THEMATIC_PAGES, CUSTOM_PAGES)
+            QUICK_LINKS, ENABLED_THEMATIC_PAGES, CUSTOM_PAGES, PAGE_ORDER, TILE_ORDER)
         val NUMBERS = listOf(GRID_COLUMNS, ICON_CORNER, EDGE_SAFE_MARGIN, DOCK_HEIGHT_DP, DOCK_BOTTOM_OFFSET_DP).associateBy { it.name }
         val SWITCHES = listOf(SHOW_LABELS, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
             SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM, ISLAND_LIVELY, ISLAND_CARE, ISLAND_MASK).associateBy { it.name }
@@ -114,6 +118,9 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             islandCare = prefs[Keys.ISLAND_CARE] ?: false,
             islandMask = prefs[Keys.ISLAND_MASK] ?: true,
             islandModes = decodeModes(prefs[Keys.ISLAND_MODES]),
+            pageOrder = prefs[Keys.PAGE_ORDER].orEmpty().split("|").filter { it.isNotBlank() },
+            tileOrder = decodeOrder(prefs[Keys.TILE_ORDER]),
+            islandTune = IslandTune.decode(prefs[Keys.ISLAND_TUNE]),
             customPages = decodePages(prefs[Keys.CUSTOM_PAGES]),
             dockPackages = prefs[Keys.DOCK_PACKAGES]
                 ?.split("|")
@@ -162,6 +169,22 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     }
 
     suspend fun setIslandMask(enabled: Boolean): Boolean = edit { it[Keys.ISLAND_MASK] = enabled }
+
+    suspend fun setIslandTune(tune: IslandTune): Boolean = edit { it[Keys.ISLAND_TUNE] = tune.encode() }
+
+    suspend fun movePage(id: String, delta: Int): Boolean = editLayout("Ordine delle pagine") {
+        val prefs = decode(it)
+        it[Keys.PAGE_ORDER] = movedIds(prefs.orderedPages(), prefs.activePages().toSet(), id, delta).joinToString("|")
+    }
+
+    suspend fun moveTile(page: String, tile: String, delta: Int): Boolean = editLayout("Ordine dei widget") {
+        val prefs = decode(it)
+        val tiles = prefs.tiles(page)
+        it[Keys.TILE_ORDER] = encodeOrder(prefs.tileOrder + (page to movedIds(tiles, tiles.toSet(), tile, delta)))
+    }
+
+    /** Su un telefono nuovo arrivano le scelte, ma non gli identificativi dei widget ne le misure dello schermo. */
+    suspend fun forgetOldPhone(): Boolean = edit { it.remove(Keys.SYSTEM_WIDGETS); it.remove(Keys.ISLAND_TUNE); it.remove(Keys.LAYOUT_HISTORY) }
 
     suspend fun setIslandMode(packageName: String, mode: IslandMode): Boolean =
         edit { it[Keys.ISLAND_MODES] = encodeModes(decodeModes(it[Keys.ISLAND_MODES]) + (packageName to mode)) }

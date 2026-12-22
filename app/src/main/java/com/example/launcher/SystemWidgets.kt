@@ -45,15 +45,6 @@ internal fun rehomeWidgets(widgets: List<SystemWidget>, pages: List<CustomPage>)
     return widgets.map { if (it.page.startsWith("p_") && it.page !in alive) it.copy(page = WIDGETS_PAGE) else it }
 }
 
-/** Sposta un widget fra quelli della sua pagina, senza toccare le altre. */
-internal fun moveSystemWidget(widgets: List<SystemWidget>, id: Int, delta: Int): List<SystemWidget> {
-    val moved = widgets.firstOrNull { it.id == id } ?: return widgets
-    val places = widgets.indices.filter { widgets[it].page == moved.page }
-    val at = places.indexOfFirst { widgets[it].id == id }
-    val target = places.getOrNull(at + delta) ?: return widgets
-    return widgets.toMutableList().also { it[places[at]] = widgets[target]; it[target] = moved }
-}
-
 private const val HOST_ID = 0x15A
 private const val REQUEST_CONFIGURE = 0x15B
 private const val STATE_PENDING = "isola_pending_widget"

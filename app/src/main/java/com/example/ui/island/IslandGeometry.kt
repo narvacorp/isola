@@ -1,5 +1,12 @@
 package com.example.ui.island
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import android.view.ViewTreeObserver
+import android.view.View
+import android.graphics.Rect
 import android.content.Context
 import android.graphics.RectF
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,47 +22,154 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.PathParser
 import androidx.core.view.ViewCompat
+import com.example.launcher.IslandTune
+import kotlin.math.abs
 
-/** Posizione reale del foro della fotocamera: la Island gli si costruisce attorno. */
+/** Dove sta la Island e quanto spazio lascia alla fotocamera, su qualunque forma di schermo. */
 @Immutable
 data class IslandGeometry(
-    val centerY: Dp,
-    /** Scostamento orizzontale del foro dal centro dello schermo. */
-    val offsetX: Dp,
-    /** Larghezza da lasciare libera al centro della pillola; zero se non c'e un foro centrale. */
-    val holeWidth: Dp,
+    val screenWidth: Dp,
     val statusBarHeight: Dp,
+    val centerY: Dp,
+    /** Scostamento orizzontale dal centro dello schermo. */
+    val offsetX: Dp,
+    /** Spazio da lasciare libero al centro della pillola; zero se la fotocamera non e li. */
+    val holeWidth: Dp,
+    /** Altezza della pillola chiusa. */
+    val height: Dp,
+    val extraWidth: Dp,
+    /** Dove puo iniziare il contenuto delle pagine. */
+    val contentTop: Dp,
+    /** Riga di orologio e batteria disegnata da Isola, con i margini che evitano fotocamere laterali. */
+    val stripY: Dp,
+    val stripStart: Dp,
+    val stripEnd: Dp,
 ) {
-    val compactTop: Dp get() = (centerY - COMPACT_HEIGHT / 2).coerceAtLeast(2.dp)
+    val compactTop: Dp get() = centerY - height / 2
+    val idleWidth: Dp get() = holeWidth + IDLE + extraWidth
+    val compactWidth: Dp get() = holeWidth + COMPACT + extraWidth
+    /** Fascia alta della scheda aperta, accanto alla fotocamera. */
+    val headerHeight: Dp get() = maxOf(statusBarHeight - compactTop, height)
+
+    /** Lo scostamento che tiene dentro lo schermo una pillola larga [width]. */
+    fun offsetFor(width: Dp): Dp {
+        val room = ((screenWidth - width) / 2 - MARGIN).coerceAtLeast(0.dp)
+        return offsetX.coerceIn(-room, room)
+    }
+
+    /** Larghezza dei testi ai lati della fotocamera, nella fascia alta di una scheda larga [card]. */
+    fun earWidth(card: Dp): Dp = ((card - holeWidth) / 2 - EDGE - 4.dp).coerceIn(48.dp, 120.dp)
+
+    /** Quante miniature stanno a destra della fotocamera, accanto al tasto di chiusura. */
+    fun earSlots(card: Dp): Int = (((card - holeWidth) / 2 - EDGE - 48.dp) / 24.dp).toInt().coerceIn(0, 4)
+
+    /** Margine in piu nella fascia alta, quando la scheda passa sotto una fotocamera d'angolo. */
+    fun earStart(card: Dp): Dp = (stripStart - (screenWidth - card) / 2 - EDGE).coerceAtLeast(0.dp)
+    fun earEnd(card: Dp): Dp = (stripEnd - (screenWidth - card) / 2 - EDGE).coerceAtLeast(0.dp)
 
     companion object {
-        val COMPACT_HEIGHT = 38.dp
+        private val EDGE = 18.dp
+        internal val IDLE = 62.dp
+        internal val COMPACT = 124.dp
+        internal val MARGIN = 8.dp
     }
+}
+
+/** Un ritaglio dello schermo, in dp. */
+internal data class Cutout(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val x get() = (left + right) / 2
+    val y get() = (top + bottom) / 2
+    val width get() = right - left
+}
+
+/**
+ * Foro centrale: la pillola lo abbraccia. Foro o fori laterali: la pillola sta al centro, libera. Notch largo: sotto.
+ * Nessun ritaglio: pillola sottile nella barra di stato. Le regolazioni a mano si sommano, ma la fotocamera resta
+ * sempre in uno spazio vuoto e la pillola sempre dentro lo schermo.
+ */
+internal fun placeIsland(screen: Float, status: Float, cutouts: List<Cutout>, tune: IslandTune): IslandGeometry {
+    val central = cutouts.filter { abs(it.x - screen / 2) < screen * 0.25f }.minByOrNull { abs(it.x - screen / 2) }
+    val wide = central != null && central.width > screen * 0.3f
+    val height = when {
+        tune.height > 0 -> tune.height.toFloat()
+        central != null && !wide -> (central.bottom - central.top + 8f).coerceIn(38f, IslandTune.MAX_HEIGHT.toFloat())
+        else -> (status - 4f).coerceIn(30f, 38f)
+    }
+    val extra = tune.width.toFloat()
+    val middle = when {
+        central == null -> status / 2
+        wide -> central.bottom + 4f + height / 2
+        else -> central.y
+    }
+    var y = (middle + tune.dy).coerceAtLeast(height / 2 + 2f)
+    val wanted = (if (central != null && !wide) central.x - screen / 2 else 0f) + tune.dx
+    fun room(width: Float) = ((screen - width) / 2 - 8f).coerceAtLeast(0f)
+    /** Spazio per la fotocamera a questa altezza; null se attorno non ci sta. */
+    fun gapAt(y: Float): Float? {
+        var gap = 0f
+        // Allargandosi la pillola puo spostarsi o toccare un altro foro: si ripete finche non cambia piu nulla.
+        while (gap + 124f + extra <= screen - 16f) {
+            val width = gap + 124f + extra
+            val x = screen / 2 + wanted.coerceIn(-room(width), room(width))
+            val needed = cutouts.filter { it.right > x - width / 2 && it.left < x + width / 2 && it.bottom > y - height / 2 && it.top < y + height / 2 }
+                .maxOfOrNull { 2 * maxOf(abs(it.left - x), abs(it.right - x)) } ?: 0f
+            if (needed <= gap + 0.05f) return gap
+            gap = needed
+        }
+        return null
+    }
+    val gap = gapAt(y) ?: 0f.also { y = maxOf(y, cutouts.maxOfOrNull { it.bottom + 4f + height / 2 } ?: y) }
+    val width = gap + 124f + extra
+    val inStrip = cutouts.filter { it.top < status }
+    return IslandGeometry(
+        screenWidth = screen.dp, statusBarHeight = status.dp, centerY = y.dp,
+        offsetX = wanted.coerceIn(-room(width), room(width)).dp, holeWidth = gap.dp, height = height.dp, extraWidth = extra.dp,
+        contentTop = maxOf(status + 8f, y + height / 2 + 6f).dp,
+        stripY = (central?.takeIf { !wide }?.y ?: (status / 2)).coerceAtLeast(12f).dp,
+        stripStart = maxOf(26f, inStrip.filter { it.x < screen * 0.25f }.maxOfOrNull { it.right + 8f } ?: 0f).dp,
+        stripEnd = maxOf(26f, inStrip.filter { it.x > screen * 0.75f }.maxOfOrNull { screen - it.left + 8f } ?: 0f).dp,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun rememberIslandGeometry(verticalNudgeDp: Int = 0): IslandGeometry {
+fun rememberIslandGeometry(tune: IslandTune): IslandGeometry {
     val view = LocalView.current
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
     val statusPx = WindowInsets.statusBarsIgnoringVisibility.getTop(density)
-    return remember(view, density, configuration, statusPx, verticalNudgeDp) {
-        val screenWidth = view.rootView.width.takeIf { it > 0 } ?: view.resources.displayMetrics.widthPixels
-        val exact = cameraHoleFromSystem(view.context)?.takeIf { it.centerX() < screenWidth && it.bottom < statusPx * 2 }
-        val hole = exact ?: ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects
-            ?.firstOrNull { it.top <= statusPx / 2 && it.left < screenWidth * 2 / 3 && it.right > screenWidth / 3 }
-            ?.let(::RectF)
-        with(density) {
-            IslandGeometry(
-                centerY = (hole?.centerY() ?: (statusPx / 2f)).toDp() + verticalNudgeDp.dp,
-                offsetX = hole?.let { (it.centerX() - screenWidth / 2f).toDp() } ?: 0.dp,
-                holeWidth = hole?.width()?.toDp() ?: 0.dp,
-                statusBarHeight = statusPx.toDp(),
-            )
-        }
+    // Le misure arrivano dopo il primo disegno e cambiano con pieghevoli, finestre e rotazioni: si rileggono a ogni impaginazione.
+    var declared by remember(view) { mutableStateOf(readCutouts(view)) }
+    DisposableEffect(view) {
+        val refresh = ViewTreeObserver.OnGlobalLayoutListener { declared = readCutouts(view) }
+        val observed = view.viewTreeObserver
+        observed.addOnGlobalLayoutListener(refresh)
+        refresh.onGlobalLayout()
+        onDispose { (if (observed.isAlive) observed else view.viewTreeObserver).removeOnGlobalLayoutListener(refresh) }
     }
+    val exact = remember(view, configuration) { cameraHoleFromSystem(view.context) }
+    val cutouts = remember(declared, exact, density, statusPx) {
+        val top = declared.rects.filter { it.top <= statusPx / 2 && !it.isEmpty }.map(::RectF)
+        val hole = exact?.takeIf { it.right <= declared.width && it.bottom < statusPx * 2 }
+        // Con una risoluzione ridotta il contorno del produttore e in altre misure: vale solo se combacia col ritaglio.
+        val rects = when {
+            hole == null -> top
+            top.isEmpty() -> listOf(hole)
+            else -> top.map { if (RectF.intersects(it, hole)) hole else it }.distinct()
+        }
+        with(density) { rects.map { Cutout(it.left.toDp().value, it.top.toDp().value, it.right.toDp().value, it.bottom.toDp().value) } }
+    }
+    val screen = with(density) { declared.width.toDp().value }
+    val status = with(density) { statusPx.toDp().value }
+    return remember(cutouts, screen, status, tune) { placeIsland(screen, status, cutouts, tune) }
 }
+
+private data class Declared(val width: Int, val rects: List<Rect>)
+
+private fun readCutouts(view: View) = Declared(
+    view.rootView.width.takeIf { it > 0 } ?: view.resources.displayMetrics.widthPixels,
+    ViewCompat.getRootWindowInsets(view)?.displayCutout?.boundingRects.orEmpty().toList(),
+)
 
 /**
  * Contorno vero della fotocamera, lo stesso usato dal sistema per l'anello di protezione. Il ritaglio dichiarato

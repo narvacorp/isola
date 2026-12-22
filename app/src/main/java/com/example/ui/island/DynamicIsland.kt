@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.launcher.live.EyeMood
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import com.example.launcher.live.EyeCue
 import com.example.launcher.live.eyeMood
 import androidx.compose.runtime.mutableStateOf
@@ -138,6 +141,8 @@ fun DynamicIslandOverlay(
     onAction: (LiveAction) -> Unit,
     geometry: IslandGeometry,
     modifier: Modifier = Modifier,
+    /** Durante la regolazione la pillola resta visibile e aperta quanto con un avviso. */
+    tuning: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     // La musica prende i colori della copertina.
@@ -159,27 +164,26 @@ fun DynamicIslandOverlay(
         if (cue != null) delay(1_900L)
         glance = null
     }
-    val eyes = glance?.takeIf {
+    val eyes = if (tuning) TuningCue else glance?.takeIf {
         mood.lively && !mood.quiet && mood.focusEndsAt == null && !isExpanded && greeting == null &&
             primary?.type != IslandType.INCOMING_CALL && primary?.type != IslandType.ACTIVE_CALL
     }
     // Con caratteri grandi la scheda cresce insieme al testo.
     val fontGrowth = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
-    val shouldShow = alwaysVisible || primary != null
+    val shouldShow = alwaysVisible || primary != null || tuning
 
     val targetWidth = when {
         isExpanded && primary != null -> minOf(356.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp)
-        primary != null || eyes != null -> geometry.holeWidth + 124.dp
-        else -> geometry.holeWidth + 62.dp
+        primary != null || eyes != null -> geometry.compactWidth
+        else -> geometry.idleWidth
     }
     val targetHeight = when {
-        isExpanded && primary != null -> expandedHeightFor(primary) * fontGrowth + geometry.statusBarHeight - geometry.compactTop
-        primary != null -> IslandGeometry.COMPACT_HEIGHT
-        else -> IslandGeometry.COMPACT_HEIGHT
+        isExpanded && primary != null -> expandedHeightFor(primary) * fontGrowth + geometry.headerHeight
+        else -> geometry.height
     }
     val targetCorner = when {
         isExpanded && primary != null -> 36.dp
-        else -> 24.dp
+        else -> maxOf(24.dp, geometry.height / 2)
     }
 
     val morphSpring = spring<androidx.compose.ui.unit.Dp>(
@@ -213,6 +217,7 @@ fun DynamicIslandOverlay(
     ) {
         AnimatedVisibility(
             visible = shouldShow,
+            modifier = Modifier.offset { IntOffset(geometry.offsetFor(animWidth).roundToPx(), geometry.compactTop.roundToPx()) },
             enter = scaleIn(spring(dampingRatio = 0.68f)) + fadeIn(),
             exit = scaleOut(tween(150)) + fadeOut(tween(120)),
         ) {
@@ -341,7 +346,7 @@ fun DynamicIslandOverlay(
                                 activity = primary,
                                 all = activities,
                                 onShow = onPromoteActivity,
-                                topInset = geometry.statusBarHeight - geometry.compactTop,
+                                geometry = geometry,
                                 nowPlaying = nowPlaying,
                                 onDismiss = { onDismiss(primary.id) },
                                 onPlayPause = onPlayPause,
@@ -373,7 +378,7 @@ fun DynamicIslandOverlay(
                 // Detached trailing mini-bubble when 2+ activities exist in compact mode
                 AnimatedVisibility(
                     visible = !isExpanded && secondary != null && activities.size >= 2,
-                    modifier = Modifier.offset(x = (geometry.holeWidth + 124.dp) / 2 + 20.dp),
+                    modifier = Modifier.offset(x = bubbleOffset(geometry)),
                     enter = scaleIn(spring(dampingRatio = 0.62f)) + fadeIn(),
                     exit = scaleOut(tween(140)) + fadeOut(tween(100)),
                 ) {
@@ -404,6 +409,15 @@ fun DynamicIslandOverlay(
             }
         }
     }
+}
+
+private val TuningCue = EyeCue(EyeMood.HAPPY, 0, 0L)
+
+/** La bollicina del secondo avviso sta a destra; se li non c'e posto, a sinistra. */
+private fun bubbleOffset(geometry: IslandGeometry): Dp {
+    val reach = geometry.compactWidth / 2 + 20.dp
+    val right = geometry.offsetFor(geometry.compactWidth) + reach + 20.dp
+    return if (right <= geometry.screenWidth / 2) reach else -reach
 }
 
 private fun expandedHeightFor(activity: IslandActivity) = when (activity.type) {

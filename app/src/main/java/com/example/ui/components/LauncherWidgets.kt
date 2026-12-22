@@ -132,6 +132,9 @@ fun WidgetBoard(
     onRemoveWidget: (String) -> Unit,
     onMoveWidget: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** false se nella pagina c'e altro prima o dopo questo gruppo. */
+    isFirst: Boolean = true,
+    isLast: Boolean = true,
 ) {
     val rows = remember(widgets) {
         val result = mutableListOf<List<WidgetItem>>()
@@ -157,8 +160,8 @@ fun WidgetBoard(
                 row.forEach { widget ->
                     key(widget.id) {
                         GlassWidgetShell(
-                            widget, isEditMode, widgets.indexOf(widget) > 0,
-                            widgets.indexOf(widget) < widgets.lastIndex,
+                            widget, isEditMode, !isFirst || widgets.indexOf(widget) > 0,
+                            !isLast || widgets.indexOf(widget) < widgets.lastIndex,
                             { onCycleWidgetSize(widget.id) }, { onRemoveWidget(widget.id) },
                             { onMoveWidget(widget.id, -1) }, { onMoveWidget(widget.id, 1) },
                             Modifier.weight(1f),

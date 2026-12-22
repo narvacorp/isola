@@ -139,6 +139,11 @@ class DeviceHardwareController(private val context: Context) {
     }
 
     fun isDefaultLauncher(): Boolean {
+        // Il ruolo dice la verita: la sola risoluzione dell'intent, senza vedere gli altri launcher, darebbe sempre Isola.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roles = context.getSystemService(RoleManager::class.java)
+            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) return roles.isRoleHeld(RoleManager.ROLE_HOME)
+        }
         return try {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             val resolve = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

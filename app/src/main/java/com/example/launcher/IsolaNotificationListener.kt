@@ -472,9 +472,14 @@ class IsolaNotificationListener : NotificationListenerService() {
         }.getOrDefault(false)
 
         fun openAccessSettings(context: Context): Boolean = runCatching {
+            check(Build.VERSION.SDK_INT >= 30)
             context.startActivity(
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                    .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(context, IsolaNotificationListener::class.java).flattenToString())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
+        }.isSuccess || runCatching {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
     }
 }

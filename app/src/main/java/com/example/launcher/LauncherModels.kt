@@ -173,6 +173,10 @@ data class LauncherPrefs(
     /** Per pacchetto: quanto si fa vedere nella Island. */
     val islandModes: Map<String, IslandMode> = emptyMap(),
     val customPages: List<CustomPage> = emptyList(),
+    val pageOrder: List<String> = emptyList(),
+    /** Per pagina: ordine dei widget, di Isola e delle altre app insieme. */
+    val tileOrder: Map<String, List<String>> = emptyMap(),
+    val islandTune: IslandTune = IslandTune(),
     /** Acqua e postura: solo se richiesti. */
     val islandCare: Boolean = false,
     val dockPackages: List<String>? = null,

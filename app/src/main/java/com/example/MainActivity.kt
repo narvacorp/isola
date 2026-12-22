@@ -1,5 +1,11 @@
 package com.example
 
+import com.example.ui.screens.SetupGuide
+import com.example.ui.island.IslandTuner
+import com.example.launcher.tiles
+import com.example.launcher.activePages
+import com.example.launcher.WIDGETS_PAGE
+import com.example.launcher.IslandTune
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -155,7 +161,12 @@ class MainActivity : ComponentActivity() {
     private var recovering = false
     private val widgetsSuspended = mutableStateOf(false)
     private val markStable = Runnable { safeStart.stable() }
-    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.onStart() }
+    private val homeRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.onStart()
+        // Con «Non chiedere più» Android risponde no senza mostrare nulla: resta la strada delle impostazioni.
+        if (it.resultCode != RESULT_OK && android.os.SystemClock.elapsedRealtime() - homeAskedAt < 700) viewModel.openHomeSettings()
+    }
+    private var homeAskedAt = 0L
 
     private fun addWidget(widget: SystemWidget, info: android.appwidget.AppWidgetProviderInfo) {
         viewModel.addSystemWidget(widget, info) { systemWidgets.delete(widget.id) }
@@ -163,6 +174,7 @@ class MainActivity : ComponentActivity() {
 
     private fun requestDefaultLauncher() {
         val request = viewModel.homeRoleRequest() ?: return viewModel.openHomeSettings()
+        homeAskedAt = android.os.SystemClock.elapsedRealtime()
         runCatching { homeRole.launch(request) }.onFailure { viewModel.openHomeSettings() }
     }
 
@@ -260,18 +272,7 @@ private fun IsolaLauncherRoot(
     onRequestDefaultLauncher: () -> Unit,
 ) {
     val customPages = state.prefs.customPages
-    val activePages = remember(state.prefs.enabledThematicPages, customPages) {
-        buildList {
-            if (ThematicPage.GOOGLE in state.prefs.enabledThematicPages) add(LauncherPage.GOOGLE.name)
-            add(LauncherPage.HOME.name)
-            if (ThematicPage.COLLECTIONS in state.prefs.enabledThematicPages) add(LauncherPage.COLLECTIONS.name)
-            add(LauncherPage.WIDGETS.name)
-            if (ThematicPage.AI_TOOLS in state.prefs.enabledThematicPages) add(LauncherPage.AI_TOOLS.name)
-            if (ThematicPage.NEWS in state.prefs.enabledThematicPages) add(LauncherPage.NEWS.name)
-            if (ThematicPage.MEDIA in state.prefs.enabledThematicPages) add(LauncherPage.MEDIA.name)
-            customPages.forEach { add(it.id) }
-        }
-    }
+    val activePages = remember(state.prefs.pageOrder, state.prefs.enabledThematicPages, customPages) { state.prefs.activePages() }
     val homePageIndex = remember(activePages) {
         activePages.indexOf(LauncherPage.HOME.name).coerceAtLeast(0)
     }
@@ -371,26 +372,29 @@ private fun IsolaLauncherRoot(
         onDeleteReminder = viewModel::deleteReminder,
         onCycleWidgetSize = { viewModel.cycleWidgetSize(target, it) },
         onRemoveWidget = { viewModel.removeWidget(target, it) },
-        onMoveWidget = { id, delta -> viewModel.moveWidget(target, id, delta) },
+        onMoveWidget = { id, delta -> viewModel.moveTile(if (target == WidgetBoardTarget.HOME) HOME_PAGE else WIDGETS_PAGE, "i$id", delta) },
     )
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(viewModel::setWallpaperPhoto) }
     val pickPhoto: () -> Unit = {
         runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             .onFailure { viewModel.showFeedback("Galleria non disponibile") }
     }
-    val appWidgets: @Composable (String) -> Unit = { page ->
+    val appWidgets: @Composable (String, List<Int>, Boolean, Boolean) -> Unit = { page, ids, first, last ->
         if (widgetsSuspended) SuspendedWidgets(onResumeWidgets) else SystemWidgetBoard(
-            widgets = state.prefs.systemWidgets.filter { it.page == page },
+            widgets = ids.mapNotNull { id -> state.prefs.systemWidgets.firstOrNull { it.id == id } },
             host = widgetHost,
             isEditMode = state.isEditMode,
             onEnterEditMode = { viewModel.setEditMode(true) },
             onResize = viewModel::resizeSystemWidget,
             onRemove = { id -> viewModel.removeSystemWidget(id) { widgetHost.delete(id) } },
-            onMove = viewModel::moveSystemWidget,
+            onMove = { id, delta -> viewModel.moveTile(page, "s$id", delta) },
+            isFirst = first,
+            isLast = last,
         )
     }
     val themedWidgets: @Composable (String) -> Unit = { page ->
-        appWidgets(page)
+        val ids = state.prefs.tiles(page).map { it.drop(1).toInt() }
+        if (ids.isNotEmpty()) appWidgets(page, ids, true, true)
         PageWidgetControls(
             hasWidgets = state.prefs.systemWidgets.any { it.page == page },
             isEditMode = state.isEditMode,
@@ -404,7 +408,12 @@ private fun IsolaLauncherRoot(
     }
     val homeActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HOME) }
     val hubActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HUB) }
-    val islandGeometry = rememberIslandGeometry()
+    // Regolazione in corso: non null finche il pannello e aperto.
+    var tuning by remember { mutableStateOf<IslandTune?>(null) }
+    LaunchedEffect(homePresses) { tuning = null }
+    val islandGeometry = rememberIslandGeometry(tuning ?: state.prefs.islandTune)
+    val setupOpen by viewModel.setupOpen.collectAsStateWithLifecycle()
+    val health by viewModel.health.collectAsStateWithLifecycle()
     // Con la Island aperta orologio e icone di sistema si sovrapporrebbero alla scheda.
     val view = LocalView.current
     val hideSystemBar = !state.prefs.systemStatusBar || state.isIslandExpanded || islandTool != null
@@ -465,7 +474,7 @@ private fun IsolaLauncherRoot(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = islandGeometry.statusBarHeight + 8.dp),
+                .padding(top = islandGeometry.contentTop),
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -522,13 +531,15 @@ private fun IsolaLauncherRoot(
                         onMoveHomeApp = viewModel::moveHomeApp,
                         onMergeHomeApps = viewModel::mergeHomeApps,
                         onOpenFolder = { openFolder = it },
-                        onOpenUsageAccess = viewModel::openUsageAccessSettings,
                         onOpenNotifications = viewModel::openNotificationShade,
                         onOpenDrawer = { viewModel.setAppDrawerOpen(true) },
                         onSetIconCorner = viewModel::setIconCornerPercent,
                         onSelectWallpaper = { viewModel.setWallpaper(it) },
                         onPickPhoto = pickPhoto,
-                        systemWidgets = { appWidgets(HOME_PAGE) },
+                        systemWidgets = { ids, first, last -> appWidgets(HOME_PAGE, ids, first, last) },
+                        health = health,
+                        onFixHealth = viewModel::fixHealth,
+                        onIgnoreHealth = viewModel::ignoreHealth,
                         onIslandTools = { islandTool = IslandTool.MENU },
                         onEnterEditMode = { viewModel.setEditMode(true) },
                         onExitEditMode = { viewModel.setEditMode(false) },
@@ -549,7 +560,7 @@ private fun IsolaLauncherRoot(
                         widgetActions = hubActions,
                         onOpenWidgetPicker = { viewModel.openWidgetPicker(WidgetBoardTarget.HUB) },
                         onToggleEditMode = { viewModel.setEditMode(!state.isEditMode) },
-                        widgets = { appWidgets(LauncherPage.WIDGETS.name) },
+                        widgets = { ids, first, last -> appWidgets(WIDGETS_PAGE, ids, first, last) },
                     )
                     LauncherPage.AI_TOOLS -> AiToolsPage(
                         widgets = { themedWidgets(LauncherPage.AI_TOOLS.name) },
@@ -845,8 +856,9 @@ private fun IsolaLauncherRoot(
 
         // Centered pure-OLED Dynamic Island hugging front punch-hole camera
         DynamicIslandOverlay(
-            activities = state.activities,
-            isExpanded = state.isIslandExpanded,
+            activities = if (tuning != null) emptyList() else state.activities,
+            isExpanded = state.isIslandExpanded && tuning == null,
+            tuning = tuning != null,
             alwaysVisible = state.prefs.islandAlwaysVisible,
             hapticsEnabled = state.prefs.islandHaptics,
             nowPlaying = state.nowPlaying,
@@ -871,8 +883,32 @@ private fun IsolaLauncherRoot(
             geometry = islandGeometry,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(x = islandGeometry.offsetX, y = islandGeometry.compactTop)
                 .zIndex(24f),
+        )
+
+        tuning?.let {
+            IslandTuner(
+                saved = state.prefs.islandTune,
+                geometry = islandGeometry,
+                onPreview = { tuning = it },
+                onSave = { viewModel.setIslandTune(it); tuning = null },
+                onCancel = { tuning = null },
+                modifier = Modifier.zIndex(23f),
+            )
+        }
+        if (setupOpen && tuning == null) SetupGuide(
+            state = state,
+            topSpace = islandGeometry.contentTop,
+            firstStep = viewModel.setupStep,
+            onStep = { viewModel.setupStep = it },
+            onRequestHome = onRequestDefaultLauncher,
+            onOpenNotifications = viewModel::openNotificationAccessSettings,
+            onOpenUsage = viewModel::openUsageAccessSettings,
+            onChooseCity = viewModel::openCitySearch,
+            onTuneIsland = { tuning = state.prefs.islandTune },
+            onAppInfo = viewModel::openOwnAppInfo,
+            onFinish = viewModel::finishSetup,
+            modifier = Modifier.zIndex(22f),
         )
 
         ControlCenterOverlay(
@@ -915,6 +951,10 @@ private fun IsolaLauncherRoot(
                 onEditPage = { editingPage = it },
                 loadHistory = viewModel::layoutHistory,
                 onRestoreLayout = viewModel::restoreLayout,
+                onMovePage = viewModel::movePage,
+                onTuneIsland = { viewModel.setSettingsOpen(false); tuning = state.prefs.islandTune },
+                onOpenSetup = viewModel::openSetup,
+                onChangeLauncher = viewModel::openHomeSettings,
                 onExportConfig = viewModel::exportConfig,
                 onImportConfig = viewModel::importConfig,
                 onSetWallpaperAccent = viewModel::setWallpaperAccent,

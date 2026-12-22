@@ -229,7 +229,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (cityChanged) refreshWeather()
             }
         }
-        viewModelScope.launch { seedLayout() }
+        viewModelScope.launch {
+            _prefsLoaded.first { it }
+            prepareSetup()
+            seedLayout()
+        }
         viewModelScope.launch { observeArrivals() }
         viewModelScope.launch { observeCharging() }
     }
@@ -247,6 +251,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val usageGranted = phoneUsage.isGranted()
         val justGranted = usageGranted && !_usageAccessGranted.value
         _usageAccessGranted.value = usageGranted
+        refreshHealth()
         refreshHomeApps(force = justGranted, fromScratch = justGranted)
         refreshWeather()
     }
@@ -339,7 +344,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun openUsageAccessSettings() = openSystemScreen(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+    fun openUsageAccessSettings() {
+        val action = android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS
+        // Dove si puo, dritti alla riga di Isola: niente elenchi in cui perdersi.
+        val direct = Intent(action, android.net.Uri.fromParts("package", getApplication<Application>().packageName, null))
+        if (!startSystem(direct)) openSystemScreen(action)
+    }
 
     private suspend fun observeArrivals() {
         var known: Set<String>? = null
@@ -1154,10 +1164,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun moveSystemWidget(id: Int, delta: Int) {
-        viewModelScope.launch { prefsRepo.editSystemWidgets { com.example.launcher.moveSystemWidget(it, id, delta) } }
-    }
-
     fun removeSystemWidget(id: Int, onRemoved: () -> Unit) {
         viewModelScope.launch { if (prefsRepo.editSystemWidgets { list -> list.filterNot { it.id == id } }) onRemoved() }
     }
@@ -1190,14 +1196,73 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun moveWidget(target: WidgetBoardTarget, widgetId: String, delta: Int) {
-        viewModelScope.launch {
-            editWidgets(target) { list ->
-                val from = list.indexOfFirst { it.id == widgetId }
-                if (from < 0 || from + delta !in list.indices) list
-                else list.toMutableList().apply { add(from + delta, removeAt(from)) }
-            }
+    fun moveTile(page: String, tile: String, delta: Int) {
+        viewModelScope.launch { prefsRepo.moveTile(page, tile, delta) }
+    }
+
+    fun movePage(id: String, delta: Int) {
+        viewModelScope.launch { prefsRepo.movePage(id, delta) }
+    }
+
+    fun setIslandTune(tune: IslandTune) {
+        viewModelScope.launch { if (prefsRepo.setIslandTune(tune)) showFeedback("Posizione della Island salvata") }
+    }
+
+    // ---- Prima configurazione ----
+
+    private val setup = SetupState(application)
+    private val _setupOpen = MutableStateFlow(false)
+    val setupOpen: StateFlow<Boolean> = _setupOpen
+    private val _health = MutableStateFlow<HealthIssue?>(null)
+    val health: StateFlow<HealthIssue?> = _health
+
+    private suspend fun prepareSetup() {
+        val prefs = _prefs.value
+        if (setup[SetupState.DONE]) return
+        val fresh = setup.isFreshInstall()
+        // Chi usava gia Isola non deve ripartire da capo dopo un aggiornamento.
+        if (!fresh && prefs.dockPackages != null && !setup[SetupState.STARTED]) {
+            setup[SetupState.DONE] = true
+            return
         }
+        if (fresh && prefs.dockPackages != null && !setup[SetupState.STARTED]) prefsRepo.forgetOldPhone()
+        setup[SetupState.STARTED] = true
+        _setupOpen.value = true
+    }
+
+    var setupStep: Int by setup::step
+
+    fun openSetup() {
+        setupStep = 0
+        _isSettingsOpen.value = false
+        _isControlCenterOpen.value = false
+        _setupOpen.value = true
+    }
+
+    fun finishSetup() {
+        setup[SetupState.DONE] = true
+        _setupOpen.value = false
+    }
+
+    private fun refreshHealth() {
+        _health.value = setup.check(_notifAccessGranted.value, _usageAccessGranted.value)
+    }
+
+    fun fixHealth(issue: HealthIssue) = when (issue) {
+        HealthIssue.NOTIFICATIONS -> openNotificationAccessSettings()
+        HealthIssue.USAGE -> openUsageAccessSettings()
+    }
+
+    /** L'utente ha tolto il consenso apposta: non si insiste. */
+    fun ignoreHealth(issue: HealthIssue) {
+        setup[issue.name] = false
+        refreshHealth()
+    }
+
+    fun openOwnAppInfo() {
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", getApplication<Application>().packageName, null))
+        if (!startSystem(intent)) showFeedback("Schermata non disponibile su questo telefono")
     }
 
     fun addReminder(text: String) {
