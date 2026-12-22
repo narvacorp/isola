@@ -1,0 +1,88 @@
+# Isola
+
+Una schermata Home per Android, semplice da usare, con una pillola intelligente attorno alla fotocamera.
+
+<p>
+  <img src="docs/img/home.jpg" width="200" alt="La Home con meteo, orologio e app">
+  <img src="docs/img/messaggio.jpg" width="200" alt="Un messaggio aperto nella pillola">
+  <img src="docs/img/comandi.jpg" width="200" alt="I comandi rapidi">
+  <img src="docs/img/guida.jpg" width="200" alt="La configurazione guidata">
+</p>
+
+*Immagini da un telefono di prova, con dati inventati.*
+
+## Cosa fa
+
+- **La pillola** mostra messaggi, chiamate, musica e timer mentre sei sulla Home. Un tocco la apre. Si adatta a fori, notch e schermi interi, e puoi spostarla e ridimensionarla.
+- **La Home si riempie da sola** con le app che usi di più. Se preferisci, scegli tu: icone, cartelle, barra in basso e pagine.
+- **Widget** di Isola e delle altre app nella stessa pagina, nell'ordine che vuoi.
+- **La ricerca** trova app, apre le impostazioni ("wifi"), avvia timer ("timer 10") e fa i conti.
+- **Comandi rapidi**: torcia, silenzio, timer, appunti, concentrazione, respiro.
+- **Leggera**: quando la Home è ferma non disegna e non calcola nulla.
+
+## I quattro gesti
+
+| Gesto | Cosa succede |
+|---|---|
+| Scorri in su | Tutte le app e la ricerca |
+| Scorri in giù | Le notifiche |
+| Tieni premuto su un punto vuoto | Cambi widget, sfondo e opzioni |
+| Due tocchi su un punto vuoto | I comandi rapidi |
+
+## Installazione
+
+Serve un telefono o un tablet con Android 7 o successivo. Isola non è ancora su alcun negozio di app: per ora si [compila dal codice](#per-chi-sviluppa).
+
+Al primo avvio una guida ti accompagna, un passo alla volta. Puoi saltare tutto e riprendere da **Opzioni > Configurazione guidata**.
+
+**Per tornare alla Home di prima:** Opzioni > Launcher predefinito > Cambia, oppure disinstalla Isola come una qualunque app.
+
+**Se Android dice «impostazione con limitazioni»:** apri Impostazioni > App > Isola, tocca i tre puntini in alto e scegli «Consenti impostazioni con limitazioni». Capita con le app non installate da un negozio.
+
+## Cosa ti chiede, e perché
+
+Nessuno di questi consensi è obbligatorio.
+
+| Consenso | A cosa serve | Se dici di no |
+|---|---|---|
+| App Home predefinita | Il tasto Home apre Isola | La apri come una normale app |
+| Accesso alle notifiche | Messaggi, chiamate e musica nella pillola, numeri sulle icone | La pillola mostra batteria e comandi |
+| Accesso ai dati di utilizzo | Mettere in Home le app che usi di più | Le scegli tu |
+| Città | Il meteo | Il riquadro resta vuoto |
+
+Isola non chiede posizione, contatti, fotocamera, microfono né accesso ai file.
+
+## I tuoi dati
+
+- Notifiche, abitudini d'uso e disposizione **restano sul telefono**. Non ci sono account, pubblicità o statistiche.
+- Isola contatta Internet solo per il meteo (Open-Meteo riceve la città che cerchi) e per le notizie (Google News riceve l'argomento o la ricerca).
+- Codici usa e getta e importi vengono coperti nella pillola. Il riconoscimento è automatico e può sbagliare: non è una garanzia.
+
+## Limiti noti
+
+- La pillola si vede solo sulla Home, non sopra le altre app.
+- Il flusso Discover di Google non si può inserire in una Home di terze parti. Al suo posto ci sono Google News e un gesto che apre l'app Google.
+- I widget delle altre app non rientrano nel salvataggio della configurazione: su un telefono nuovo vanno aggiunti di nuovo.
+- Provata a fondo su un Motorola edge 60 con Android 17. Android 7, Android 15 e vari tipi di foro e notch sono stati provati solo su emulatore.
+- I testi sono solo in italiano.
+
+## Per chi sviluppa
+
+Kotlin e Jetpack Compose. Servono JDK 17 o successivo e l'SDK di Android indicato in `app/build.gradle.kts`.
+
+```sh
+# Una volta sola: la chiave di prova con cui si firma, che non sta nel repository
+keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+  -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
+
+sh gradlew :app:assemblePersonal        # versione ottimizzata per l'uso quotidiano
+sh gradlew :app:testDebugUnitTest       # controlli automatici
+```
+
+L'app pronta è in `app/build/outputs/apk/personal/`.
+
+- [Decisioni](docs/decisioni.md): perché certe cose sono fatte così.
+- [Lista delle attività](docs/BACKLOG.md) e [diario di lavoro](docs/LOGBOOK.md).
+- [Analisi dei guasti](docs/FMECA.md).
+
+Il codice non ha ancora una licenza: fino ad allora tutti i diritti sono riservati.
