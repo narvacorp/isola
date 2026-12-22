@@ -50,8 +50,8 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-48 | Comandi rapidi della Island: torcia, silenzio, timer, appunto, focus, respiro 4-4, metronomo, dado e moneta | review 22/12 | M | P1 | fatto e provato (torcia e timer da questo pannello esclusi) |
 | I-49 | Acqua e postura, solo se attivati | review 22/12 | S | P2 | fatto, spento all'inizio; da vedere dal vivo |
 | I-50 | Modifiche ravvicinate a barra, home, widget e promemoria senza perdite | review 22/12 | S | P1 | fatto |
-| I-51 | Prova di riavvio, chiamata vera e consumo su una giornata | review 22/12 | S | P1 | riavvio e batteria superati il 22/12; resta la chiamata vera dopo la correzione |
-| I-52 | Pagina Notizie: tenerla o toglierla, ora che Google contiene lo stesso flusso | review 22/12 | S | P1 | da decidere (si nasconde gia dalle impostazioni) |
+| I-51 | Prova di riavvio, chiamata vera e consumo su una giornata | review 22/12 | S | P1 | riavvio e batteria superati il 22/12; chiamata vera: all'utente sembra a posto, conferma non certa |
+| I-52 | Pagina Notizie: tenerla o toglierla, ora che Google contiene lo stesso flusso | review 22/12 | S | P1 | deciso il 22/12: resta (si nasconde dalle impostazioni) |
 | I-53 | Pagine create dall'utente: nome, icona, colore, app e widget; quelle attuali diventano modelli eliminabili (assorbe I-28) | review 22/12 | L | P1 | fatto per le pagine nuove (fino a 6); resta da poter riordinare le pagine e modificare quelle tematiche |
 | I-54 | Copia automatica della disposizione, cronologia e annulla ultima modifica (completa I-42) | review 22/12 | M | P1 | fatto: ultime 12 modifiche, in Opzioni; i widget di altre app restano fuori |
 | I-55 | Un'unica lista per widget interni e di altre app, riordinabile insieme | review 22/12 | M | P2 | da fare |
