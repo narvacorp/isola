@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -123,6 +124,7 @@ fun WidgetHubPage(
     widgetActions: WidgetActions,
     onOpenWidgetPicker: () -> Unit,
     onToggleEditMode: () -> Unit,
+    widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val glass = IsolaTheme.glass
@@ -143,6 +145,7 @@ fun WidgetHubPage(
             }
         }
         PageWidgetBoard(state, state.prefs.hubWidgets, widgetActions)
+        widgets()
         Surface(onClick = onOpenWidgetPicker, shape = RoundedCornerShape(20.dp), color = glass.fill,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("hub_add_widget_button")) {
             Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.Center,
@@ -178,6 +181,7 @@ fun HomeMainPage(
     onSetIconCorner: (Int) -> Unit = {},
     onSelectWallpaper: (WallpaperPreset) -> Unit = {},
     onPickPhoto: () -> Unit = {},
+    onIslandTools: () -> Unit = {},
 ) {
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
@@ -213,7 +217,9 @@ fun HomeMainPage(
     BoxWithConstraints(modifier.fillMaxSize()
         .onGloballyPositioned { rootPosition[0] = it.positionInRoot() }
         .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
-            onClick = { if (state.isEditMode) onExitEditMode() }, onLongClick = onEnterEditMode)
+            onClick = { if (state.isEditMode) onExitEditMode() }, onLongClick = onEnterEditMode,
+            // Con la barra di sistema visibile Android trattiene i tocchi in alto: da qui la Island si raggiunge sempre.
+            onDoubleClick = if (state.isEditMode) null else onIslandTools)
         .pointerInput(state.isEditMode) {
             if (!state.isEditMode) {
                 awaitEachGesture {
@@ -248,6 +254,7 @@ fun HomeMainPage(
                         verticalAlignment = Alignment.CenterVertically) {
                         EditActionPill("Widget", Icons.Rounded.Widgets, onOpenWidgetPicker)
                         EditActionPill("Opzioni", Icons.Rounded.Tune, onOpenSettings)
+                        EditActionPill("Island", Icons.Rounded.Bolt) { onExitEditMode(); onIslandTools() }
                         Spacer(Modifier.weight(1f))
                         Surface(onClick = onExitEditMode, color = glass.accentCyan, shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("home_edit_done_button")) {

@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.os.SystemClock
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -200,7 +201,11 @@ private fun GlassWidgetShell(
             .background(Brush.linearGradient(listOf(glass.fillStrong, glass.fill)))
             .border(1.dp, if (isEditMode) glass.accentCyan else glass.border, shape),
     ) {
-        Box(Modifier.fillMaxWidth().padding(12.dp)) { content() }
+        Box {
+            Box(Modifier.fillMaxWidth().padding(12.dp)) { content() }
+            // In modifica i tocchi non devono accendere la torcia o avviare un timer.
+            if (isEditMode) Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null) {})
+        }
         if (isEditMode) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth().background(glass.fillStrong),

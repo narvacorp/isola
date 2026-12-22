@@ -137,6 +137,7 @@ fun DynamicIslandExpandedCard(
             IslandType.BATTERY -> Header(activity, Modifier.weight(1f), onClick = null) {
                 BigValue("${activity.batteryPercent}%", activity.accent)
             }
+            IslandType.HINT -> Header(activity, Modifier.weight(1f), onClick = null)
             IslandType.PROGRESS, IslandType.NAVIGATION, IslandType.REAL_NOTIFICATION -> {
                 Header(activity, Modifier.weight(1f), onOpen)
                 activity.progress?.let {
@@ -241,6 +242,14 @@ private fun MessageCard(activity: IslandActivity, onReply: (ReplyRecipient, Stri
             Row(Modifier.fillMaxWidth()) { Pill("Apri", activity.accent, onOpen) }
             return@Column
         }
+        // Due tocchi veloci su Invia non devono far partire due messaggi.
+        val sent = remember(activity.id, recipient) { longArrayOf(0L) }
+        fun send() {
+            val now = SystemClock.elapsedRealtime()
+            if (text.isBlank() || now - sent[0] < 1_500L) return
+            sent[0] = now
+            onReply(recipient, text.trim())
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (preset in listOf("Ok, perfetto", "Arrivo!", "Ti chiamo dopo")) {
                 // Compila il campo: l'invio resta un gesto separato, niente messaggi partiti per sbaglio.
@@ -259,14 +268,14 @@ private fun MessageCard(activity: IslandActivity, onReply: (ReplyRecipient, Stri
                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                 cursorBrush = SolidColor(activity.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) onReply(recipient, text.trim()) }),
+                keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f).testTag("island_reply_input"),
                 decorationBox = { field ->
                     if (text.isEmpty()) Text("Rispondi…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
                     field()
                 },
             )
-            IconButton(onClick = { onReply(recipient, text.trim()) }, enabled = text.isNotBlank()) {
+            IconButton(onClick = ::send, enabled = text.isNotBlank()) {
                 Icon(
                     Icons.AutoMirrored.Rounded.Send, "Invia", modifier = Modifier.size(20.dp),
                     tint = activity.accent.copy(alpha = if (text.isBlank()) 0.35f else 1f),

@@ -64,11 +64,9 @@ import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -129,7 +127,6 @@ fun ControlCenterOverlay(
     state: LauncherUiState,
     onDismiss: () -> Unit,
     onToggleTorch: () -> Unit,
-    onToggleDarkTheme: () -> Unit,
     onVolumeChange: (Float) -> Unit,
     onOpenSystem: (String) -> Unit,
     onOpenNotifAccess: () -> Unit,
@@ -210,15 +207,6 @@ fun ControlCenterOverlay(
                         accent = glass.accentAmber,
                         onClick = onToggleTorch,
                         modifier = Modifier.weight(1f).testTag("cc_torch_toggle"),
-                    )
-                    QuickTileButton(
-                        title = if (state.prefs.darkTheme) "Scuro" else "Chiaro",
-                        subtitle = "Aspetto",
-                        icon = if (state.prefs.darkTheme) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                        active = state.prefs.darkTheme,
-                        accent = glass.accentViolet,
-                        onClick = onToggleDarkTheme,
-                        modifier = Modifier.weight(1f).testTag("cc_theme_toggle"),
                     )
                 }
 
@@ -420,11 +408,12 @@ fun SettingsBottomSheet(
     onSetDockHeight: (Int) -> Unit,
     onSetDockBottomOffset: (Int) -> Unit,
     onToggleThematicPage: (ThematicPage, Boolean) -> Unit,
-    onSetDarkTheme: (Boolean) -> Unit,
     onSetHomeAuto: (Boolean) -> Unit,
     onSetSystemStatusBar: (Boolean) -> Unit,
     onSetInstantSearch: (Boolean) -> Unit,
     onSetNightDim: (Boolean) -> Unit,
+    onSetIslandLively: (Boolean) -> Unit,
+    onSetIslandCare: (Boolean) -> Unit,
     onExportConfig: (Uri) -> Unit,
     onImportConfig: (Uri) -> Unit,
     onSetWallpaperAccent: (Boolean) -> Unit,
@@ -689,7 +678,6 @@ fun SettingsBottomSheet(
             }
 
             SettingSwitchRow("Etichette nomi app", state.prefs.showLabels, onSetShowLabels)
-            SettingSwitchRow("Tema scuro vetro", state.prefs.darkTheme, onSetDarkTheme)
             SettingSwitchRow("Home con le app più usate", state.prefs.homeAuto, onSetHomeAuto)
             SettingSwitchRow("Tastiera subito nell'elenco app", state.prefs.instantSearch, onSetInstantSearch)
             SettingSwitchRow("Sfondo più scuro di notte", state.prefs.nightDim, onSetNightDim)
@@ -731,6 +719,8 @@ fun SettingsBottomSheet(
             Text("Dynamic Island", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             SettingSwitchRow("Mostra sempre la pillola", state.prefs.islandAlwaysVisible, onSetIslandAlways)
             SettingSwitchRow("Espandi nuove notifiche", state.prefs.islandAutoExpand, onSetIslandAutoExpand)
+            SettingSwitchRow("Island viva: luna, carica, occhi", state.prefs.islandLively, onSetIslandLively)
+            SettingSwitchRow("Promemoria acqua e postura", state.prefs.islandCare, onSetIslandCare)
             SettingSwitchRow("Feedback aptico", state.prefs.islandHaptics, onSetIslandHaptics)
             SettingSwitchRow("Barra di stato di sistema", state.prefs.systemStatusBar, onSetSystemStatusBar)
             Text("Con la barra di stato di sistema attiva, la Island non riceve tocchi.",

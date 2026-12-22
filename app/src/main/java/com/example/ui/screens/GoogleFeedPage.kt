@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ShortcutPreset
+import com.example.ui.components.QuickLinksGrid
+import com.example.launcher.EditLinks
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import android.graphics.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,20 +81,12 @@ private val GoogleRed = Color(0xFFEA4335)
 private val GoogleYellow = Color(0xFFFBBC05)
 private val GoogleGreen = Color(0xFF34A853)
 
-private data class GoogleShortcut(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val accent: Color,
-    val packageName: String?,
-    val fallbackUrl: String,
-)
-
 /**
  * Pixel / Motorola-style Google section on the leftmost Home pager screen.
  * Connects directly to Google Search, Voice Search, Lens, Discover, installed Google apps,
  * and core Google web services via real Android intents.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GoogleFeedPage(
     state: LauncherUiState,
@@ -101,6 +98,9 @@ fun GoogleFeedPage(
     onOpenLens: () -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
+    onEditLinks: EditLinks,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     newsContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -113,7 +113,7 @@ fun GoogleFeedPage(
 
     val shortcuts = remember {
         listOf(
-            GoogleShortcut(
+            ShortcutPreset(
                 title = "Notizie",
                 subtitle = "Google News",
                 icon = Icons.Rounded.Newspaper,
@@ -121,7 +121,7 @@ fun GoogleFeedPage(
                 packageName = "com.google.android.apps.magazines",
                 fallbackUrl = "https://news.google.com/?hl=it&gl=IT",
             ),
-            GoogleShortcut(
+            ShortcutPreset(
                 title = "Meteo",
                 subtitle = "Previsioni live",
                 icon = Icons.Rounded.WbSunny,
@@ -129,7 +129,7 @@ fun GoogleFeedPage(
                 packageName = null,
                 fallbackUrl = "https://www.google.com/search?q=meteo",
             ),
-            GoogleShortcut(
+            ShortcutPreset(
                 title = "Maps",
                 subtitle = "Traffico e percorsi",
                 icon = Icons.Rounded.Map,
@@ -137,7 +137,7 @@ fun GoogleFeedPage(
                 packageName = "com.google.android.apps.maps",
                 fallbackUrl = "https://maps.google.com",
             ),
-            GoogleShortcut(
+            ShortcutPreset(
                 title = "Traduttore",
                 subtitle = "Testo e voce",
                 icon = Icons.Rounded.Translate,
@@ -145,7 +145,7 @@ fun GoogleFeedPage(
                 packageName = "com.google.android.apps.translate",
                 fallbackUrl = "https://translate.google.com",
             ),
-            GoogleShortcut(
+            ShortcutPreset(
                 title = "YouTube",
                 subtitle = "Video e musica",
                 icon = Icons.Rounded.PlayCircle,
@@ -153,7 +153,7 @@ fun GoogleFeedPage(
                 packageName = "com.google.android.youtube",
                 fallbackUrl = "https://m.youtube.com",
             ),
-            GoogleShortcut(
+            ShortcutPreset(
                 title = "Foto",
                 subtitle = "Libreria cloud",
                 icon = Icons.Rounded.PhotoLibrary,
@@ -166,8 +166,8 @@ fun GoogleFeedPage(
 
     val dynamicBottomPad = 18.dp
 
-    Column(
-        modifier = modifier
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) { Column(
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = state.prefs.edgeSafeMarginDp.dp)
@@ -393,79 +393,17 @@ fun GoogleFeedPage(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Notizie da Google News",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
             newsContent()
         }
 
         // Google Services & Discover shortcuts grid
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Esplora Google",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            shortcuts.chunked(2).forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    pair.forEach { item ->
-                        Surface(
-                            onClick = { onOpenService(item.packageName, item.fallbackUrl, item.title) },
-                            shape = RoundedCornerShape(22.dp),
-                            color = glass.fillStrong,
-                            modifier = Modifier
-                                .weight(1f)
-                                .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
-                                .testTag("google_shortcut_${item.title.lowercase()}"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(item.accent.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.title,
-                                        tint = item.accent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.title,
-                                        color = Color.White,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = item.subtitle,
-                                        color = Color.White.copy(alpha = 0.65f),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+        QuickLinksGrid(
+            title = "Esplora Google",
+            page = "GOOGLE",
+            presets = shortcuts,
+            saved = state.prefs.quickLinks["GOOGLE"],
+            onEdit = onEditLinks,
+            onOpen = onOpenService,
+        )
+    } }
 }

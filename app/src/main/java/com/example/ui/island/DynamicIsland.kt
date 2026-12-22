@@ -1,5 +1,14 @@
 package com.example.ui.island
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.rounded.SelfImprovement
+import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.combinedClickable
+import com.example.launcher.live.IslandMood
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -107,6 +116,9 @@ fun DynamicIslandOverlay(
     alwaysVisible: Boolean,
     hapticsEnabled: Boolean,
     nowPlaying: NowPlaying?,
+    mood: IslandMood,
+    onTools: () -> Unit,
+    onTouched: () -> Unit,
     onToggleExpand: () -> Unit,
     onCollapse: () -> Unit,
     onCycleActivity: (Boolean) -> Unit,
@@ -129,12 +141,20 @@ fun DynamicIslandOverlay(
     val artAccent = rememberArtAccent(nowPlaying?.art, IrisViolet)
     val primary = activities.firstOrNull()?.let { if (it.type == IslandType.MUSIC) it.copy(accent = artAccent) else it }
     val secondary = activities.getOrNull(1)
+    // Due occhi salutano un avviso appena arrivato, una volta sola.
+    val arrival = primary?.takeIf { mood.lively && (it.type == IslandType.MESSAGE || it.type == IslandType.REAL_NOTIFICATION) }?.id
+    var greeted by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(arrival) {
+        if (arrival != null) delay(1_500L)
+        greeted = arrival
+    }
+    val greeting = arrival?.takeIf { it != greeted }
     // Con caratteri grandi la scheda cresce insieme al testo.
     val fontGrowth = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     val shouldShow = alwaysVisible || primary != null
 
     val targetWidth = when {
-        isExpanded && primary != null -> 356.dp
+        isExpanded && primary != null -> minOf(356.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp)
         primary != null -> geometry.holeWidth + 124.dp
         else -> geometry.holeWidth + 62.dp
     }
@@ -201,6 +221,12 @@ fun DynamicIslandOverlay(
             Box(contentAlignment = Alignment.TopCenter) {
                 Box(
                     modifier = Modifier
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                onTouched()
+                            }
+                        }
                         .widthIn(max = 382.dp)
                         .width(animWidth)
                         .height(animHeight)
@@ -270,9 +296,14 @@ fun DynamicIslandOverlay(
                                 onHorizontalDrag = { _, dragAmount -> dragX += dragAmount },
                             )
                         }
-                        .clickable(
+                        .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            onLongClickLabel = "Comandi rapidi",
+                            onLongClick = {
+                                if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onTools()
+                            },
                         ) {
                             if (hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -310,9 +341,10 @@ fun DynamicIslandOverlay(
                                 onAction = onAction,
                             )
                         } else if (primary != null) {
-                            CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
+                            if (primary.id == greeting) IslandEyes(geometry.holeWidth)
+                            else CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
                         } else {
-                            IdleIslandPill()
+                            IdleIslandPill(mood, geometry.holeWidth)
                         }
                     }
                 }
@@ -358,14 +390,10 @@ private fun expandedHeightFor(activity: IslandActivity) = when (activity.type) {
     IslandType.MESSAGE -> if (activity.canReply) 206.dp else 134.dp
     IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL -> 92.dp
     IslandType.TIMER -> if (activity.notification?.actions.isNullOrEmpty()) 96.dp else 142.dp
-    IslandType.BATTERY -> 84.dp
+    IslandType.BATTERY, IslandType.HINT -> 84.dp
     IslandType.PROGRESS, IslandType.NAVIGATION -> 138.dp
     IslandType.REAL_NOTIFICATION -> 134.dp
 }
-
-/** A riposo la Island e solo nero OLED attorno al foro: elegante e a costo zero. */
-@Composable
-private fun IdleIslandPill() = Box(Modifier.fillMaxSize())
 
 /** Contenuto ai due lati del foro: a sinistra chi, a destra cosa. Al centro resta la fotocamera. */
 @Composable
@@ -382,7 +410,7 @@ private fun CompactIslandPill(primary: IslandActivity, holeWidth: androidx.compo
             val clock = rememberChronometer(primary.chronometerBase, primary.countDown)
             when {
                 primary.type == IslandType.MUSIC -> EqualizerBars(primary.isPlaying, primary.accent)
-                primary.type == IslandType.BATTERY -> CompactText(primary.badgeText, primary.accent)
+                primary.type == IslandType.BATTERY || primary.type == IslandType.HINT -> CompactText(primary.badgeText, primary.accent)
                 clock != null -> CompactText(clock, primary.accent)
                 primary.notification?.critical != null -> CompactText(primary.notification.critical, primary.accent)
                 primary.progress != null -> MiniProgressRing(primary.progress, primary.accent)
@@ -421,6 +449,7 @@ internal fun islandIcon(activity: IslandActivity) = when (activity.type) {
     IslandType.NAVIGATION -> Icons.Rounded.Navigation
     IslandType.PROGRESS -> Icons.Rounded.Downloading
     IslandType.BATTERY -> if (activity.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd
+    IslandType.HINT -> if (activity.badgeText == "Acqua") Icons.Rounded.WaterDrop else Icons.Rounded.SelfImprovement
     IslandType.REAL_NOTIFICATION -> Icons.Rounded.Notifications
 }
 

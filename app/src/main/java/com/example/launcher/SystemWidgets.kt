@@ -23,13 +23,34 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.abs
 
-/** Widget di un'altra app ospitato nella home. */
+/** Widget di un'altra app; [page] e il nome della pagina che lo ospita. */
 @Immutable
-data class SystemWidget(val id: Int, val heightDp: Int)
+data class SystemWidget(val id: Int, val heightDp: Int, val page: String = HOME_PAGE)
+
+const val HOME_PAGE = "HOME"
+
+internal fun encodeSystemWidgets(widgets: List<SystemWidget>): String = widgets.joinToString("|") { "${it.id}:${it.heightDp}:${it.page}" }
+
+internal fun decodeSystemWidgets(raw: String?): List<SystemWidget> = raw.orEmpty().split("|").mapNotNull {
+    val fields = it.split(':')
+    val id = fields[0].toIntOrNull() ?: return@mapNotNull null
+    // I widget salvati prima delle pagine stavano tutti in home.
+    SystemWidget(id, (fields.getOrNull(1)?.toIntOrNull() ?: 180).coerceIn(60, 600), fields.getOrNull(2)?.ifBlank { null } ?: HOME_PAGE)
+}.distinctBy { it.id }
+
+/** Sposta un widget fra quelli della sua pagina, senza toccare le altre. */
+internal fun moveSystemWidget(widgets: List<SystemWidget>, id: Int, delta: Int): List<SystemWidget> {
+    val moved = widgets.firstOrNull { it.id == id } ?: return widgets
+    val places = widgets.indices.filter { widgets[it].page == moved.page }
+    val at = places.indexOfFirst { widgets[it].id == id }
+    val target = places.getOrNull(at + delta) ?: return widgets
+    return widgets.toMutableList().also { it[places[at]] = widgets[target]; it[target] = moved }
+}
 
 private const val HOST_ID = 0x15A
 private const val REQUEST_CONFIGURE = 0x15B
 private const val STATE_PENDING = "isola_pending_widget"
+private const val STATE_PAGE = "isola_pending_page"
 
 /** I widget Android veri: scelta, consenso, configurazione e disegno. Aggiornamenti solo a home visibile. */
 class SystemWidgets(private val activity: ComponentActivity, private val onAdded: (SystemWidget, AppWidgetProviderInfo) -> Unit) {
@@ -41,6 +62,7 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
     private var generation by mutableIntStateOf(0)
     // In attesa di consenso o configurazione: sopravvive alla ricreazione della schermata.
     private var pending = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var pendingPage = HOME_PAGE
 
     private val bind = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) configure() else discard()
@@ -48,13 +70,16 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
 
     init {
         activity.savedStateRegistry.registerSavedStateProvider(STATE_PENDING) {
-            android.os.Bundle().apply { putInt(STATE_PENDING, pending) }
+            android.os.Bundle().apply { putInt(STATE_PENDING, pending); putString(STATE_PAGE, pendingPage) }
         }
     }
 
     fun restore() {
         activity.savedStateRegistry.consumeRestoredStateForKey(STATE_PENDING)
-            ?.let { pending = it.getInt(STATE_PENDING, AppWidgetManager.INVALID_APPWIDGET_ID) }
+            ?.let {
+                pending = it.getInt(STATE_PENDING, AppWidgetManager.INVALID_APPWIDGET_ID)
+                pendingPage = it.getString(STATE_PAGE) ?: HOME_PAGE
+            }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -91,8 +116,9 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
 
     fun label(info: AppWidgetProviderInfo): String = info.loadLabel(activity.packageManager)
 
-    fun add(info: AppWidgetProviderInfo) {
+    fun add(info: AppWidgetProviderInfo, page: String) {
         discard()
+        pendingPage = page
         pending = host.allocateAppWidgetId()
         if (manager.bindAppWidgetIdIfAllowed(pending, info.profile, info.provider, null)) return configure()
         bind.launch(
@@ -121,7 +147,7 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
         pending = AppWidgetManager.INVALID_APPWIDGET_ID
         val info = manager.getAppWidgetInfo(id) ?: return
         val density = activity.resources.displayMetrics.density
-        onAdded(SystemWidget(id, (info.minHeight / density).toInt().coerceIn(90, 420)), info)
+        onAdded(SystemWidget(id, (info.minHeight / density).toInt().coerceIn(90, 420), pendingPage), info)
     }
 
     private fun discard() {

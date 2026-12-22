@@ -21,3 +21,7 @@
 17. **Schermata solo in verticale:** in orizzontale il foro e di lato. Rivedere con I-29.
 18. **Vecchie chiavi di home e barra:** nessuna migrazione aggiuntiva; l'unico telefono in uso e gia convertito.
 19. **Cartelle come caselle fissate:** la classifica d'uso non le sposta e le app al loro interno non occupano altre caselle. Home e cartelle si salvano insieme.
+20. **Banner e Island mai insieme:** Isola non puo spegnere il banner di un'altra app, quindi gli cede il passo per 6 secondi e poi mostra solo la pillola. Nessuna notifica viene rinviata o cancellata.
+21. **Comandi della Island con doppio tocco sulla home**, oltre al tocco lungo sulla pillola: con la barra di stato di sistema visibile Android trattiene i tocchi in alto.
+22. **Focus:** il ritorno alla normalita si salva prima di zittire il telefono, con due avvisi di fine indipendenti e nuovi tentativi se il servizio notifiche e scollegato.
+23. **Tolto il tema chiaro:** testo bianco su superfici chiare, illeggibile in quasi tutte le pagine. Da rifare per intero, se servira.

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.ShortcutPreset
+import com.example.ui.components.QuickLinksGrid
+import com.example.launcher.EditLinks
 import android.graphics.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,15 +86,6 @@ import com.example.ui.theme.IrisViolet
 import com.example.ui.theme.IsolaTheme
 import com.example.ui.theme.SolarAmber
 
-private data class ThematicShortcut(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val accent: Color,
-    val packageName: String?,
-    val fallbackUrl: String,
-)
-
 private data class AiProviderOption(
     val label: String,
     val baseUrl: String,
@@ -110,6 +104,8 @@ fun AiToolsPage(
     onOpenAppMenu: (AppEntry) -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
     onOpenAiPrompt: (providerBaseUrl: String, queryParam: String, prompt: String, label: String) -> Unit,
+    onEditLinks: EditLinks,
+    widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val glass = IsolaTheme.glass
@@ -131,12 +127,12 @@ fun AiToolsPage(
 
     val shortcuts = remember {
         listOf(
-            ThematicShortcut("Gemini", "Assistente Google", Icons.Rounded.AutoAwesome, AuroraCyan, "com.google.android.apps.bard", "https://gemini.google.com"),
-            ThematicShortcut("ChatGPT", "OpenAI", Icons.Rounded.Forum, EmeraldMint, "com.openai.chatgpt", "https://chatgpt.com"),
-            ThematicShortcut("Claude", "Anthropic", Icons.Rounded.Psychology, DuskCoral, "com.anthropic.claude", "https://claude.ai"),
-            ThematicShortcut("Perplexity", "Ricerca AI", Icons.Rounded.TravelExplore, IrisViolet, "ai.perplexity.app.android", "https://www.perplexity.ai"),
-            ThematicShortcut("NotebookLM", "Studio e note", Icons.Rounded.AutoStories, SolarAmber, null, "https://notebooklm.google.com"),
-            ThematicShortcut("Canva AI", "Immagini e design", Icons.Rounded.Brush, Color(0xFF42A5F5), "com.canva.editor", "https://www.canva.com"),
+            ShortcutPreset("Gemini", "Assistente Google", Icons.Rounded.AutoAwesome, AuroraCyan, "com.google.android.apps.bard", "https://gemini.google.com"),
+            ShortcutPreset("ChatGPT", "OpenAI", Icons.Rounded.Forum, EmeraldMint, "com.openai.chatgpt", "https://chatgpt.com"),
+            ShortcutPreset("Claude", "Anthropic", Icons.Rounded.Psychology, DuskCoral, "com.anthropic.claude", "https://claude.ai"),
+            ShortcutPreset("Perplexity", "Ricerca AI", Icons.Rounded.TravelExplore, IrisViolet, "ai.perplexity.app.android", "https://www.perplexity.ai"),
+            ShortcutPreset("NotebookLM", "Studio e note", Icons.Rounded.AutoStories, SolarAmber, null, "https://notebooklm.google.com"),
+            ShortcutPreset("Canva AI", "Immagini e design", Icons.Rounded.Brush, Color(0xFF42A5F5), "com.canva.editor", "https://www.canva.com"),
         )
     }
 
@@ -258,11 +254,15 @@ fun AiToolsPage(
             )
         }
 
-        ShortcutsGrid(
+        QuickLinksGrid(
             title = "Strumenti rapidi",
-            shortcuts = shortcuts,
-            onOpenService = onOpenService,
+            page = "AI_TOOLS",
+            presets = shortcuts,
+            saved = state.prefs.quickLinks["AI_TOOLS"],
+            onEdit = onEditLinks,
+            onOpen = onOpenService,
         )
+        widgets()
     }
 }
 
@@ -278,6 +278,8 @@ fun NewsHubPage(
     onOpenAppMenu: (AppEntry) -> Unit,
     onSearchNews: (String) -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
+    onEditLinks: EditLinks,
+    widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by remember { mutableStateOf("") }
@@ -288,12 +290,12 @@ fun NewsHubPage(
 
     val shortcuts = remember {
         listOf(
-            ThematicShortcut("Google News", "Tutte le fonti", Icons.Rounded.Newspaper, AuroraCyan, "com.google.android.apps.magazines", "https://news.google.com/?hl=it&gl=IT"),
-            ThematicShortcut("ANSA", "Ultime notizie", Icons.Rounded.Public, EmeraldMint, null, "https://www.ansa.it"),
-            ThematicShortcut("Corriere", "Cronaca Italia", Icons.Rounded.AutoStories, Color(0xFF90CAF9), null, "https://www.corriere.it"),
-            ThematicShortcut("Repubblica", "Attualità", Icons.Rounded.Newspaper, DuskCoral, null, "https://www.repubblica.it"),
-            ThematicShortcut("Sole 24 Ore", "Finanza e mercati", Icons.Rounded.ShowChart, SolarAmber, null, "https://www.ilsole24ore.com"),
-            ThematicShortcut("The Verge", "Tech globale", Icons.Rounded.TravelExplore, IrisViolet, null, "https://www.theverge.com"),
+            ShortcutPreset("Google News", "Tutte le fonti", Icons.Rounded.Newspaper, AuroraCyan, "com.google.android.apps.magazines", "https://news.google.com/?hl=it&gl=IT"),
+            ShortcutPreset("ANSA", "Ultime notizie", Icons.Rounded.Public, EmeraldMint, null, "https://www.ansa.it"),
+            ShortcutPreset("Corriere", "Cronaca Italia", Icons.Rounded.AutoStories, Color(0xFF90CAF9), null, "https://www.corriere.it"),
+            ShortcutPreset("Repubblica", "Attualità", Icons.Rounded.Newspaper, DuskCoral, null, "https://www.repubblica.it"),
+            ShortcutPreset("Sole 24 Ore", "Finanza e mercati", Icons.Rounded.ShowChart, SolarAmber, null, "https://www.ilsole24ore.com"),
+            ShortcutPreset("The Verge", "Tech globale", Icons.Rounded.TravelExplore, IrisViolet, null, "https://www.theverge.com"),
         )
     }
 
@@ -384,11 +386,15 @@ fun NewsHubPage(
             )
         }
 
-        ShortcutsGrid(
+        QuickLinksGrid(
             title = "Testate rapide",
-            shortcuts = shortcuts,
-            onOpenService = onOpenService,
+            page = "NEWS",
+            presets = shortcuts,
+            saved = state.prefs.quickLinks["NEWS"],
+            onEdit = onEditLinks,
+            onOpen = onOpenService,
         )
+        widgets()
     }
 }
 
@@ -403,6 +409,8 @@ fun MediaHubPage(
     onLaunchApp: (AppEntry, Rect?) -> Unit,
     onOpenAppMenu: (AppEntry) -> Unit,
     onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
+    onEditLinks: EditLinks,
+    widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val installedMediaApps = remember(state.apps, state.usageRanking) {
@@ -411,12 +419,12 @@ fun MediaHubPage(
 
     val shortcuts = remember {
         listOf(
-            ThematicShortcut("YouTube", "Video e live", Icons.Rounded.PlayCircle, Color(0xFFFF5252), "com.google.android.youtube", "https://m.youtube.com"),
-            ThematicShortcut("Spotify", "Musica e podcast", Icons.Rounded.Headphones, EmeraldMint, "com.spotify.music", "https://open.spotify.com"),
-            ThematicShortcut("Netflix", "Film e serie", Icons.Rounded.Movie, Color(0xFFE53935), "com.netflix.mediaclient", "https://www.netflix.com"),
-            ThematicShortcut("Prime Video", "Streaming", Icons.Rounded.LiveTv, AuroraCyan, "com.amazon.avod.thirdpartyclient", "https://www.primevideo.com"),
-            ThematicShortcut("YT Music", "Playlist", Icons.Rounded.MusicNote, DuskCoral, "com.google.android.apps.youtube.music", "https://music.youtube.com"),
-            ThematicShortcut("Foto", "Ricordi e album", Icons.Rounded.PhotoLibrary, SolarAmber, "com.google.android.apps.photos", "https://photos.google.com"),
+            ShortcutPreset("YouTube", "Video e live", Icons.Rounded.PlayCircle, Color(0xFFFF5252), "com.google.android.youtube", "https://m.youtube.com"),
+            ShortcutPreset("Spotify", "Musica e podcast", Icons.Rounded.Headphones, EmeraldMint, "com.spotify.music", "https://open.spotify.com"),
+            ShortcutPreset("Netflix", "Film e serie", Icons.Rounded.Movie, Color(0xFFE53935), "com.netflix.mediaclient", "https://www.netflix.com"),
+            ShortcutPreset("Prime Video", "Streaming", Icons.Rounded.LiveTv, AuroraCyan, "com.amazon.avod.thirdpartyclient", "https://www.primevideo.com"),
+            ShortcutPreset("YT Music", "Playlist", Icons.Rounded.MusicNote, DuskCoral, "com.google.android.apps.youtube.music", "https://music.youtube.com"),
+            ShortcutPreset("Foto", "Ricordi e album", Icons.Rounded.PhotoLibrary, SolarAmber, "com.google.android.apps.photos", "https://photos.google.com"),
         )
     }
 
@@ -448,11 +456,15 @@ fun MediaHubPage(
             )
         }
 
-        ShortcutsGrid(
+        QuickLinksGrid(
             title = "Piattaforme rapide",
-            shortcuts = shortcuts,
-            onOpenService = onOpenService,
+            page = "MEDIA",
+            presets = shortcuts,
+            saved = state.prefs.quickLinks["MEDIA"],
+            onEdit = onEditLinks,
+            onOpen = onOpenService,
         )
+        widgets()
     }
 }
 
@@ -525,79 +537,6 @@ private fun InstalledAppsStrip(
                     onLongClick = { onOpenAppMenu(app) },
                     modifier = Modifier.width(68.dp),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShortcutsGrid(
-    title: String,
-    shortcuts: List<ThematicShortcut>,
-    onOpenService: (packageName: String?, fallbackUrl: String, label: String) -> Unit,
-) {
-    val glass = IsolaTheme.glass
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = title,
-            color = Color.White.copy(alpha = 0.85f),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        shortcuts.chunked(2).forEach { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                pair.forEach { item ->
-                    Surface(
-                        onClick = { onOpenService(item.packageName, item.fallbackUrl, item.title) },
-                        shape = RoundedCornerShape(22.dp),
-                        color = glass.fillStrong,
-                        modifier = Modifier
-                            .weight(1f)
-                            .border(0.5.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
-                            .testTag("thematic_shortcut_${item.title.lowercase().replace(" ", "_")}"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(item.accent.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = item.title,
-                                    tint = item.accent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = item.subtitle,
-                                    color = Color.White.copy(alpha = 0.65f),
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
     }

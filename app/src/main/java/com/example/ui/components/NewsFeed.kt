@@ -1,5 +1,16 @@
 package com.example.ui.components
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import java.util.Date
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -33,18 +44,38 @@ import com.example.launcher.live.NewsState
 import com.example.launcher.live.NewsTopic
 import com.example.ui.theme.IsolaTheme
 
-/** Notizie di Google News. Si aggiorna solo quando la si guarda; da mettere dentro un contenitore scorrevole. */
+/** Notizie di Google News in un solo pannello. Si aggiorna solo quando la si guarda; da mettere dentro un contenitore scorrevole. */
 @Composable
 fun NewsFeed(
     news: NewsState,
     onSelectTopic: (NewsTopic) -> Unit,
+    onRefresh: () -> Unit,
     onOpen: (NewsItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val glass = IsolaTheme.glass
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(26.dp)
     LaunchedEffect(Unit) { onSelectTopic(news.topic) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().clip(shape).background(glass.fillStrong).border(1.dp, glass.border, shape).padding(vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Google News", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    when {
+                        news.loading -> "Aggiorno…"
+                        news.failed -> "Non raggiungibili, riprova"
+                        else -> news.updatedAt?.let { "Aggiornate alle ${DateFormat.getTimeFormat(context).format(Date(it))}" }.orEmpty()
+                    },
+                    color = glass.subContent, fontSize = 12.sp,
+                )
+            }
+            IconButton(onClick = onRefresh, enabled = !news.loading) {
+                if (news.loading) CircularProgressIndicator(Modifier.size(20.dp), color = glass.accentCyan, strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Refresh, "Aggiorna le notizie", tint = glass.accentCyan)
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp)) {
             for (topic in NewsTopic.entries) {
                 val active = topic == news.topic
                 Box(
@@ -55,50 +86,34 @@ fun NewsFeed(
                     Text(
                         topic.label, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         color = if (active) Color(0xFF0B1020) else Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.clip(CircleShape).background(if (active) glass.accentCyan else glass.fillStrong)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        modifier = Modifier.clip(CircleShape).background(if (active) glass.accentCyan else Color.Transparent)
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
             }
         }
-        if (news.items.isEmpty()) {
-            Text(
-                when {
-                    news.loading -> "Carico le notizie…"
-                    news.failed -> "Notizie non raggiungibili. Tocca per riprovare."
-                    else -> ""
-                },
-                color = glass.subContent, fontSize = 14.sp,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clickable(enabled = news.failed) { onSelectTopic(news.topic) }.padding(vertical = 14.dp),
-            )
+        news.items.forEachIndexed { index, item ->
+            if (index > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Color.White.copy(alpha = 0.09f)))
+            NewsRow(item) { onOpen(item) }
         }
-        if (news.failed && news.items.isNotEmpty()) Text(
-            "Titoli non aggiornati. Tocca per riprovare.", color = glass.subContent, fontSize = 13.sp,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onSelectTopic(news.topic) }.padding(vertical = 14.dp),
-        )
-        news.items.forEachIndexed { index, item -> NewsCard(item, lead = index == 0) { onOpen(item) } }
     }
 }
 
 @Composable
-private fun NewsCard(item: NewsItem, lead: Boolean, onClick: () -> Unit) {
+private fun NewsRow(item: NewsItem, onClick: () -> Unit) {
     val glass = IsolaTheme.glass
     val age = remember(item) { item.publishedAt?.let { ageLabel(System.currentTimeMillis() - it) } }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(if (lead) 26.dp else 20.dp))
-            .background(if (lead) glass.accentCyan.copy(alpha = 0.22f) else glass.fillStrong)
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = if (lead) 18.dp else 13.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
-            listOfNotNull(item.source.ifBlank { null }, age).joinToString(" · "),
-            color = glass.accentCyan, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            item.title, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
         Text(
-            item.title, color = Color.White, fontSize = if (lead) 20.sp else 15.sp, lineHeight = if (lead) 26.sp else 20.sp,
-            fontWeight = if (lead) FontWeight.SemiBold else FontWeight.Medium, maxLines = 4, overflow = TextOverflow.Ellipsis,
+            listOfNotNull(item.source.ifBlank { null }, age).joinToString(" · "),
+            color = glass.accentCyan, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }

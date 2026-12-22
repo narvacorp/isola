@@ -1,5 +1,6 @@
 package com.example.launcher
 
+import com.example.launcher.live.FocusSession
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationManager
@@ -52,6 +53,8 @@ data class LiveNotification(
     /** I pulsanti veri della notifica, esclusi quelli che chiedono un testo. */
     val actions: List<LiveAction> = emptyList(),
     val isNew: Boolean = false,
+    /** Android la mostra anche nel banner in alto. */
+    val banner: Boolean = false,
     val user: UserHandle? = null,
     val userSerial: Long = -1L,
     val conversationId: String? = null,
@@ -158,6 +161,25 @@ object LiveNotifications {
 
     private var service: IsolaNotificationListener? = null
 
+    private val silence = MutableStateFlow(false)
+    val quiet: StateFlow<Boolean> = silence.asStateFlow()
+
+    internal fun onFilter(filter: Int) {
+        silence.value = filter != NotificationListenerService.INTERRUPTION_FILTER_ALL &&
+            filter != NotificationListenerService.INTERRUPTION_FILTER_UNKNOWN
+    }
+
+    /** Non disturbare con le eccezioni scelte dall'utente (preferiti, sveglie). Falso se il servizio non e collegato. */
+    @Synchronized
+    fun setQuiet(on: Boolean): Boolean {
+        val listener = service ?: return false
+        return runCatching {
+            listener.requestInterruptionFilter(
+                if (on) NotificationListenerService.INTERRUPTION_FILTER_PRIORITY else NotificationListenerService.INTERRUPTION_FILTER_ALL,
+            )
+        }.isSuccess
+    }
+
     @Synchronized
     internal fun publish(owner: IsolaNotificationListener, all: Collection<LiveNotification>, connect: Boolean = false) {
         if (connect) service = owner
@@ -234,6 +256,13 @@ class IsolaNotificationListener : NotificationListenerService() {
         val ranking = currentRanking
         runCatching { activeNotifications }.getOrNull()?.forEach { accept(it, ranking, seed = true) }
         publish(connect = true)
+        LiveNotifications.onFilter(runCatching { currentInterruptionFilter }.getOrDefault(INTERRUPTION_FILTER_UNKNOWN))
+        FocusSession.restore(this)
+    }
+
+    override fun onInterruptionFilterChanged(interruptionFilter: Int) {
+        LiveNotifications.onFilter(interruptionFilter)
+        if (interruptionFilter == INTERRUPTION_FILTER_ALL) FocusSession.onQuietEnded(this)
     }
 
     override fun onListenerDisconnected() {
@@ -386,8 +415,11 @@ class IsolaNotificationListener : NotificationListenerService() {
             val rank = Ranking()
             if (ranking.getRanking(sbn.key, rank)) rank.conversationShortcutInfo?.id else null
         } else null
+        val rank = Ranking()
+        val banner = ranking.getRanking(sbn.key, rank) && rank.importance >= NotificationManager.IMPORTANCE_HIGH &&
+            (Build.VERSION.SDK_INT < 28 || rank.suppressedVisualEffects and NotificationManager.Policy.SUPPRESSED_EFFECT_PEEK == 0)
         return LiveNotification(
-            key = sbn.key, packageName = pkg, appLabel = label,
+            banner = banner, key = sbn.key, packageName = pkg, appLabel = label,
             title = text(Notification.EXTRA_TITLE).ifBlank { metric?.label.orEmpty() },
             text = text(Notification.EXTRA_BIG_TEXT).ifBlank { text(Notification.EXTRA_TEXT) },
             postTime = sbn.postTime, kind = kind,

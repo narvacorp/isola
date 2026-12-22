@@ -63,6 +63,8 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".launcher.live.FocusEndReceiver" android:exported="false" />
+
         <service
             android:name=".launcher.IsolaNotificationListener"
             android:exported="true"

@@ -1,5 +1,10 @@
 package com.example.launcher
 
+import com.example.launcher.live.skyFor
+import com.example.launcher.live.careDue
+import com.example.launcher.live.alarmSoon
+import com.example.launcher.live.IslandMood
+import com.example.launcher.live.FocusSession
 import kotlinx.coroutines.flow.map
 import com.example.launcher.apps.QuickAction
 import android.app.Application
@@ -233,6 +238,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun onStart() {
         visible = true
+        refreshIslandMood()
         hardware.register()
         media.start()
         _notifAccessGranted.value = IsolaNotificationListener.isAccessEnabled(getApplication())
@@ -354,10 +360,30 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (item.kind != Kind.MESSAGE && item.kind != Kind.ALERT && item.kind != Kind.CALL_INCOMING) continue
                 // A home nascosta parlano gia le notifiche: qui non si avvia nulla.
                 if (!visible) continue
-                if (_prefs.value.islandAutoExpand && item.kind != Kind.ALERT) _isIslandExpanded.value = true
-                _fresh.update { it + item.key }
                 viewModelScope.launch {
+                    // Il banner di Android copre la Island e ha gia testo e risposta: prima lui, poi lei, compatta.
+                    if (item.banner && item.kind != Kind.CALL_INCOMING) {
+                        delay(BANNER_MS)
+                        if (!visible || LiveNotifications.items.value.none { it.key == item.key }) return@launch
+                    } else if (_prefs.value.islandAutoExpand && item.kind != Kind.ALERT && !_isIslandExpanded.value) {
+                        if (item.kind == Kind.MESSAGE && _prefs.value.islandLively) {
+                            // Prima gli occhi, poi la scheda; se nel frattempo e sparita non si apre nulla.
+                            _fresh.update { it + item.key }
+                            delay(EYES_MS)
+                            if (!visible || LiveNotifications.items.value.none { it.key == item.key }) {
+                                _fresh.update { it - item.key }
+                                return@launch
+                            }
+                        }
+                        _isIslandExpanded.value = true
+                        openedFor = item.key.takeIf { item.kind != Kind.CALL_INCOMING }
+                    }
+                    // Una chiamata resta aperta finche squilla, anche se sotto c'era un messaggio.
+                    if (item.kind == Kind.CALL_INCOMING) openedFor = null
+                    _fresh.update { it + item.key }
                     delay(FRESH_MS)
+                    // Aperta da sola e mai toccata: si richiude da sola.
+                    if (openedFor == item.key) collapseIsland()
                     // Non sparire sotto le dita di chi sta leggendo o rispondendo.
                     _isIslandExpanded.first { !it }
                     _fresh.update { it - item.key }
@@ -376,7 +402,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun flashBattery(battery: BatteryTelemetry) {
-        _batteryFlash.value = IslandActivity(
+        flash(IslandActivity(
             id = BATTERY_ID,
             type = IslandType.BATTERY,
             title = if (battery.isCharging) "In carica" else "Batteria",
@@ -386,7 +412,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             batteryPercent = battery.percent,
             isCharging = battery.isCharging,
             progress = (battery.percent / 100f).takeIf { it >= 0f },
-        )
+        ))
+    }
+
+    private fun flash(activity: IslandActivity) {
+        _batteryFlash.value = activity
         batteryJob?.cancel()
         batteryJob = viewModelScope.launch {
             delay(FRESH_MS)
@@ -397,6 +427,53 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ---- Dynamic Island ----
 
+    private val nextAlarm = MutableStateFlow<Long?>(null)
+
+    val islandMood = combine(
+        combine(_prefs, hardware.battery, ::Pair), LiveNotifications.quiet, FocusSession.endsAt, nextAlarm, _weather,
+    ) { (prefs, battery), quiet, focus, alarm, weather ->
+        val now = System.currentTimeMillis()
+        IslandMood(
+            lively = prefs.islandLively, quiet = quiet, focusEndsAt = focus,
+            charge = (battery.percent / 100f).takeIf { battery.isCharging && it >= 0f },
+            nextAlarmAt = alarmSoon(alarm, now), sky = skyFor(weather, now),
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, IslandMood())
+
+    private val careStore by lazy { getApplication<Application>().getSharedPreferences("isola_care", android.content.Context.MODE_PRIVATE) }
+
+    /** A ogni ritorno alla home: qui si leggono le cose che cambiano di rado, senza processi in sottofondo. */
+    private fun refreshIslandMood() {
+        FocusSession.restore(getApplication())
+        nextAlarm.value = runCatching {
+            getApplication<Application>().getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.triggerTime
+        }.getOrNull()
+        val now = System.currentTimeMillis()
+        val last = careStore.getLong("last", 0L)
+        if (!_prefs.value.islandCare || _batteryFlash.value != null) return
+        if (!careDue(last, now, java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))) return
+        val water = !careStore.getBoolean("water", false)
+        careStore.edit().putLong("last", now).putBoolean("water", water).apply()
+        flash(IslandActivity(
+            id = BATTERY_ID, type = IslandType.HINT, accent = AuroraCyan,
+            title = if (water) "Un bicchiere d'acqua?" else "Spalle giù, schiena dritta",
+            subtitle = "Promemoria ogni due ore, si spegne dalle impostazioni",
+            badgeText = if (water) "Acqua" else "Postura",
+        ))
+    }
+
+    fun toggleQuiet() {
+        if (LiveNotifications.setQuiet(!LiveNotifications.quiet.value)) return
+        showFeedback("Serve l'accesso alle notifiche")
+        openNotificationAccessSettings()
+    }
+
+    fun startFocus(minutes: Int) {
+        showFeedback(if (FocusSession.start(getApplication(), minutes)) "Focus per $minutes minuti" else "Serve l'accesso alle notifiche")
+    }
+
+    fun stopFocus() = FocusSession.stop(getApplication())
+
     fun toggleIslandExpanded() {
         if (activitiesFlow.value.isEmpty()) {
             flashBattery(hardware.battery.value)
@@ -406,7 +483,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** La notifica che ha aperto la scheda, finche nessuno la tocca. */
+    private var openedFor: String? = null
+
+    fun onIslandTouched() {
+        openedFor = null
+    }
+
     fun collapseIsland() {
+        openedFor = null
         _isIslandExpanded.value = false
     }
 
@@ -523,7 +608,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // ---- Meteo ----
 
     /** Chiamata solo quando la sezione notizie e sullo schermo: nessun aggiornamento in sottofondo. */
-    fun showNews(topic: NewsTopic) {
+    fun showNews(topic: NewsTopic) = loadNews(topic, force = false)
+
+    fun refreshNews() = loadNews(_news.value.topic, force = true)
+
+    private fun loadNews(topic: NewsTopic, force: Boolean) {
         if (newsJob?.isActive == true && _news.value.topic == topic) return
         newsJob?.cancel()
         newsJob = viewModelScope.launch {
@@ -531,14 +620,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 _news.value = NewsState(topic, loading = true)
                 newsRepo.cached(topic)
             }
-            if (items.isNotEmpty() && !newsRepo.isStale(topic)) {
-                _news.value = NewsState(topic, items)
+            if (!force && items.isNotEmpty() && !newsRepo.isStale(topic)) {
+                _news.value = NewsState(topic, items, updatedAt = newsRepo.updatedAt(topic))
                 return@launch
             }
-            _news.value = NewsState(topic, items, loading = true)
+            _news.value = NewsState(topic, items, loading = true, updatedAt = newsRepo.updatedAt(topic))
             newsRepo.fetch(topic)
-                .onSuccess { _news.value = NewsState(topic, it) }
-                .onFailure { _news.value = NewsState(topic, items, failed = true) }
+                .onSuccess { _news.value = NewsState(topic, it, updatedAt = newsRepo.updatedAt(topic)) }
+                .onFailure { _news.value = NewsState(topic, items, failed = true, updatedAt = newsRepo.updatedAt(topic)) }
         }
     }
 
@@ -676,41 +765,38 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleDockApp(app: AppEntry) {
         closeAppMenu()
-        val current = _prefs.value.dockPackages.orEmpty()
         val key = app.uniqueKey
-        when {
-            key in current -> saveDock(current - key)
-            current.size >= DOCK_SLOTS -> showFeedback("Dock pieno: togli prima un'app")
-            else -> saveDock(current + key)
-        }
+        val current = _prefs.value.dockPackages.orEmpty()
+        if (key !in current && current.size >= DOCK_SLOTS) return showFeedback("Dock pieno: togli prima un'app")
+        editDock { if (key in it) it - key else it + key }
     }
 
     fun moveHomeApp(fromKey: String, toKey: String) {
-        val list = _prefs.value.homeApps.orEmpty().toMutableList()
-        val from = list.indexOf(fromKey)
-        val to = list.indexOf(toKey)
-        if (from < 0 || to < 0 || from == to) return
-        list.add(to, list.removeAt(from))
-        viewModelScope.launch { prefsRepo.setHomeApps(list) }
+        viewModelScope.launch {
+            prefsRepo.editHome { grid ->
+                val from = grid.home.indexOf(fromKey)
+                val to = grid.home.indexOf(toKey)
+                if (from < 0 || to < 0) grid else grid.copy(home = grid.home.toMutableList().apply { add(to, removeAt(from)) })
+            }
+        }
     }
 
     fun swapDockSlots(fromSlot: Int, toSlot: Int) {
-        val list = _prefs.value.dockPackages.orEmpty().toMutableList()
-        if (fromSlot == toSlot || fromSlot !in list.indices || toSlot !in list.indices) return
-        list.add(toSlot, list.removeAt(fromSlot))
-        viewModelScope.launch { prefsRepo.setDockPackages(list) }
+        viewModelScope.launch {
+            prefsRepo.editDock { dock ->
+                if (fromSlot !in dock.indices || toSlot !in dock.indices) dock
+                else dock.toMutableList().apply { add(toSlot, removeAt(fromSlot)) }
+            }
+        }
     }
 
     fun assignDockSlot(slotIndex: Int, key: String) {
-        val list = assignDockKey(_prefs.value.dockPackages.orEmpty(), slotIndex, key)
         _editingDockSlot.value = null
-        saveDock(list)
+        editDock { assignDockKey(it, slotIndex, key) }
     }
 
-    private fun saveDock(keys: List<String>) {
-        viewModelScope.launch {
-            if (prefsRepo.setDockPackages(keys)) refreshHomeApps(force = true)
-        }
+    private fun editDock(change: (List<String>) -> List<String>) {
+        viewModelScope.launch { if (prefsRepo.editDock(change)) refreshHomeApps(force = true) }
     }
 
     // ---- Google Section Actions (Pixel / Motorola style) ----
@@ -902,10 +988,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setEdgeSafeMarginDp(marginDp) }
     }
 
-    fun setDarkTheme(dark: Boolean) {
-        viewModelScope.launch { prefsRepo.setDarkTheme(dark) }
-    }
-
     fun setIslandAlwaysVisible(always: Boolean) {
         viewModelScope.launch { prefsRepo.setIslandAlwaysVisible(always) }
     }
@@ -927,9 +1009,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun toggleThematicPage(page: ThematicPage, enabled: Boolean) {
-        val next = _prefs.value.enabledThematicPages.toMutableSet()
-        if (enabled) next.add(page) else next.remove(page)
-        viewModelScope.launch { prefsRepo.setEnabledThematicPages(next) }
+        viewModelScope.launch { prefsRepo.setThematicPage(page, enabled) }
+    }
+
+    fun editQuickLinks(page: String, change: (List<QuickLink>?) -> List<QuickLink>?) {
+        viewModelScope.launch { prefsRepo.editQuickLinks(page, change) }
+    }
+
+    fun setIslandLively(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setIslandLively(enabled) }
+    }
+
+    fun setIslandCare(enabled: Boolean) {
+        if (enabled) careStore.edit().putLong("last", System.currentTimeMillis()).apply()
+        viewModelScope.launch { prefsRepo.setIslandCare(enabled) }
     }
 
     fun setNightDim(enabled: Boolean) {
@@ -1002,8 +1095,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 return@launch
             }
             // 3B Meteo mostra gia ora e previsioni: quelli di Isola sarebbero doppioni.
-            if (weather) {
-                prefsRepo.setHomeWidgets(_prefs.value.homeWidgets.filterNot { it.kind == WidgetKind.CLOCK_DATE || it.kind == WidgetKind.WEATHER })
+            if (weather && widget.page == HOME_PAGE) {
+                prefsRepo.editHomeWidgets { list -> list.filterNot { it.kind == WidgetKind.CLOCK_DATE || it.kind == WidgetKind.WEATHER } }
             }
         }
     }
@@ -1012,6 +1105,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefsRepo.editSystemWidgets { list -> list.map { if (it.id == id) it.copy(heightDp = heightDp.coerceIn(60, 600)) else it } }
         }
+    }
+
+    fun moveSystemWidget(id: Int, delta: Int) {
+        viewModelScope.launch { prefsRepo.editSystemWidgets { com.example.launcher.moveSystemWidget(it, id, delta) } }
     }
 
     fun removeSystemWidget(id: Int, onRemoved: () -> Unit) {
@@ -1025,51 +1122,33 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 kind = kind,
                 size = size,
             )
-            val saved = when (target) {
-                WidgetBoardTarget.HOME -> prefsRepo.setHomeWidgets(_prefs.value.homeWidgets + newItem)
-                WidgetBoardTarget.HUB -> prefsRepo.setHubWidgets(_prefs.value.hubWidgets + newItem)
-            }
-            if (!saved) return@launch
+            if (!editWidgets(target) { it + newItem }) return@launch
             _widgetPickerTarget.value = null
             showFeedback("Widget aggiunto")
         }
     }
 
+    private suspend fun editWidgets(target: WidgetBoardTarget, change: (List<WidgetItem>) -> List<WidgetItem>): Boolean = when (target) {
+        WidgetBoardTarget.HOME -> prefsRepo.editHomeWidgets(change)
+        WidgetBoardTarget.HUB -> prefsRepo.editHubWidgets(change)
+    }
+
     fun removeWidget(target: WidgetBoardTarget, widgetId: String) {
-        viewModelScope.launch {
-            when (target) {
-                WidgetBoardTarget.HOME -> prefsRepo.setHomeWidgets(_prefs.value.homeWidgets.filterNot { it.id == widgetId })
-                WidgetBoardTarget.HUB -> prefsRepo.setHubWidgets(_prefs.value.hubWidgets.filterNot { it.id == widgetId })
-            }
-        }
+        viewModelScope.launch { editWidgets(target) { list -> list.filterNot { it.id == widgetId } } }
     }
 
     fun cycleWidgetSize(target: WidgetBoardTarget, widgetId: String) {
         viewModelScope.launch {
-            val mapper: (List<WidgetItem>) -> List<WidgetItem> = { list ->
-                list.map { if (it.id == widgetId) it.copy(size = it.size.next()) else it }
-            }
-            when (target) {
-                WidgetBoardTarget.HOME -> prefsRepo.setHomeWidgets(mapper(_prefs.value.homeWidgets))
-                WidgetBoardTarget.HUB -> prefsRepo.setHubWidgets(mapper(_prefs.value.hubWidgets))
-            }
+            editWidgets(target) { list -> list.map { if (it.id == widgetId) it.copy(size = it.size.next()) else it } }
         }
     }
 
     fun moveWidget(target: WidgetBoardTarget, widgetId: String, delta: Int) {
         viewModelScope.launch {
-            val list = when (target) {
-                WidgetBoardTarget.HOME -> _prefs.value.homeWidgets.toMutableList()
-                WidgetBoardTarget.HUB -> _prefs.value.hubWidgets.toMutableList()
-            }
-            val idx = list.indexOfFirst { it.id == widgetId }
-            val nextIdx = idx + delta
-            if (idx !in list.indices || nextIdx !in list.indices) return@launch
-            val item = list.removeAt(idx)
-            list.add(nextIdx, item)
-            when (target) {
-                WidgetBoardTarget.HOME -> prefsRepo.setHomeWidgets(list)
-                WidgetBoardTarget.HUB -> prefsRepo.setHubWidgets(list)
+            editWidgets(target) { list ->
+                val from = list.indexOfFirst { it.id == widgetId }
+                if (from < 0 || from + delta !in list.indices) list
+                else list.toMutableList().apply { add(from + delta, removeAt(from)) }
             }
         }
     }
@@ -1079,21 +1158,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (clean.isEmpty()) return
         viewModelScope.launch {
             val item = ReminderItem(id = "rem_${UUID.randomUUID().toString().take(6)}", text = clean, isDone = false)
-            prefsRepo.setReminders(listOf(item) + _prefs.value.reminders)
+            prefsRepo.editReminders { listOf(item) + it }
+        }
+    }
+
+    fun addNote(text: String) {
+        viewModelScope.launch {
+            val item = ReminderItem(id = "rem_${UUID.randomUUID().toString().take(6)}", text = text, isDone = false)
+            if (prefsRepo.editReminders { listOf(item) + it }) showFeedback("Appunto salvato")
         }
     }
 
     fun toggleReminder(id: String) {
         viewModelScope.launch {
-            prefsRepo.setReminders(_prefs.value.reminders.map {
-                if (it.id == id) it.copy(isDone = !it.isDone) else it
-            })
+            prefsRepo.editReminders { list -> list.map { if (it.id == id) it.copy(isDone = !it.isDone) else it } }
         }
     }
 
     fun deleteReminder(id: String) {
         viewModelScope.launch {
-            prefsRepo.setReminders(_prefs.value.reminders.filterNot { it.id == id })
+            prefsRepo.editReminders { list -> list.filterNot { it.id == id } }
         }
     }
 
@@ -1111,6 +1195,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private companion object {
         const val FRESH_MS = 7_000L
+        const val BANNER_MS = 6_000L
+        const val EYES_MS = 1_350L
         val COMMON_APPS = listOf(
             "com.google.android.apps.maps", "com.google.android.calendar", "com.google.android.gm",
             "com.google.android.apps.photos", "com.google.android.youtube", "com.spotify.music",

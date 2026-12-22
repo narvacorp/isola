@@ -131,6 +131,7 @@ enum class IslandType {
     MUSIC,
     PROGRESS,
     BATTERY,
+    HINT,
     REAL_NOTIFICATION,
 }
 
@@ -156,7 +157,6 @@ data class LauncherPrefs(
     val showLabels: Boolean = true,
     val iconCornerPercent: Int = 28, // 18% = squadrata, 28% = morbida, 50% = tonda
     val edgeSafeMarginDp: Int = 20, // Margine laterale per display curvo 6.67" 20:9
-    val darkTheme: Boolean = true,
     val islandAlwaysVisible: Boolean = true,
     val islandAutoExpand: Boolean = false,
     /** false: barra pulita di Isola, con la Island toccabile. true: barra di sistema. */
@@ -164,6 +164,12 @@ data class LauncherPrefs(
     val wallpaperAccent: Boolean = true,
     val weatherCity: City? = null,
     val islandHaptics: Boolean = true,
+    /** Scorciatoie personalizzate, per pagina; se manca valgono quelle iniziali. */
+    val quickLinks: Map<String, List<QuickLink>> = emptyMap(),
+    /** Luna, anello di carica, occhi e cielo: solo a evento. */
+    val islandLively: Boolean = true,
+    /** Acqua e postura: solo se richiesti. */
+    val islandCare: Boolean = false,
     val dockPackages: List<String>? = null,
     val dockHeightDp: Int = 74, // Altezza/spessore barra applicazioni (60..104 dp)
     val dockBottomOffsetDp: Int = 10, // Distanza dal bordo inferiore (0..120 dp)

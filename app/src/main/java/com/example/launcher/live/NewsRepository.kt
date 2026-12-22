@@ -33,6 +33,7 @@ data class NewsState(
     val items: List<NewsItem> = emptyList(),
     val loading: Boolean = false,
     val failed: Boolean = false,
+    val updatedAt: Long? = null,
 )
 
 /** Feed pubblico di Google News, per uso personale come da sua licenza. Nessun account e nessun dato inviato. */
@@ -42,6 +43,8 @@ class NewsRepository(context: Context) {
     suspend fun cached(topic: NewsTopic): List<NewsItem> = withContext(Dispatchers.IO) {
         runCatching { file(topic).inputStream().use(::parseNews) }.getOrDefault(emptyList())
     }
+
+    fun updatedAt(topic: NewsTopic): Long? = file(topic).lastModified().takeIf { it > 0 }
 
     fun isStale(topic: NewsTopic, now: Long = System.currentTimeMillis()): Boolean =
         now - file(topic).lastModified() !in 0 until 30 * 60_000L

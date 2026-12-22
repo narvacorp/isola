@@ -22,11 +22,11 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-21 | Ricerca di azioni: "wifi", "timer", "batteria" | iOS, Spotlight | M | P1 | fatto, con timer a minuti e calcolatrice |
 | I-22 | Riepilogo contestuale in una riga: sveglia, evento, meteo | Pixel, At a Glance | M | P1 | da fare |
 | I-23 | Nomi delle app: mostra o nascondi solo in home | Android 17 | S | P2 | da fare (oggi è un'unica scelta) |
-| I-24 | Scorciatoie delle app dentro la ricerca | Pixel | M | P2 | da fare |
+| I-24 | Scorciatoie delle app dentro la ricerca | Pixel | M | P2 | confluito in I-58 |
 | I-25 | Cartelle trascinando un'app sull'altra, nome proposto dal catalogo | iOS e Pixel | M | P2 | fatto |
 | I-26 | Icone monocromatiche tinte dallo sfondo | iOS e Pixel | M | P2 | scartato: provate sul telefono, non piacciono (21/12) |
 | I-27 | Pile di widget, scorrimento solo manuale | iOS, Smart Stack | M | P2 | da fare |
-| I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | da fare |
+| I-28 | Organizzatore delle pagine: ordina, nascondi, riempi per tema | Android 17 (visto nelle beta) | M | P2 | confluito in I-53 |
 | I-29 | Island in orizzontale | iOS 27 | S | P2 | da fare |
 | I-30 | Badge separati per profilo di lavoro | Pixel | M | P2 | fatto |
 | I-10 | Widget Android veri nella home, con altezza regolabile (primo: 3B Meteo) | iOS 27 e Pixel | L | P1 | fatto e provato con 3B Meteo |
@@ -42,7 +42,41 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-40 | Icone delle notifiche in memoria e fuori dal thread principale | FMECA | S | P2 | da fare |
 | I-41 | App che cambia nome interno con un aggiornamento: ritrovarla per pacchetto e profilo | FMECA | S | P2 | da fare |
 | I-42 | Copia recuperabile della configurazione, con esportazione | FMECA | M | P2 | esportazione fatta (I-15); manca la copia automatica |
+| I-43 | Una sola superficie: se Android mostra il banner, la Island aspetta e poi resta compatta | review 22/12 | S | P1 | fatto e provato con un banner vero |
+| I-44 | Widget di altre app in ogni pagina, con ricerca, riordino e altezza | review 22/12 | M | P1 | fatto e provato |
+| I-45 | Notizie in un pannello unico, con orario, rotellina e trascinamento per aggiornare | review 22/12 | S | P1 | fatto e provato |
+| I-46 | Strumenti rapidi modificabili (rinomina, sposta, elimina, aggiungi) in Tool AI, Notizie, Media e Google | utente 22/12 | S | P1 | fatto e provato |
+| I-47 | Island viva solo a evento: occhi all'arrivo, luna, anello di carica, pioggia o neve vere, alba e tramonto | review 22/12 | M | P1 | fatto; cielo coperto da test, non ancora visto dal vivo |
+| I-48 | Comandi rapidi della Island: torcia, silenzio, timer, appunto, focus, respiro 4-4, metronomo, dado e moneta | review 22/12 | M | P1 | fatto e provato (torcia e timer da questo pannello esclusi) |
+| I-49 | Acqua e postura, solo se attivati | review 22/12 | S | P2 | fatto, spento all'inizio; da vedere dal vivo |
+| I-50 | Modifiche ravvicinate a barra, home, widget e promemoria senza perdite | review 22/12 | S | P1 | fatto |
+| I-51 | Prova di riavvio, chiamata vera e consumo su una giornata | review 22/12 | S | P1 | da fare, serve l'utente |
+| I-52 | Pagina Notizie: tenerla o toglierla, ora che Google contiene lo stesso flusso | review 22/12 | S | P1 | da decidere (si nasconde gia dalle impostazioni) |
+| I-53 | Pagine create dall'utente: nome, icona, colore, app e widget; quelle attuali diventano modelli eliminabili (assorbe I-28) | review 22/12 | L | P1 | da fare, dopo I-54 |
+| I-54 | Copia automatica della disposizione, cronologia e annulla ultima modifica (completa I-42) | review 22/12 | M | P1 | da fare: rete di sicurezza prima di I-53 |
+| I-55 | Un'unica lista per widget interni e di altre app, riordinabile insieme | review 22/12 | M | P2 | da fare |
+| I-56 | Comportamento per app: Sistema, Isola o Discreta | review 22/12 | M | P2 | da fare; il banner di un'altra app si spegne solo dalle impostazioni di Android, Isola puo portarci l'utente |
+| I-57 | Codici usa e getta e avvisi bancari mascherati nella Island | review 22/12 | S | P1 | da fare |
+| I-58 | Ricerca universale: contatti, file, conversioni, soprannomi delle app (assorbe I-24) | review 22/12 | L | P2 | da fare; contatti e file richiedono permessi |
+| I-59 | AutoDusk nella Island: luna, dissolvenza in corso, conto alla rovescia della sveglia | review 22/12 | M | P2 | da fare dopo le prove di AutoDusk sul telefono; luna e sveglia ci sono gia |
+| I-60 | Gesti configurabili | review 22/12 | M | P2 | da fare; il doppio tocco oggi apre i comandi della Island |
+| I-61 | Scaffale rapido: ultime schermate, appunti, file recenti | review 22/12 | M | P3 | da fare |
+| I-62 | Profili (lavoro, casa, notte) che non spostano mai le icone da soli | review 22/12 | M | P3 | da fare |
+| I-63 | Modalita pulita, home temporanea, pannello prestazioni nella build di prova | review 22/12 | M | P3 | da fare |
+| I-64 | Bussola, nota vocale e schermata dai comandi della Island | review 22/12 | S | P3 | da fare; la schermata richiede l'accessibilita |
+| I-65 | Plugin di compilazione inutilizzati (KSP, Secrets, Google Services) | review 22/12 | S | P3 | da fare; esclusi dal repo i file di chiavi |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
+
+## Ordine consigliato (22/12/2026)
+
+La review esterna del 22/12 riguardava il commit iniziale `7ccdeb4`: risposte e chiamate finte, meteo inventato, animazioni continue e app non aggiornate erano gia corretti il 21/12.
+
+1. I-51 e I-57: affidabilita e riservatezza.
+2. I-54, poi I-53 e I-55: prima la rete di sicurezza, poi le pagine personali.
+3. I-56 e I-59: notifiche per app e AutoDusk.
+4. I-58 e I-60; il resto quando serve.
+
+Regola: ogni novita deve togliere un gesto o rendere piu leggibile. Mai automatismi che spostano icone, ruotano widget o cancellano notifiche.
 
 ## Scelte di non copiare
 

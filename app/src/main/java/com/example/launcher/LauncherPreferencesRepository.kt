@@ -39,7 +39,6 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
         val ICON_CORNER = intPreferencesKey("icon_corner_percent")
         val EDGE_SAFE_MARGIN = intPreferencesKey("edge_safe_margin_dp")
-        val DARK_THEME = booleanPreferencesKey("dark_theme")
         val ISLAND_ALWAYS_VISIBLE = booleanPreferencesKey("island_always_visible")
         val ISLAND_AUTO_EXPAND = booleanPreferencesKey("island_auto_expand")
         val ISLAND_HAPTICS = booleanPreferencesKey("island_haptics")
@@ -60,14 +59,17 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val REMINDERS = stringPreferencesKey("reminders")
         val INSTANT_SEARCH = booleanPreferencesKey("instant_search")
         val NIGHT_DIM = booleanPreferencesKey("night_dim")
+        val QUICK_LINKS = stringPreferencesKey("quick_links")
+        val ISLAND_LIVELY = booleanPreferencesKey("island_lively")
+        val ISLAND_CARE = booleanPreferencesKey("island_care")
         val HOME_FOLDERS = stringPreferencesKey("home_folders")
         val APP_CATEGORIES = stringPreferencesKey("app_categories")
 
         val TEXTS = listOf(WALLPAPER, DOCK_PACKAGES, HOME_APPS, HOME_PINNED, HOME_HIDDEN, WEATHER_CITY,
-            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS).associateBy { it.name }
+            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS, QUICK_LINKS).associateBy { it.name }
         val NUMBERS = listOf(GRID_COLUMNS, ICON_CORNER, EDGE_SAFE_MARGIN, DOCK_HEIGHT_DP, DOCK_BOTTOM_OFFSET_DP).associateBy { it.name }
-        val SWITCHES = listOf(SHOW_LABELS, DARK_THEME, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
-            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM).associateBy { it.name }
+        val SWITCHES = listOf(SHOW_LABELS, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
+            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM, ISLAND_LIVELY, ISLAND_CARE).associateBy { it.name }
     }
 
     val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data
@@ -96,10 +98,12 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             showLabels = prefs[Keys.SHOW_LABELS] ?: true,
             iconCornerPercent = (prefs[Keys.ICON_CORNER] ?: 28).coerceIn(6, 50),
             edgeSafeMarginDp = (prefs[Keys.EDGE_SAFE_MARGIN] ?: 20).coerceIn(12, 28),
-            darkTheme = prefs[Keys.DARK_THEME] ?: true,
             islandAlwaysVisible = prefs[Keys.ISLAND_ALWAYS_VISIBLE] ?: true,
             islandAutoExpand = prefs[Keys.ISLAND_AUTO_EXPAND] ?: false,
             islandHaptics = prefs[Keys.ISLAND_HAPTICS] ?: true,
+            quickLinks = decodeLinks(prefs[Keys.QUICK_LINKS]),
+            islandLively = prefs[Keys.ISLAND_LIVELY] ?: true,
+            islandCare = prefs[Keys.ISLAND_CARE] ?: false,
             dockPackages = prefs[Keys.DOCK_PACKAGES]
                 ?.split("|")
                 ?.filter { it.isNotBlank() },
@@ -164,6 +168,16 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         }.getOrDefault(false)
     }
 
+    suspend fun editQuickLinks(page: String, change: (List<QuickLink>?) -> List<QuickLink>?): Boolean = edit {
+        val pages = decodeLinks(it[Keys.QUICK_LINKS])
+        val links = change(pages[page])
+        it[Keys.QUICK_LINKS] = encodeLinks(if (links == null) pages - page else pages + (page to links))
+    }
+
+    suspend fun setIslandLively(enabled: Boolean): Boolean = edit { it[Keys.ISLAND_LIVELY] = enabled }
+
+    suspend fun setIslandCare(enabled: Boolean): Boolean = edit { it[Keys.ISLAND_CARE] = enabled }
+
     suspend fun setNightDim(enabled: Boolean): Boolean = edit { it[Keys.NIGHT_DIM] = enabled }
 
     suspend fun setCategory(packageName: String, category: AppCategory): Boolean = edit {
@@ -201,10 +215,6 @@ class LauncherPreferencesRepository(private val context: Context, private val on
 
     suspend fun setEdgeSafeMarginDp(marginDp: Int): Boolean {
         return edit { it[Keys.EDGE_SAFE_MARGIN] = marginDp.coerceIn(12, 28) }
-    }
-
-    suspend fun setDarkTheme(dark: Boolean): Boolean {
-        return edit { it[Keys.DARK_THEME] = dark }
     }
 
     suspend fun setIslandAlwaysVisible(always: Boolean): Boolean {
@@ -276,35 +286,29 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         City(fields[2], fields.getOrElse(3) { "" }, fields[0].toDouble(), fields[1].toDouble())
     }.getOrNull()
 
-    suspend fun setEnabledThematicPages(pages: Set<ThematicPage>): Boolean {
-        return edit {
-            it[Keys.ENABLED_THEMATIC_PAGES] = pages.joinToString("|") { p -> p.id }
-        }
+    suspend fun setThematicPage(page: ThematicPage, enabled: Boolean): Boolean = edit {
+        val pages = decode(it).enabledThematicPages
+        it[Keys.ENABLED_THEMATIC_PAGES] = (if (enabled) pages + page else pages - page).joinToString("|") { p -> p.id }
     }
 
     suspend fun editSystemWidgets(change: (List<SystemWidget>) -> List<SystemWidget>): Boolean {
         return edit { prefs ->
-            prefs[Keys.SYSTEM_WIDGETS] = change(decodeSystemWidgets(prefs[Keys.SYSTEM_WIDGETS]))
-                .joinToString("|") { "${it.id}:${it.heightDp}" }
+            prefs[Keys.SYSTEM_WIDGETS] = encodeSystemWidgets(change(decodeSystemWidgets(prefs[Keys.SYSTEM_WIDGETS])))
         }
     }
 
-    private fun decodeSystemWidgets(raw: String?): List<SystemWidget> = raw.orEmpty().split("|").mapNotNull {
-        val id = it.substringBefore(':').toIntOrNull() ?: return@mapNotNull null
-        SystemWidget(id, (it.substringAfter(':').toIntOrNull() ?: 180).coerceIn(60, 600))
-    }
+    // Ogni modifica parte da cio che e salvato in quel momento: due tocchi ravvicinati non si cancellano a vicenda.
+    suspend fun editHomeWidgets(change: (List<WidgetItem>) -> List<WidgetItem>): Boolean =
+        edit { it[Keys.HOME_WIDGETS] = encodeWidgets(change(decode(it).homeWidgets)) }
 
-    suspend fun setHomeWidgets(widgets: List<WidgetItem>): Boolean {
-        return edit { it[Keys.HOME_WIDGETS] = encodeWidgets(widgets) }
-    }
+    suspend fun editHubWidgets(change: (List<WidgetItem>) -> List<WidgetItem>): Boolean =
+        edit { it[Keys.HUB_WIDGETS] = encodeWidgets(change(decode(it).hubWidgets)) }
 
-    suspend fun setHubWidgets(widgets: List<WidgetItem>): Boolean {
-        return edit { it[Keys.HUB_WIDGETS] = encodeWidgets(widgets) }
-    }
+    suspend fun editReminders(change: (List<ReminderItem>) -> List<ReminderItem>): Boolean =
+        edit { it[Keys.REMINDERS] = encodeReminders(change(decode(it).reminders)) }
 
-    suspend fun setReminders(reminders: List<ReminderItem>): Boolean {
-        return edit { it[Keys.REMINDERS] = encodeReminders(reminders) }
-    }
+    suspend fun editDock(change: (List<String>) -> List<String>): Boolean =
+        edit { it[Keys.DOCK_PACKAGES] = change(decode(it).dockPackages.orEmpty()).take(5).joinToString("|") }
 
     private fun encodeWidgets(widgets: List<WidgetItem>): String =
         widgets.joinToString(";") { "${it.id}~${it.kind.name}~${it.size.name}" }

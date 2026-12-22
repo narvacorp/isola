@@ -73,7 +73,6 @@ import kotlin.math.roundToInt
 fun WallpaperBackdrop(
     preset: WallpaperPreset,
     customUri: String,
-    darkTheme: Boolean,
     dimmed: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -105,19 +104,7 @@ fun WallpaperBackdrop(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        if (darkTheme) {
-                            listOf(
-                                Color(0x5A050812),
-                                Color(0x1C060913),
-                                Color(0x70050812),
-                            )
-                        } else {
-                            listOf(
-                                Color(0x3DFFFFFF),
-                                Color(0x14FFFFFF),
-                                Color(0x4F0E1629),
-                            )
-                        }
+                        listOf(Color(0x5A050812), Color(0x1C060913), Color(0x70050812)),
                     )
                 ),
         )

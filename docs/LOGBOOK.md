@@ -13,3 +13,9 @@
 - **Sfondo e aspetto:** scelta dello sfondo dal menu della home (tre sfondi o una foto, copiata dentro Isola); icone in tinta provate e tolte, non piacevano; Raccolta modificabile dal menu di ogni app. Provati sul Motorola con una immagine di prova, poi rimossa.
 - **Sfondo di notte:** si attenua quando il telefono passa al tema scuro (tramonto-alba), come fa Motorola; icone e widget restano a piena luminosita. Si spegne dalle impostazioni.
 - **Cartelle:** icona sopra icona crea la cartella, sopra una cartella ci entra; nome modificabile, uscita dal menu dell'app, scioglimento. Provando e emerso che il trascinamento in home non era mai partito, perche l'icona consumava il gesto: corretto con `HoldAndDrag.kt`; il menu dell'app ora si apre al rilascio.
+
+## 2026-12-22, mattina: review esterna e Island viva
+
+- **Review di Muse e ChatGPT valutata:** era sul commit iniziale; i rilievi ancora aperti sono corretti o nel backlog (I-43 e seguenti), con un controllo di Codex prima e uno dopo. Gli otto difetti del secondo controllo sono corretti.
+- **Provati sul Motorola** con una piccola app di prova, poi disinstallata: banner vero seguito dalla pillola, risposta reale a un messaggio (un solo invio anche con doppio tocco), occhi all'arrivo, comandi rapidi, Non disturbare acceso e spento, focus terminato da solo, respiro, metronomo, moneta, appunto, widget aggiunti, riordinati e tolti in Tool AI, strumenti rapidi modificati e ripristinati.
+- **Ancora da provare:** riavvio, chiamata vera, consumo su una giornata, pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
