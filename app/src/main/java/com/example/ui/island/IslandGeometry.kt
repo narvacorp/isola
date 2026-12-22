@@ -70,7 +70,7 @@ data class IslandGeometry(
         for (c in cutouts.filter { it.right > from && it.left < to && it.top < low && it.bottom > compactTop.value }) when {
             c.left - from < SIDE -> start = maxOf(start, c.right + 6f)
             to - c.right < SIDE -> end = minOf(end, c.left - 6f)
-            else -> { left = minOf(left, c.left - 4f); right = maxOf(right, c.right + 4f) }
+            else -> { left = minOf(left, c.left - 4f); right = maxOf(right, c.right + 2f) }
         }
         return IslandEars(
             (start - from).dp, (to - end).dp, (left - start).coerceIn(40f, 120f).dp,
