@@ -1,24 +1,35 @@
-# Isola
+<p align="center"><img src="docs/img/banner.jpg" alt="Isola, la Home Android con una pillola che prende vita"></p>
 
-Una schermata Home per Android, semplice da usare, con una pillola intelligente attorno alla fotocamera.
+<p align="center">
+  <b>Una Home per Android bella da guardare e semplice da usare.</b><br>
+  Android 7 o successivo · Nessuna pubblicità · Nessun account · I tuoi dati restano sul telefono
+</p>
 
-<p>
+<p align="center"><img src="docs/img/pillola.gif" width="560" alt="Arriva un messaggio: la pillola apre gli occhi, mostra due cuori e si apre con un tocco"></p>
+
+Arriva un messaggio e lo spazio attorno alla fotocamera si sveglia: due occhi, un cuore se te lo meriti, e con un tocco leggi tutto.
+
+<sub>*In English: Isola is an Android launcher with a living island around the camera cutout. No ads, no account, nothing leaves the phone except weather and news requests. The interface is in Italian only, for now.*</sub>
+
+## Cosa fa
+
+- **La pillola** mostra messaggi, chiamate, musica e timer mentre sei sulla Home. Un tocco la apre. Ha due occhi che reagiscono a quello che arriva. Si adatta a fori, notch e schermi interi, e puoi spostarla e ridimensionarla.
+- **La Home si riempie da sola** con le app che usi di più. Se preferisci, scegli tu: icone, cartelle, barra in basso e pagine.
+- **Widget** di Isola e delle altre app nella stessa pagina, nell'ordine che vuoi.
+- **La ricerca** trova app, apre le impostazioni ("wifi"), avvia timer ("timer 10") e fa i conti.
+- **Comandi rapidi**: torcia, silenzio, timer, appunti, concentrazione, respiro.
+- **Leggera**: quando la Home è ferma non disegna e non calcola nulla.
+
+## Uno sguardo
+
+<p align="center">
   <img src="docs/img/home.jpg" width="200" alt="La Home con meteo, orologio e app">
   <img src="docs/img/messaggio.jpg" width="200" alt="Un messaggio aperto nella pillola">
   <img src="docs/img/comandi.jpg" width="200" alt="I comandi rapidi">
   <img src="docs/img/guida.jpg" width="200" alt="La configurazione guidata">
 </p>
 
-*Immagini da un telefono di prova, con dati inventati.*
-
-## Cosa fa
-
-- **La pillola** mostra messaggi, chiamate, musica e timer mentre sei sulla Home. Un tocco la apre. Si adatta a fori, notch e schermi interi, e puoi spostarla e ridimensionarla.
-- **La Home si riempie da sola** con le app che usi di più. Se preferisci, scegli tu: icone, cartelle, barra in basso e pagine.
-- **Widget** di Isola e delle altre app nella stessa pagina, nell'ordine che vuoi.
-- **La ricerca** trova app, apre le impostazioni ("wifi"), avvia timer ("timer 10") e fa i conti.
-- **Comandi rapidi**: torcia, silenzio, timer, appunti, concentrazione, respiro.
-- **Leggera**: quando la Home è ferma non disegna e non calcola nulla.
+<p align="center"><sub>Immagini da un telefono di prova, con dati inventati.</sub></p>
 
 ## I quattro gesti
 
@@ -68,7 +79,7 @@ Isola non chiede posizione, contatti, fotocamera, microfono né accesso ai file.
 
 ## Per chi sviluppa
 
-Kotlin e Jetpack Compose. Servono JDK 17 o successivo e l'SDK di Android indicato in `app/build.gradle.kts`.
+Kotlin e Jetpack Compose. La strada più semplice è aprire la cartella con Android Studio. Da riga di comando servono JDK 17 o successivo e l'SDK di Android, indicato dalla variabile `ANDROID_HOME`.
 
 ```sh
 # Una volta sola: la chiave di prova con cui si firma, che non sta nel repository

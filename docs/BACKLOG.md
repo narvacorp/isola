@@ -71,6 +71,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-69 | Chiamata in arrivo: un solo banner | utente 22/12 | S | P1 | fatto, provato con una chiamata simulata |
 | I-70 | **Prima di uscire:** app a prova di errore (poka yoke), con richiesta dei permessi molto guidata | utente 22/12 | L | P1 | fatto; manca la prova con una persona che non conosce l'app |
 | I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | fatto: README, controllo della cronologia, ramo unico; licenza, firma e visibilita restano all'utente |
+| I-72 | Pieghevoli: una regolazione della Island per ogni schermo (oggi e unica) | utente 22/12 | S | P3 | dopo la 1.0 |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Prima della pubblicazione
