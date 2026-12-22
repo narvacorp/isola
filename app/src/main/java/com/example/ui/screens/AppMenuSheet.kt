@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Notifications
+import com.example.launcher.IslandMode
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.foundation.layout.FlowRow
@@ -62,6 +64,9 @@ fun AppMenuSheet(
     onToggleDock: (AppEntry) -> Unit,
     onTakeOut: (AppEntry) -> Unit,
     onSetCategory: (AppEntry, AppCategory) -> Unit,
+    islandMode: IslandMode,
+    onSetIslandMode: (AppEntry, IslandMode) -> Unit,
+    onNotifications: (AppEntry) -> Unit,
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
 ) {
@@ -120,6 +125,14 @@ fun AppMenuSheet(
                         onClick = { onSetCategory(menu.app, category) },
                         label = { Text(category.label) },
                     )
+                }
+                var alerts by remember(menu.app.uniqueKey) { mutableStateOf(false) }
+                MenuAction("Avvisi nella Island: ${islandMode.label}", Icons.Rounded.Notifications) { alerts = !alerts }
+                if (alerts) Column(Modifier.padding(horizontal = 12.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (mode in IslandMode.entries) FilterChip(mode == islandMode, { onSetIslandMode(menu.app, mode) }, { Text(mode.label) })
+                    }
+                    MenuAction("Banner e suoni di Android", Icons.Rounded.Launch) { onNotifications(menu.app) }
                 }
                 MenuAction("Informazioni app", Icons.Rounded.Info) { onAppInfo(menu.app) }
                 if (menu.canUninstall) MenuAction("Disinstalla", Icons.Rounded.DeleteOutline, glass.accentCoral) { onUninstall(menu.app) }

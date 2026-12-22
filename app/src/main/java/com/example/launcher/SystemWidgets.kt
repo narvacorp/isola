@@ -28,6 +28,7 @@ import kotlin.math.abs
 data class SystemWidget(val id: Int, val heightDp: Int, val page: String = HOME_PAGE)
 
 const val HOME_PAGE = "HOME"
+const val WIDGETS_PAGE = "WIDGETS"
 
 internal fun encodeSystemWidgets(widgets: List<SystemWidget>): String = widgets.joinToString("|") { "${it.id}:${it.heightDp}:${it.page}" }
 
@@ -37,6 +38,12 @@ internal fun decodeSystemWidgets(raw: String?): List<SystemWidget> = raw.orEmpty
     // I widget salvati prima delle pagine stavano tutti in home.
     SystemWidget(id, (fields.getOrNull(1)?.toIntOrNull() ?: 180).coerceIn(60, 600), fields.getOrNull(2)?.ifBlank { null } ?: HOME_PAGE)
 }.distinctBy { it.id }
+
+/** I widget di una pagina che non c'e piu passano nella pagina dei widget: nessuno resta nascosto. */
+internal fun rehomeWidgets(widgets: List<SystemWidget>, pages: List<CustomPage>): List<SystemWidget> {
+    val alive = pages.mapTo(mutableSetOf()) { it.id }
+    return widgets.map { if (it.page.startsWith("p_") && it.page !in alive) it.copy(page = WIDGETS_PAGE) else it }
+}
 
 /** Sposta un widget fra quelli della sua pagina, senza toccare le altre. */
 internal fun moveSystemWidget(widgets: List<SystemWidget>, id: Int, delta: Int): List<SystemWidget> {

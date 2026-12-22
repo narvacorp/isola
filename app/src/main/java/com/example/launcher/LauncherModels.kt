@@ -168,6 +168,11 @@ data class LauncherPrefs(
     val quickLinks: Map<String, List<QuickLink>> = emptyMap(),
     /** Luna, anello di carica, occhi e cielo: solo a evento. */
     val islandLively: Boolean = true,
+    /** Codici usa e getta e importi bancari coperti nella Island. */
+    val islandMask: Boolean = true,
+    /** Per pacchetto: quanto si fa vedere nella Island. */
+    val islandModes: Map<String, IslandMode> = emptyMap(),
+    val customPages: List<CustomPage> = emptyList(),
     /** Acqua e postura: solo se richiesti. */
     val islandCare: Boolean = false,
     val dockPackages: List<String>? = null,

@@ -25,3 +25,7 @@
 21. **Comandi della Island con doppio tocco sulla home**, oltre al tocco lungo sulla pillola: con la barra di stato di sistema visibile Android trattiene i tocchi in alto.
 22. **Focus:** il ritorno alla normalita si salva prima di zittire il telefono, con due avvisi di fine indipendenti e nuovi tentativi se il servizio notifiche e scollegato.
 23. **Tolto il tema chiaro:** testo bianco su superfici chiare, illeggibile in quasi tutte le pagine. Da rifare per intero, se servira.
+24. **Cronologia nella stessa scrittura della disposizione:** due modifiche ravvicinate non si possono mescolare. Resta sul telefono, fuori dal file di configurazione.
+25. **Eliminare una pagina non elimina i suoi widget:** passano nella pagina dei widget. Lo stesso vale per annullamento e ripristino da file.
+26. **Codici e importi coperti solo nella Island:** la notifica originale non si tocca. Il riconoscimento usa parole chiave: puo sbagliare, non e una protezione assoluta.
+27. **Espressione degli occhi** decisa sul telefono con poche parole ed emoji del messaggio; niente si salva o esce.

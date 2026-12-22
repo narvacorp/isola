@@ -44,10 +44,11 @@ internal fun buildIslandActivities(
     battery: IslandActivity?,
     dismissed: Set<String>,
     promoted: String?,
+    mask: Boolean = false,
 ): List<IslandActivity> {
     val live = items
         .filter { (it.kind != Kind.MESSAGE && it.kind != Kind.ALERT) || it.key in fresh }
-        .map(LiveNotification::toIsland)
+        .map { it.toIsland(mask) }
     val music = playing?.takeIf { it.title.isNotBlank() }?.let {
         IslandActivity(
             id = MUSIC_ID, type = IslandType.MUSIC, title = it.title, subtitle = it.artist,
@@ -65,7 +66,9 @@ internal fun buildIslandActivities(
     return ordered.filter { it.id in selected }
 }
 
-private fun LiveNotification.toIsland(): IslandActivity {
+private fun LiveNotification.toIsland(mask: Boolean): IslandActivity {
+    val hide = mask && (kind == Kind.MESSAGE || kind == Kind.ALERT)
+    fun shown(value: String) = if (hide) maskSecrets(value, "$title $text") else value
     val type = when (kind) {
         Kind.CALL_INCOMING -> IslandType.INCOMING_CALL
         Kind.CALL_ONGOING -> IslandType.ACTIVE_CALL
@@ -76,13 +79,13 @@ private fun LiveNotification.toIsland(): IslandActivity {
         Kind.ALERT -> IslandType.REAL_NOTIFICATION
     }
     return IslandActivity(
-        id = key, type = type, title = title.ifBlank { appLabel }, subtitle = text, badgeText = appLabel,
+        id = key, type = type, title = shown(title.ifBlank { appLabel }), subtitle = shown(text), badgeText = appLabel,
         accent = when (type) {
             IslandType.INCOMING_CALL, IslandType.ACTIVE_CALL, IslandType.MESSAGE -> EmeraldMint
             IslandType.TIMER -> SolarAmber
             else -> AuroraCyan
         },
-        progress = progress, packageName = packageName, icon = icon, notification = this,
+        progress = progress, packageName = packageName, icon = icon, notification = copy(critical = critical?.let(::shown)),
         chronometerBase = chronometerBase, countDown = countDown,
     )
 }

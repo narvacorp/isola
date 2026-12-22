@@ -52,11 +52,11 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-50 | Modifiche ravvicinate a barra, home, widget e promemoria senza perdite | review 22/12 | S | P1 | fatto |
 | I-51 | Prova di riavvio, chiamata vera e consumo su una giornata | review 22/12 | S | P1 | da fare, serve l'utente |
 | I-52 | Pagina Notizie: tenerla o toglierla, ora che Google contiene lo stesso flusso | review 22/12 | S | P1 | da decidere (si nasconde gia dalle impostazioni) |
-| I-53 | Pagine create dall'utente: nome, icona, colore, app e widget; quelle attuali diventano modelli eliminabili (assorbe I-28) | review 22/12 | L | P1 | da fare, dopo I-54 |
-| I-54 | Copia automatica della disposizione, cronologia e annulla ultima modifica (completa I-42) | review 22/12 | M | P1 | da fare: rete di sicurezza prima di I-53 |
+| I-53 | Pagine create dall'utente: nome, icona, colore, app e widget; quelle attuali diventano modelli eliminabili (assorbe I-28) | review 22/12 | L | P1 | fatto per le pagine nuove (fino a 6); resta da poter riordinare le pagine e modificare quelle tematiche |
+| I-54 | Copia automatica della disposizione, cronologia e annulla ultima modifica (completa I-42) | review 22/12 | M | P1 | fatto: ultime 12 modifiche, in Opzioni; i widget di altre app restano fuori |
 | I-55 | Un'unica lista per widget interni e di altre app, riordinabile insieme | review 22/12 | M | P2 | da fare |
-| I-56 | Comportamento per app: Sistema, Isola o Discreta | review 22/12 | M | P2 | da fare; il banner di un'altra app si spegne solo dalle impostazioni di Android, Isola puo portarci l'utente |
-| I-57 | Codici usa e getta e avvisi bancari mascherati nella Island | review 22/12 | S | P1 | da fare |
+| I-56 | Comportamento per app: Sistema, Isola o Discreta | review 22/12 | M | P2 | fatto: Normale, Solo pillola, Mai, dal menu di ogni app; collegamento ai banner di Android |
+| I-57 | Codici usa e getta e avvisi bancari mascherati nella Island | review 22/12 | S | P1 | fatto: codici e importi coperti, si disattiva dalle impostazioni |
 | I-58 | Ricerca universale: contatti, file, conversioni, soprannomi delle app (assorbe I-24) | review 22/12 | L | P2 | da fare; contatti e file richiedono permessi |
 | I-59 | AutoDusk nella Island: luna, dissolvenza in corso, conto alla rovescia della sveglia | review 22/12 | M | P2 | da fare dopo le prove di AutoDusk sul telefono; luna e sveglia ci sono gia |
 | I-60 | Gesti configurabili | review 22/12 | M | P2 | da fare; il doppio tocco oggi apre i comandi della Island |
@@ -65,15 +65,16 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-63 | Modalita pulita, home temporanea, pannello prestazioni nella build di prova | review 22/12 | M | P3 | da fare |
 | I-64 | Bussola, nota vocale e schermata dai comandi della Island | review 22/12 | S | P3 | da fare; la schermata richiede l'accessibilita |
 | I-65 | Plugin di compilazione inutilizzati (KSP, Secrets, Google Services) | review 22/12 | S | P3 | da fare; esclusi dal repo i file di chiavi |
+| I-66 | Occhi luminosi con espressione scelta dal messaggio | utente 22/12 | S | P1 | fatto |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Ordine consigliato (22/12/2026)
 
 La review esterna del 22/12 riguardava il commit iniziale `7ccdeb4`: risposte e chiamate finte, meteo inventato, animazioni continue e app non aggiornate erano gia corretti il 21/12.
 
-1. I-51 e I-57: affidabilita e riservatezza.
-2. I-54, poi I-53 e I-55: prima la rete di sicurezza, poi le pagine personali.
-3. I-56 e I-59: notifiche per app e AutoDusk.
+1. I-51: riavvio, chiamata, batteria.
+2. I-55 e resto di I-53: widget in lista unica, ordine delle pagine.
+3. I-59: AutoDusk.
 4. I-58 e I-60; il resto quando serve.
 
 Regola: ogni novita deve togliere un gesto o rendere piu leggibile. Mai automatismi che spostano icone, ruotano widget o cancellano notifiche.

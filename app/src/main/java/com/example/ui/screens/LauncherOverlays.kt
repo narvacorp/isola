@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.launcher.MAX_CUSTOM_PAGES
+import com.example.launcher.LayoutSnapshot
+import com.example.launcher.CustomPage
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Restore
 import android.net.Uri
@@ -414,6 +419,11 @@ fun SettingsBottomSheet(
     onSetNightDim: (Boolean) -> Unit,
     onSetIslandLively: (Boolean) -> Unit,
     onSetIslandCare: (Boolean) -> Unit,
+    onSetIslandMask: (Boolean) -> Unit,
+    onCreatePage: () -> Unit,
+    onEditPage: (CustomPage) -> Unit,
+    loadHistory: suspend () -> List<LayoutSnapshot>,
+    onRestoreLayout: (LayoutSnapshot) -> Unit,
     onExportConfig: (Uri) -> Unit,
     onImportConfig: (Uri) -> Unit,
     onSetWallpaperAccent: (Boolean) -> Unit,
@@ -425,6 +435,7 @@ fun SettingsBottomSheet(
     onOpenUsageAccess: () -> Unit,
     onRequestDefaultLauncher: () -> Unit,
 ) {
+    val historyScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
     val saveConfig = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(onExportConfig) }
@@ -716,14 +727,25 @@ fun SettingsBottomSheet(
                 }
             }
 
+            for (page in state.prefs.customPages) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onEditPage(page) }.heightIn(min = 48.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Icon(pageIcon(page), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Text(page.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text("Modifica", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (state.prefs.customPages.size < MAX_CUSTOM_PAGES) Button(onCreatePage, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Crea una pagina tua") }
+
             Text("Dynamic Island", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             SettingSwitchRow("Mostra sempre la pillola", state.prefs.islandAlwaysVisible, onSetIslandAlways)
             SettingSwitchRow("Espandi nuove notifiche", state.prefs.islandAutoExpand, onSetIslandAutoExpand)
             SettingSwitchRow("Island viva: luna, carica, occhi", state.prefs.islandLively, onSetIslandLively)
+            SettingSwitchRow("Nascondi codici e importi", state.prefs.islandMask, onSetIslandMask)
             SettingSwitchRow("Promemoria acqua e postura", state.prefs.islandCare, onSetIslandCare)
             SettingSwitchRow("Feedback aptico", state.prefs.islandHaptics, onSetIslandHaptics)
             SettingSwitchRow("Barra di stato di sistema", state.prefs.systemStatusBar, onSetSystemStatusBar)
-            Text("Con la barra di stato di sistema attiva, la Island non riceve tocchi.",
+            Text("Con la barra di stato di sistema attiva, la pillola non riceve tocchi. I comandi si aprono con un doppio tocco su un punto vuoto della home.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             ActionSettingCard(
@@ -741,6 +763,31 @@ fun SettingsBottomSheet(
                 icon = Icons.Rounded.Home,
                 onClick = onRequestDefaultLauncher,
             )
+            var history by remember { mutableStateOf<List<LayoutSnapshot>?>(null) }
+            ActionSettingCard(
+                title = "Annulla una modifica",
+                description = "Riporta home, barra e pagine a com'erano. Isola ricorda da sola le ultime 12 modifiche.",
+                buttonLabel = if (history == null) "Mostra" else "Chiudi",
+                icon = Icons.Rounded.Restore,
+                onClick = { if (history == null) historyScope.launch { history = loadHistory() } else history = null },
+            )
+            history?.let { list ->
+                val context = LocalContext.current
+                if (list.isEmpty()) Text("Nessuna modifica da annullare", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (snapshot in list) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onRestoreLayout(snapshot); history = null }
+                        .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Prima di: ${snapshot.label}", style = MaterialTheme.typography.bodyLarge)
+                        Text(android.text.format.DateUtils.formatDateTime(context, snapshot.at,
+                            android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_ALL),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Ripristina", color = MaterialTheme.colorScheme.primary)
+                }
+            }
             ActionSettingCard(
                 title = "Salva la configurazione",
                 description = "App in home, barra, aspetto, città e promemoria in un file. I widget delle app restano fuori.",

@@ -1,8 +1,6 @@
 package com.example.ui.island
 
 import android.text.format.DateFormat
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -123,29 +121,4 @@ private fun HorizonGlow() = Canvas(Modifier.fillMaxSize()) {
         topLeft = Offset(1.dp.toPx(), 1.dp.toPx()), size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
         cornerRadius = CornerRadius(size.height / 2), style = Stroke(1.5.dp.toPx()), alpha = 0.8f,
     )
-}
-
-/** Due occhi ai lati della fotocamera: guardano in su verso l'avviso, sbattono le palpebre e lasciano il posto. */
-@Composable
-internal fun IslandEyes(holeWidth: Dp) {
-    val look = remember { Animatable(0f) }
-    val lid = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        lid.animateTo(1f, tween(170))
-        look.animateTo(1f, tween(200))
-        delay(280)
-        lid.animateTo(0.08f, tween(70))
-        lid.animateTo(1f, tween(110))
-        look.animateTo(-1f, tween(240))
-    }
-    Canvas(Modifier.fillMaxSize()) {
-        val eye = 15.dp.toPx()
-        val away = holeWidth.toPx() / 2 + 20.dp.toPx()
-        for (side in intArrayOf(-1, 1)) {
-            val centre = Offset(size.width / 2 + side * away, size.height / 2)
-            val height = eye * lid.value
-            drawOval(Color.White, Offset(centre.x - eye / 2, centre.y - height / 2), Size(eye, height))
-            if (lid.value > 0.4f) drawCircle(Color.Black, eye * 0.23f, centre + Offset(look.value * eye * 0.17f, -eye * 0.1f))
-        }
-    }
 }

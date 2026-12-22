@@ -148,13 +148,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var weatherJob: Job? = null
 
     private val activitiesFlow = combine(
-        combine(LiveNotifications.items, _fresh, ::Pair),
+        combine(LiveNotifications.items, _fresh, _prefs.map { it.islandMask to it.islandModes }.distinctUntilChanged(), ::Triple),
         media.nowPlaying,
         _batteryFlash,
         _dismissed,
         _promoted,
-    ) { (items, fresh), playing, battery, dismissed, promoted ->
-        buildIslandActivities(items, fresh, playing, battery, dismissed, promoted)
+    ) { (items, fresh, choices), playing, battery, dismissed, promoted ->
+        val (mask, modes) = choices
+        buildIslandActivities(items.filter { modeFor(it, modes) != IslandMode.OFF }, fresh, playing, battery, dismissed, promoted, mask)
     }.distinctUntilChanged().onEach { activities ->
         if (activities.isEmpty()) _isIslandExpanded.value = false
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -360,12 +361,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (item.kind != Kind.MESSAGE && item.kind != Kind.ALERT && item.kind != Kind.CALL_INCOMING) continue
                 // A home nascosta parlano gia le notifiche: qui non si avvia nulla.
                 if (!visible) continue
+                val mode = modeFor(item, _prefs.value.islandModes)
+                if (mode == IslandMode.OFF) continue
                 viewModelScope.launch {
                     // Il banner di Android copre la Island e ha gia testo e risposta: prima lui, poi lei, compatta.
                     if (item.banner && item.kind != Kind.CALL_INCOMING) {
                         delay(BANNER_MS)
                         if (!visible || LiveNotifications.items.value.none { it.key == item.key }) return@launch
-                    } else if (_prefs.value.islandAutoExpand && item.kind != Kind.ALERT && !_isIslandExpanded.value) {
+                    } else if (_prefs.value.islandAutoExpand && mode == IslandMode.NORMAL && item.kind != Kind.ALERT && !_isIslandExpanded.value) {
                         if (item.kind == Kind.MESSAGE && _prefs.value.islandLively) {
                             // Prima gli occhi, poi la scheda; se nel frattempo e sparita non si apre nulla.
                             _fresh.update { it + item.key }
@@ -730,7 +733,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val capacity = HOME_ROWS * _prefs.value.gridColumns
         viewModelScope.launch {
             if (!prefsRepo.setHomeChoice(key, adding)) return@launch
-            if (!prefsRepo.editHome { grid ->
+            if (!prefsRepo.editHome(byHand = false) { grid ->
                 if (adding) grid.add(key, capacity) else grid.takeOut(key, toHome = false).let { it.copy(home = it.home - key) }
             }) return@launch
             refillHome()
@@ -1012,6 +1015,45 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefsRepo.setThematicPage(page, enabled) }
     }
 
+    fun setIslandMode(app: AppEntry, mode: IslandMode) {
+        viewModelScope.launch { prefsRepo.setIslandMode(app.packageName, mode) }
+    }
+
+    /** Qui si spegne il banner di un'app: Isola non puo farlo da sola. */
+    fun openAppNotifications(app: AppEntry) {
+        closeAppMenu()
+        val opened = startSystem(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, app.packageName))
+        if (!opened) showFeedback("Impostazioni non disponibili")
+    }
+
+    fun setIslandMask(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setIslandMask(enabled) }
+    }
+
+    fun savePage(page: CustomPage) {
+        viewModelScope.launch {
+            prefsRepo.editPages { pages -> if (pages.any { it.id == page.id }) pages.map { if (it.id == page.id) page else it } else pages + page }
+        }
+    }
+
+    fun setPageApps(id: String, apps: List<String>) {
+        viewModelScope.launch { prefsRepo.editPages { pages -> pages.map { if (it.id == id) it.copy(apps = apps) else it } } }
+    }
+
+    fun deletePage(id: String) {
+        viewModelScope.launch {
+            if (!prefsRepo.editPages { pages -> pages.filterNot { it.id == id } }) return@launch
+            showFeedback("Pagina eliminata")
+        }
+    }
+
+    suspend fun layoutHistory(): List<LayoutSnapshot> = prefsRepo.layoutHistory()
+
+    fun restoreLayout(snapshot: LayoutSnapshot) {
+        viewModelScope.launch { if (prefsRepo.restoreLayout(snapshot)) showFeedback("Disposizione ripristinata") }
+    }
+
     fun editQuickLinks(page: String, change: (List<QuickLink>?) -> List<QuickLink>?) {
         viewModelScope.launch { prefsRepo.editQuickLinks(page, change) }
     }
@@ -1196,7 +1238,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private companion object {
         const val FRESH_MS = 7_000L
         const val BANNER_MS = 6_000L
-        const val EYES_MS = 1_350L
+        const val EYES_MS = 1_800L
         val COMMON_APPS = listOf(
             "com.google.android.apps.maps", "com.google.android.calendar", "com.google.android.gm",
             "com.google.android.apps.photos", "com.google.android.youtube", "com.spotify.music",

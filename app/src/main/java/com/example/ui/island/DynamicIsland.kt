@@ -1,5 +1,6 @@
 package com.example.ui.island
 
+import com.example.launcher.live.eyeMood
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -341,7 +342,12 @@ fun DynamicIslandOverlay(
                                 onAction = onAction,
                             )
                         } else if (primary != null) {
-                            if (primary.id == greeting) IslandEyes(geometry.holeWidth)
+                            if (primary.id == greeting) {
+                                val feeling = remember(primary.id) {
+                                    eyeMood(primary.notification?.text.orEmpty(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+                                }
+                                IslandEyes(geometry.holeWidth, feeling)
+                            }
                             else CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
                         } else {
                             IdleIslandPill(mood, geometry.holeWidth)

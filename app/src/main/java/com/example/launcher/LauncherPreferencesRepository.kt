@@ -62,14 +62,22 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val QUICK_LINKS = stringPreferencesKey("quick_links")
         val ISLAND_LIVELY = booleanPreferencesKey("island_lively")
         val ISLAND_CARE = booleanPreferencesKey("island_care")
+        val ISLAND_MASK = booleanPreferencesKey("island_mask")
+        val ISLAND_MODES = stringPreferencesKey("island_modes")
+        /** Solo per questo telefono: fuori dal file di configurazione. */
+        val LAYOUT_HISTORY = stringPreferencesKey("layout_history")
+        val CUSTOM_PAGES = stringPreferencesKey("custom_pages")
         val HOME_FOLDERS = stringPreferencesKey("home_folders")
         val APP_CATEGORIES = stringPreferencesKey("app_categories")
 
         val TEXTS = listOf(WALLPAPER, DOCK_PACKAGES, HOME_APPS, HOME_PINNED, HOME_HIDDEN, WEATHER_CITY,
-            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS, QUICK_LINKS).associateBy { it.name }
+            ENABLED_THEMATIC_PAGES, HOME_WIDGETS, HUB_WIDGETS, REMINDERS, APP_CATEGORIES, HOME_FOLDERS, QUICK_LINKS, CUSTOM_PAGES, ISLAND_MODES).associateBy { it.name }
+        /** Cio che l'utente sistema a mano: e quello che la cronologia sa riportare indietro. */
+        val LAYOUT = listOf(HOME_APPS, HOME_FOLDERS, HOME_PINNED, HOME_HIDDEN, DOCK_PACKAGES, HOME_WIDGETS, HUB_WIDGETS,
+            QUICK_LINKS, ENABLED_THEMATIC_PAGES, CUSTOM_PAGES)
         val NUMBERS = listOf(GRID_COLUMNS, ICON_CORNER, EDGE_SAFE_MARGIN, DOCK_HEIGHT_DP, DOCK_BOTTOM_OFFSET_DP).associateBy { it.name }
         val SWITCHES = listOf(SHOW_LABELS, ISLAND_ALWAYS_VISIBLE, ISLAND_AUTO_EXPAND, ISLAND_HAPTICS,
-            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM, ISLAND_LIVELY, ISLAND_CARE).associateBy { it.name }
+            SYSTEM_STATUS_BAR, HOME_AUTO, WALLPAPER_ACCENT, INSTANT_SEARCH, NIGHT_DIM, ISLAND_LIVELY, ISLAND_CARE, ISLAND_MASK).associateBy { it.name }
     }
 
     val preferencesFlow: Flow<LauncherPrefs> = context.isolaDataStore.data
@@ -104,6 +112,9 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             quickLinks = decodeLinks(prefs[Keys.QUICK_LINKS]),
             islandLively = prefs[Keys.ISLAND_LIVELY] ?: true,
             islandCare = prefs[Keys.ISLAND_CARE] ?: false,
+            islandMask = prefs[Keys.ISLAND_MASK] ?: true,
+            islandModes = decodeModes(prefs[Keys.ISLAND_MODES]),
+            customPages = decodePages(prefs[Keys.CUSTOM_PAGES]),
             dockPackages = prefs[Keys.DOCK_PACKAGES]
                 ?.split("|")
                 ?.filter { it.isNotBlank() },
@@ -127,6 +138,39 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             hubWidgets = prefs[Keys.HUB_WIDGETS]?.let(::decodeWidgets) ?: defaultHubWidgets(),
             reminders = prefs[Keys.REMINDERS]?.let(::decodeReminders) ?: defaultReminders(),
         )
+    }
+
+    suspend fun layoutHistory(): List<LayoutSnapshot> =
+        runCatching { LayoutHistory.decode(context.isolaDataStore.data.first()[Keys.LAYOUT_HISTORY]) }.getOrDefault(emptyList())
+
+    private fun layoutOf(prefs: Preferences) = buildMap { for (key in Keys.LAYOUT) prefs[key]?.let { put(key.name, it) } }
+
+    /** Come [edit], ma prima ricorda com'era: ogni scelta fatta a mano si puo annullare. */
+    private suspend fun editLayout(label: String, transform: suspend (MutablePreferences) -> Unit): Boolean = edit { prefs ->
+        val before = layoutOf(prefs)
+        transform(prefs)
+        prefs[Keys.SYSTEM_WIDGETS]?.let {
+            prefs[Keys.SYSTEM_WIDGETS] = encodeSystemWidgets(rehomeWidgets(decodeSystemWidgets(it), decodePages(prefs[Keys.CUSTOM_PAGES])))
+        }
+        // Disposizione e ricordo nella stessa scrittura: l'ordine non si puo mescolare.
+        if (layoutOf(prefs) != before) prefs[Keys.LAYOUT_HISTORY] = LayoutHistory.encode(
+            LayoutHistory.remember(LayoutHistory.decode(prefs[Keys.LAYOUT_HISTORY]), LayoutSnapshot(System.currentTimeMillis(), label, before)))
+    }
+
+    suspend fun restoreLayout(snapshot: LayoutSnapshot): Boolean = editLayout("Ripristino") { prefs ->
+        for (key in Keys.LAYOUT) snapshot.values[key.name].let { if (it == null) prefs.remove(key) else prefs[key] = it }
+    }
+
+    suspend fun setIslandMask(enabled: Boolean): Boolean = edit { it[Keys.ISLAND_MASK] = enabled }
+
+    suspend fun setIslandMode(packageName: String, mode: IslandMode): Boolean =
+        edit { it[Keys.ISLAND_MODES] = encodeModes(decodeModes(it[Keys.ISLAND_MODES]) + (packageName to mode)) }
+
+    suspend fun editPages(change: (List<CustomPage>) -> List<CustomPage>): Boolean = editLayout("Pagine") {
+        val pages = change(decodePages(it[Keys.CUSTOM_PAGES])).take(MAX_CUSTOM_PAGES)
+        it[Keys.CUSTOM_PAGES] = encodePages(pages)
+        val alive = pages.map { page -> page.id }.toSet()
+        it[Keys.QUICK_LINKS] = encodeLinks(decodeLinks(it[Keys.QUICK_LINKS]).filterKeys { id -> !id.startsWith("p_") || id in alive })
     }
 
     private suspend fun edit(transform: suspend (MutablePreferences) -> Unit): Boolean {
@@ -157,18 +201,19 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             Keys.SWITCHES.mapValues { Boolean::class.javaObjectType }
         val values = ConfigBackup.decode(text, types) ?: return false
         return runCatching {
-            edit { prefs ->
+            editLayout("Configurazione da file") { prefs ->
                 for ((name, value) in values) {
                     Keys.TEXTS[name]?.let { prefs[it] = value as String }
                     Keys.NUMBERS[name]?.let { prefs[it] = value as Int }
                     Keys.SWITCHES[name]?.let { prefs[it] = value as Boolean }
                 }
+                readPages(prefs[Keys.CUSTOM_PAGES])
                 decode(prefs)
             }
         }.getOrDefault(false)
     }
 
-    suspend fun editQuickLinks(page: String, change: (List<QuickLink>?) -> List<QuickLink>?): Boolean = edit {
+    suspend fun editQuickLinks(page: String, change: (List<QuickLink>?) -> List<QuickLink>?): Boolean = editLayout("Strumenti rapidi") {
         val pages = decodeLinks(it[Keys.QUICK_LINKS])
         val links = change(pages[page])
         it[Keys.QUICK_LINKS] = encodeLinks(if (links == null) pages - page else pages + (page to links))
@@ -242,7 +287,10 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     }
 
     /** Caselle e cartelle si scrivono insieme, partendo sempre da cio che e salvato. */
-    suspend fun editHome(change: (HomeGrid) -> HomeGrid): Boolean = edit { stored ->
+    suspend fun editHome(byHand: Boolean = true, change: (HomeGrid) -> HomeGrid): Boolean =
+        if (byHand) editLayout("Home") { writeHome(it, change) } else edit { writeHome(it, change) }
+
+    private fun writeHome(stored: MutablePreferences, change: (HomeGrid) -> HomeGrid) {
         val prefs = decode(stored)
         val grid = change(HomeGrid(prefs.homeApps.orEmpty(), prefs.homeFolders))
         stored[Keys.HOME_APPS] = grid.home.joinToString("|")
@@ -263,7 +311,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
 
     /** Scelta esplicita dell'utente su una singola app: prevale sempre sulla classifica d'uso. */
     suspend fun setHomeChoice(key: String, onHome: Boolean): Boolean {
-        return edit { prefs ->
+        return editLayout("App in home") { prefs ->
             fun read(k: androidx.datastore.preferences.core.Preferences.Key<String>) =
                 prefs[k].orEmpty().split("|").filter { it.isNotBlank() }.toSet()
             prefs[Keys.HOME_PINNED] = read(Keys.HOME_PINNED).let { if (onHome) it + key else it - key }.joinToString("|")
@@ -286,7 +334,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         City(fields[2], fields.getOrElse(3) { "" }, fields[0].toDouble(), fields[1].toDouble())
     }.getOrNull()
 
-    suspend fun setThematicPage(page: ThematicPage, enabled: Boolean): Boolean = edit {
+    suspend fun setThematicPage(page: ThematicPage, enabled: Boolean): Boolean = editLayout("Pagine") {
         val pages = decode(it).enabledThematicPages
         it[Keys.ENABLED_THEMATIC_PAGES] = (if (enabled) pages + page else pages - page).joinToString("|") { p -> p.id }
     }
@@ -299,16 +347,16 @@ class LauncherPreferencesRepository(private val context: Context, private val on
 
     // Ogni modifica parte da cio che e salvato in quel momento: due tocchi ravvicinati non si cancellano a vicenda.
     suspend fun editHomeWidgets(change: (List<WidgetItem>) -> List<WidgetItem>): Boolean =
-        edit { it[Keys.HOME_WIDGETS] = encodeWidgets(change(decode(it).homeWidgets)) }
+        editLayout("Widget") { it[Keys.HOME_WIDGETS] = encodeWidgets(change(decode(it).homeWidgets)) }
 
     suspend fun editHubWidgets(change: (List<WidgetItem>) -> List<WidgetItem>): Boolean =
-        edit { it[Keys.HUB_WIDGETS] = encodeWidgets(change(decode(it).hubWidgets)) }
+        editLayout("Widget") { it[Keys.HUB_WIDGETS] = encodeWidgets(change(decode(it).hubWidgets)) }
 
     suspend fun editReminders(change: (List<ReminderItem>) -> List<ReminderItem>): Boolean =
         edit { it[Keys.REMINDERS] = encodeReminders(change(decode(it).reminders)) }
 
     suspend fun editDock(change: (List<String>) -> List<String>): Boolean =
-        edit { it[Keys.DOCK_PACKAGES] = change(decode(it).dockPackages.orEmpty()).take(5).joinToString("|") }
+        editLayout("Barra") { it[Keys.DOCK_PACKAGES] = change(decode(it).dockPackages.orEmpty()).take(5).joinToString("|") }
 
     private fun encodeWidgets(widgets: List<WidgetItem>): String =
         widgets.joinToString(";") { "${it.id}~${it.kind.name}~${it.size.name}" }

@@ -1,5 +1,11 @@
 package com.example
 
+import com.example.launcher.IslandMode
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.ui.screens.pageIcon
+import com.example.ui.screens.CustomPageView
+import com.example.ui.screens.CustomPageEditor
+import com.example.launcher.CustomPage
 import com.example.launcher.IslandType
 import com.example.ui.island.IslandToolsOverlay
 import com.example.ui.island.IslandTool
@@ -248,19 +254,21 @@ private fun IsolaLauncherRoot(
     onResumeWidgets: () -> Unit,
     onRequestDefaultLauncher: () -> Unit,
 ) {
-    val activePages = remember(state.prefs.enabledThematicPages) {
+    val customPages = state.prefs.customPages
+    val activePages = remember(state.prefs.enabledThematicPages, customPages) {
         buildList {
-            if (ThematicPage.GOOGLE in state.prefs.enabledThematicPages) add(LauncherPage.GOOGLE)
-            add(LauncherPage.HOME)
-            if (ThematicPage.COLLECTIONS in state.prefs.enabledThematicPages) add(LauncherPage.COLLECTIONS)
-            add(LauncherPage.WIDGETS)
-            if (ThematicPage.AI_TOOLS in state.prefs.enabledThematicPages) add(LauncherPage.AI_TOOLS)
-            if (ThematicPage.NEWS in state.prefs.enabledThematicPages) add(LauncherPage.NEWS)
-            if (ThematicPage.MEDIA in state.prefs.enabledThematicPages) add(LauncherPage.MEDIA)
+            if (ThematicPage.GOOGLE in state.prefs.enabledThematicPages) add(LauncherPage.GOOGLE.name)
+            add(LauncherPage.HOME.name)
+            if (ThematicPage.COLLECTIONS in state.prefs.enabledThematicPages) add(LauncherPage.COLLECTIONS.name)
+            add(LauncherPage.WIDGETS.name)
+            if (ThematicPage.AI_TOOLS in state.prefs.enabledThematicPages) add(LauncherPage.AI_TOOLS.name)
+            if (ThematicPage.NEWS in state.prefs.enabledThematicPages) add(LauncherPage.NEWS.name)
+            if (ThematicPage.MEDIA in state.prefs.enabledThematicPages) add(LauncherPage.MEDIA.name)
+            customPages.forEach { add(it.id) }
         }
     }
     val homePageIndex = remember(activePages) {
-        activePages.indexOf(LauncherPage.HOME).coerceAtLeast(0)
+        activePages.indexOf(LauncherPage.HOME.name).coerceAtLeast(0)
     }
     val pagerState = rememberPagerState(initialPage = homePageIndex, pageCount = { activePages.size })
     val scope = rememberCoroutineScope()
@@ -282,6 +290,21 @@ private fun IsolaLauncherRoot(
     }
 
     var openFolder by remember { mutableStateOf<String?>(null) }
+    var editingPage by remember { mutableStateOf<CustomPage?>(null) }
+    var goToPage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(goToPage, activePages) {
+        val index = activePages.indexOf(goToPage)
+        if (index >= 0) { goToPage = null; pagerState.scrollToPage(index) }
+    }
+    editingPage?.let { page ->
+        val isNew = customPages.none { it.id == page.id }
+        CustomPageEditor(
+            page, isNew,
+            onSave = { viewModel.savePage(it); if (isNew) { viewModel.setSettingsOpen(false); goToPage = it.id }; editingPage = null },
+            onDelete = { viewModel.deletePage(page.id); editingPage = null },
+            onDismiss = { editingPage = null },
+        )
+    }
     val mood by viewModel.islandMood.collectAsStateWithLifecycle()
     var islandTool by remember { mutableStateOf<IslandTool?>(null) }
     // Una chiamata passa davanti a tutto.
@@ -290,6 +313,7 @@ private fun IsolaLauncherRoot(
     var pickingAppWidget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(homePresses) {
         openFolder = null
+        editingPage = null
         pickingAppWidget = null
         islandTool = null
         if (homePresses > 0 && pagerState.currentPage != homePageIndex) pagerState.animateScrollToPage(homePageIndex)
@@ -342,12 +366,12 @@ private fun IsolaLauncherRoot(
             onMove = viewModel::moveSystemWidget,
         )
     }
-    val themedWidgets: @Composable (LauncherPage) -> Unit = { page ->
-        appWidgets(page.name)
+    val themedWidgets: @Composable (String) -> Unit = { page ->
+        appWidgets(page)
         PageWidgetControls(
-            hasWidgets = state.prefs.systemWidgets.any { it.page == page.name },
+            hasWidgets = state.prefs.systemWidgets.any { it.page == page },
             isEditMode = state.isEditMode,
-            onAdd = { pickingAppWidget = page.name },
+            onAdd = { pickingAppWidget = page },
             onToggleEdit = { viewModel.setEditMode(!state.isEditMode) },
         )
     }
@@ -394,7 +418,7 @@ private fun IsolaLauncherRoot(
 
         // Google non concede Discover dentro i launcher esterni: oltre la prima pagina si apre la sua app.
         val pullLimit = with(LocalDensity.current) { 90.dp.toPx() }
-        val firstIsGoogle by rememberUpdatedState(activePages.firstOrNull() == LauncherPage.GOOGLE)
+        val firstIsGoogle by rememberUpdatedState(activePages.firstOrNull() == LauncherPage.GOOGLE.name)
         // L'effetto elastico assorbe il ritorno del dito: lo spostamento netto si legge dal dito stesso.
         val fingerTravel = remember { floatArrayOf(0f) }
         val discoverPull = remember(pagerState, pullLimit) {
@@ -438,7 +462,19 @@ private fun IsolaLauncherRoot(
                     }
                     .nestedScroll(discoverPull),
             ) { pageIndex ->
-                when (activePages.getOrNull(pageIndex) ?: LauncherPage.HOME) {
+                val pageId = activePages.getOrNull(pageIndex)
+                val own = customPages.firstOrNull { it.id == pageId }
+                if (own != null) CustomPageView(
+                    page = own,
+                    state = state,
+                    onLaunchApp = viewModel::launchApp,
+                    onOpenAppMenu = viewModel::openAppMenu,
+                    onOpenService = viewModel::openGoogleService,
+                    onEditLinks = viewModel::editQuickLinks,
+                    onSetApps = { viewModel.setPageApps(own.id, it) },
+                    onEditPage = { editingPage = own },
+                    widgets = { themedWidgets(own.id) },
+                ) else when (LauncherPage.entries.firstOrNull { it.name == pageId } ?: LauncherPage.HOME) {
                     LauncherPage.GOOGLE -> GoogleFeedPage(
                         state = state,
                         badges = state.badges,
@@ -493,7 +529,7 @@ private fun IsolaLauncherRoot(
                         widgets = { appWidgets(LauncherPage.WIDGETS.name) },
                     )
                     LauncherPage.AI_TOOLS -> AiToolsPage(
-                        widgets = { themedWidgets(LauncherPage.AI_TOOLS) },
+                        widgets = { themedWidgets(LauncherPage.AI_TOOLS.name) },
                         state = state,
                         badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
@@ -503,7 +539,7 @@ private fun IsolaLauncherRoot(
                         onOpenAiPrompt = viewModel::openAiPrompt,
                     )
                     LauncherPage.NEWS -> NewsHubPage(
-                        widgets = { themedWidgets(LauncherPage.NEWS) },
+                        widgets = { themedWidgets(LauncherPage.NEWS.name) },
                         state = state,
                         badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
@@ -513,7 +549,7 @@ private fun IsolaLauncherRoot(
                         onEditLinks = viewModel::editQuickLinks,
                     )
                     LauncherPage.MEDIA -> MediaHubPage(
-                        widgets = { themedWidgets(LauncherPage.MEDIA) },
+                        widgets = { themedWidgets(LauncherPage.MEDIA.name) },
                         state = state,
                         badges = state.badges,
                         onLaunchApp = viewModel::launchApp,
@@ -566,13 +602,20 @@ private fun IsolaLauncherRoot(
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Con molte pagine gli indicatori si stringono invece di uscire dallo schermo.
+                    val slot = minOf(40.dp, (LocalConfiguration.current.screenWidthDp.dp - 112.dp) / activePages.size)
                     activePages.forEachIndexed { index, page ->
                         val selected = pagerState.currentPage == index
                         val tint = if (selected) Color.White else Color.White.copy(alpha = 0.44f)
-                        when (page) {
+                        val own = customPages.firstOrNull { it.id == page }
+                        if (own != null) Box(
+                            Modifier.size(slot, 48.dp).clickable { scope.launch { pagerState.animateScrollToPage(index) } },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(pageIcon(own), own.title, tint = tint, modifier = Modifier.size(13.dp)) }
+                        else when (LauncherPage.entries.firstOrNull { it.name == page }) {
                             LauncherPage.GOOGLE -> Box(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .size(slot, 48.dp)
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -585,7 +628,7 @@ private fun IsolaLauncherRoot(
                             }
                             LauncherPage.AI_TOOLS -> Box(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .size(slot, 48.dp)
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -593,7 +636,7 @@ private fun IsolaLauncherRoot(
                             }
                             LauncherPage.COLLECTIONS -> Box(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .size(slot, 48.dp)
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -601,7 +644,7 @@ private fun IsolaLauncherRoot(
                             }
                             LauncherPage.NEWS -> Box(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .size(slot, 48.dp)
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -609,18 +652,18 @@ private fun IsolaLauncherRoot(
                             }
                             LauncherPage.MEDIA -> Box(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
+                                    .size(slot, 48.dp)
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(Icons.Rounded.PlayCircle, "Media", tint = tint, modifier = Modifier.size(13.dp))
                             }
                             else -> {
-                                val dotWidth by animateDpAsState(if (selected) 18.dp else 6.dp, spring(), label = "dotW")
+                                val dotWidth by animateDpAsState(if (selected) minOf(18.dp, slot - 4.dp) else 6.dp, spring(), label = "dotW")
                                 val dotColor by animateColorAsState(tint, label = "dotC")
                                 Box(
                                     modifier = Modifier
-                                        .minimumInteractiveComponentSize()
+                                        .size(slot, 48.dp)
                                         .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -843,6 +886,11 @@ private fun IsolaLauncherRoot(
                 onSetNightDim = viewModel::setNightDim,
                 onSetIslandLively = viewModel::setIslandLively,
                 onSetIslandCare = viewModel::setIslandCare,
+                onSetIslandMask = viewModel::setIslandMask,
+                onCreatePage = { editingPage = CustomPage("p_" + java.util.UUID.randomUUID().toString().take(8), "") },
+                onEditPage = { editingPage = it },
+                loadHistory = viewModel::layoutHistory,
+                onRestoreLayout = viewModel::restoreLayout,
                 onExportConfig = viewModel::exportConfig,
                 onImportConfig = viewModel::importConfig,
                 onSetWallpaperAccent = viewModel::setWallpaperAccent,
@@ -880,6 +928,9 @@ private fun IsolaLauncherRoot(
                 onToggleDock = viewModel::toggleDockApp,
                 onTakeOut = viewModel::takeOutOfFolder,
                 onSetCategory = viewModel::setAppCategory,
+                islandMode = state.prefs.islandModes[menu.app.packageName] ?: IslandMode.NORMAL,
+                onSetIslandMode = viewModel::setIslandMode,
+                onNotifications = viewModel::openAppNotifications,
                 onAppInfo = viewModel::openAppInfo,
                 onUninstall = viewModel::uninstall,
             )
