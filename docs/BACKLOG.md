@@ -76,7 +76,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 
 ## Verso la 1.0
 
-**Il repository resta privato** (decisione dell'utente, 22/12/2026): prima nasce il sito «Tecno tempo», dove presentare gli esperimenti. Gia deciso per quando si pubblichera:
+**Il repository resta privato** (decisione dell'utente, 22/12/2026): prima nasce il sito «Tecno tempo»; diventera pubblico insieme all'articolo su Isola. Gia deciso per quando si pubblichera:
 
 - licenza GPL-3.0;
 - APK allegato come beta, firmato con la chiave di prova;
