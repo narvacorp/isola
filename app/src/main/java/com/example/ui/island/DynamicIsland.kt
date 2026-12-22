@@ -339,6 +339,7 @@ fun DynamicIslandOverlay(
                                 animationSpec = spring(dampingRatio = 0.76f),
                             )) togetherWith fadeOut(tween(110))
                         },
+                        contentAlignment = Alignment.Center,
                         label = "islandInnerContent",
                     ) { (expanded, _, face) ->
                         if (expanded && primary != null) {

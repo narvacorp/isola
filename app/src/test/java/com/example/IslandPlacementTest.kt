@@ -4,6 +4,7 @@ import com.example.launcher.IslandTune
 import com.example.ui.island.Cutout
 import com.example.ui.island.IslandGeometry
 import com.example.ui.island.placeIsland
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,5 +81,22 @@ class IslandPlacementTest {
         assertEquals(auto, IslandTune.decode("1,2"))
         assertEquals(auto, IslandTune.decode(null))
         assertEquals(IslandTune(600, 60, 56, 80), IslandTune.decode("9999,999,999,999"))
+    }
+
+    @Test fun schedaApertaNonScriveSottoLaFotocamera() {
+        // Foro in qualunque punto: la pillola chiusa lo segue, la scheda aperta no.
+        for (left in 12..320 step 4) {
+            val hole = Cutout(left.toFloat(), 8f, left + 26f, 34f)
+            val g = placeIsland(360f, 40f, listOf(hole), auto)
+            check(g, 360f, listOf(hole))
+            val ears = g.ears(344.dp)
+            val text = 26f + ears.start.value
+            assertTrue("testo $left", text >= hole.right || text + ears.text.value <= hole.left)
+            val close = 334f - ears.end.value
+            assertTrue("chiudi $left", close <= hole.left || close - 48f >= hole.right)
+        }
+        val corner = placeIsland(411f, 48f, listOf(Cutout(12f, 10f, 60f, 38f)), auto).ears(356.dp)
+        assertTrue(27.5f + 18f + corner.start.value >= 60f)
+        assertEquals(4, placeIsland(402f, 46f, listOf(Cutout(188f, 10f, 214f, 36f)), auto).ears(356.dp).slots)
     }
 }

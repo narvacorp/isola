@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,6 +100,8 @@ fun SetupGuide(
     state: LauncherUiState,
     topSpace: Dp,
     firstStep: Int,
+    /** Mostra solo questo passo e poi chiude. */
+    single: Boolean,
     onStep: (Int) -> Unit,
     onRequestHome: () -> Unit,
     onOpenNotifications: () -> Unit,
@@ -118,19 +121,19 @@ fun SetupGuide(
     // Tornati qui senza il consenso: e il momento di spiegare gli intoppi, non prima.
     var stuck by rememberSaveable(index) { mutableStateOf(false) }
     val doneOnEntry = remember(index) { done }
-    fun next() { if (index < SetupStep.entries.lastIndex) index++ else onFinish() }
+    fun next() { if (single) onFinish() else if (index < SetupStep.entries.lastIndex) index++ else onFinish() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (asked) stuck = true }
     LaunchedEffect(index, done) {
         if (done && !doneOnEntry) { delay(1_100); next() }
     }
-    BackHandler { if (index > 0) index-- }
+    BackHandler { if (single) onFinish() else if (index > 0) index-- }
 
     Box(
         modifier.fillMaxSize().background(Color(0xFF080C18)).clickable(remember { MutableInteractionSource() }, null) {},
         Alignment.TopCenter,
     ) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(top = topSpace).navigationBarsPadding().padding(horizontal = 28.dp)) {
-            Row(
+            if (!single) Row(
                 Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = "Passo ${index + 1} di ${SetupStep.entries.size}" },
                 Arrangement.spacedBy(6.dp),
             ) {
@@ -205,14 +208,22 @@ private fun Help(step: SetupStep, onAppInfo: () -> Unit) = Column(
 ) {
     Text("Non è ancora attivo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     if (step == SetupStep.HOME) {
-        Line("1", "Tocca Riprova e scegli Isola nell'elenco.")
-        Line("2", "Conferma con «Imposta come predefinita».")
+        if (Build.VERSION.SDK_INT >= 29) {
+            Line("1", "Tocca Riprova e scegli Isola nell'elenco.")
+            Line("2", "Conferma con «Imposta come predefinita».")
+        } else {
+            Line("1", "Tocca Riprova e apri la voce «App Home».")
+            Line("2", "Scegli Isola e torna qui con il tasto Indietro.")
+        }
     } else {
         Line("1", "Tocca Riprova e accendi l'interruttore di Isola.")
-        Line("2", "Se Android parla di «impostazione con limitazioni», apri la scheda di Isola qui sotto.")
-        Line("3", "Tocca i tre puntini in alto a destra, poi «Consenti impostazioni con limitazioni».")
-        Line("4", "Torna qui e tocca Riprova.")
-        TextButton(onAppInfo, Modifier.heightIn(min = 48.dp)) { Text("Apri la scheda di Isola", color = IsolaTheme.glass.accentCyan, fontSize = 15.sp) }
+        // Il blocco per le app installate a mano esiste da Android 13.
+        if (Build.VERSION.SDK_INT >= 33) {
+            Line("2", "Se Android parla di «impostazione con limitazioni», apri la scheda di Isola qui sotto.")
+            Line("3", "Tocca i tre puntini in alto a destra, poi «Consenti impostazioni con limitazioni».")
+            Line("4", "Torna qui e tocca Riprova.")
+            TextButton(onAppInfo, Modifier.heightIn(min = 48.dp)) { Text("Apri la scheda di Isola", color = IsolaTheme.glass.accentCyan, fontSize = 15.sp) }
+        }
     }
 }
 

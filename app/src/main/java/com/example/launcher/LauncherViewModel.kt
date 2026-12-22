@@ -1221,7 +1221,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (setup[SetupState.DONE]) return
         val fresh = setup.isFreshInstall()
         // Chi usava gia Isola non deve ripartire da capo dopo un aggiornamento.
-        if (!fresh && prefs.dockPackages != null && !setup[SetupState.STARTED]) {
+        if (!fresh && !setup[SetupState.STARTED] && !prefsRepo.isUntouched()) {
             setup[SetupState.DONE] = true
             return
         }
@@ -1230,10 +1230,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _setupOpen.value = true
     }
 
-    var setupStep: Int by setup::step
+    /** Un solo passo da rifare, per esempio un consenso tolto; null per il giro completo. */
+    var setupOnly: Boolean = false
+        private set
+    var setupStep: Int = setup.step
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!setupOnly) setup.step = value
+        }
 
-    fun openSetup() {
-        setupStep = 0
+    fun openSetup(only: HealthIssue? = null) {
+        setupOnly = only != null
+        setupStep = when (only) { null -> 0; HealthIssue.NOTIFICATIONS -> 2; HealthIssue.USAGE -> 3 }
         _isSettingsOpen.value = false
         _isControlCenterOpen.value = false
         _setupOpen.value = true
@@ -1248,10 +1257,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _health.value = setup.check(_notifAccessGranted.value, _usageAccessGranted.value)
     }
 
-    fun fixHealth(issue: HealthIssue) = when (issue) {
-        HealthIssue.NOTIFICATIONS -> openNotificationAccessSettings()
-        HealthIssue.USAGE -> openUsageAccessSettings()
-    }
+    /** Si passa dalla guida, che sa cosa dire se Android si mette di traverso. */
+    fun fixHealth(issue: HealthIssue) = openSetup(issue)
 
     /** L'utente ha tolto il consenso apposta: non si insiste. */
     fun ignoreHealth(issue: HealthIssue) {

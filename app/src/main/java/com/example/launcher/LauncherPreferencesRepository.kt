@@ -118,7 +118,7 @@ class LauncherPreferencesRepository(private val context: Context, private val on
             islandCare = prefs[Keys.ISLAND_CARE] ?: false,
             islandMask = prefs[Keys.ISLAND_MASK] ?: true,
             islandModes = decodeModes(prefs[Keys.ISLAND_MODES]),
-            pageOrder = prefs[Keys.PAGE_ORDER].orEmpty().split("|").filter { it.isNotBlank() },
+            pageOrder = decodePageOrder(prefs[Keys.PAGE_ORDER]),
             tileOrder = decodeOrder(prefs[Keys.TILE_ORDER]),
             islandTune = IslandTune.decode(prefs[Keys.ISLAND_TUNE]),
             customPages = decodePages(prefs[Keys.CUSTOM_PAGES]),
@@ -150,7 +150,12 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     suspend fun layoutHistory(): List<LayoutSnapshot> =
         runCatching { LayoutHistory.decode(context.isolaDataStore.data.first()[Keys.LAYOUT_HISTORY]) }.getOrDefault(emptyList())
 
-    private fun layoutOf(prefs: Preferences) = buildMap { for (key in Keys.LAYOUT) prefs[key]?.let { put(key.name, it) } }
+    private fun layoutOf(prefs: Preferences) = buildMap {
+        for (key in Keys.LAYOUT) prefs[key]?.let { put(key.name, it) }
+        // Non i widget, che non si possono ricreare, ma la pagina in cui stavano.
+        val widgets = decodeSystemWidgets(prefs[Keys.SYSTEM_WIDGETS])
+        if (widgets.isNotEmpty()) put(WIDGET_PAGES, widgets.joinToString("|") { "${it.id}:${it.page}" })
+    }
 
     /** Come [edit], ma prima ricorda com'era: ogni scelta fatta a mano si puo annullare. */
     private suspend fun editLayout(label: String, transform: suspend (MutablePreferences) -> Unit): Boolean = edit { prefs ->
@@ -166,6 +171,10 @@ class LauncherPreferencesRepository(private val context: Context, private val on
 
     suspend fun restoreLayout(snapshot: LayoutSnapshot): Boolean = editLayout("Ripristino") { prefs ->
         for (key in Keys.LAYOUT) snapshot.values[key.name].let { if (it == null) prefs.remove(key) else prefs[key] = it }
+        val pages = snapshot.values[WIDGET_PAGES].orEmpty().split("|").associate { it.substringBefore(':') to it.substringAfter(':', "") }
+        prefs[Keys.SYSTEM_WIDGETS]?.let { raw ->
+            prefs[Keys.SYSTEM_WIDGETS] = encodeSystemWidgets(decodeSystemWidgets(raw).map { w -> pages["${w.id}"]?.ifBlank { null }?.let { w.copy(page = it) } ?: w })
+        }
     }
 
     suspend fun setIslandMask(enabled: Boolean): Boolean = edit { it[Keys.ISLAND_MASK] = enabled }
@@ -184,7 +193,15 @@ class LauncherPreferencesRepository(private val context: Context, private val on
     }
 
     /** Su un telefono nuovo arrivano le scelte, ma non gli identificativi dei widget ne le misure dello schermo. */
-    suspend fun forgetOldPhone(): Boolean = edit { it.remove(Keys.SYSTEM_WIDGETS); it.remove(Keys.ISLAND_TUNE); it.remove(Keys.LAYOUT_HISTORY) }
+    suspend fun forgetOldPhone(): Boolean = edit { prefs ->
+        prefs.remove(Keys.SYSTEM_WIDGETS)
+        prefs.remove(Keys.ISLAND_TUNE)
+        prefs.remove(Keys.LAYOUT_HISTORY)
+        prefs[Keys.TILE_ORDER]?.let { prefs[Keys.TILE_ORDER] = portableOrder(it) }
+    }
+
+    /** Nessuna scelta mai salvata: chi la usa per la prima volta. */
+    suspend fun isUntouched(): Boolean = runCatching { context.isolaDataStore.data.first().asMap().isEmpty() }.getOrDefault(false)
 
     suspend fun setIslandMode(packageName: String, mode: IslandMode): Boolean =
         edit { it[Keys.ISLAND_MODES] = encodeModes(decodeModes(it[Keys.ISLAND_MODES]) + (packageName to mode)) }
@@ -215,7 +232,8 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val known = Keys.TEXTS.keys + Keys.NUMBERS.keys + Keys.SWITCHES.keys
         val stored = context.isolaDataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys(known::contains)
         // La foto scelta come sfondo resta su questo telefono.
-        ConfigBackup.encode(if (stored[Keys.WALLPAPER.name] == WallpaperPreset.CUSTOM.id) stored - Keys.WALLPAPER.name else stored)
+        val portable = if (stored[Keys.WALLPAPER.name] == WallpaperPreset.CUSTOM.id) stored - Keys.WALLPAPER.name else stored
+        ConfigBackup.encode(portable.mapValues { (name, value) -> if (name == Keys.TILE_ORDER.name) portableOrder(value as String) else value })
     }.getOrNull()
 
     /** Tutto o niente: se un valore non si lascia leggere, resta la configurazione attuale. */
@@ -225,12 +243,17 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         val values = ConfigBackup.decode(text, types) ?: return false
         return runCatching {
             editLayout("Configurazione da file") { prefs ->
+                // Un file di prima non li contiene: tenere quelli attuali mescolerebbe due disposizioni.
+                prefs.remove(Keys.PAGE_ORDER)
+                prefs.remove(Keys.TILE_ORDER)
                 for ((name, value) in values) {
                     Keys.TEXTS[name]?.let { prefs[it] = value as String }
                     Keys.NUMBERS[name]?.let { prefs[it] = value as Int }
                     Keys.SWITCHES[name]?.let { prefs[it] = value as Boolean }
                 }
                 readPages(prefs[Keys.CUSTOM_PAGES])
+                prefs[Keys.PAGE_ORDER]?.let { prefs[Keys.PAGE_ORDER] = decodePageOrder(it).joinToString("|") }
+                prefs[Keys.TILE_ORDER]?.let { prefs[Keys.TILE_ORDER] = portableOrder(it) }
                 decode(prefs)
             }
         }.getOrDefault(false)
@@ -410,3 +433,5 @@ class LauncherPreferencesRepository(private val context: Context, private val on
         }
     }
 }
+
+private const val WIDGET_PAGES = "widget_pages"

@@ -46,10 +46,20 @@ internal fun LauncherPrefs.tiles(page: String): List<String> {
 internal fun encodeOrder(order: Map<String, List<String>>): String =
     order.filterValues { it.isNotEmpty() }.entries.joinToString(";") { "${it.key}=${it.value.joinToString(",")}" }
 
-internal fun decodeOrder(raw: String?): Map<String, List<String>> = raw.orEmpty().split(";").mapNotNull { entry ->
-    val page = entry.substringBefore('=', "").ifBlank { return@mapNotNull null }
-    page to entry.substringAfter('=').split(",").filter { it.length > 1 }
-}.toMap()
+/** Oltre questa misura non e una disposizione vera ma un file rovinato o ostile. */
+private const val MAX_ORDER_CHARS = 20_000
+
+internal fun decodeOrder(raw: String?): Map<String, List<String>> = raw.orEmpty().takeIf { it.length <= MAX_ORDER_CHARS }.orEmpty()
+    .split(";").mapNotNull { entry ->
+        val page = entry.substringBefore('=', "").ifBlank { return@mapNotNull null }
+        page to entry.substringAfter('=').split(",").filter { it.length > 1 }
+    }.toMap()
+
+internal fun decodePageOrder(raw: String?): List<String> =
+    raw.orEmpty().takeIf { it.length <= MAX_ORDER_CHARS }.orEmpty().split("|").filter { it.isNotBlank() }.distinct()
+
+/** Senza i widget delle altre app: i loro numeri su un altro telefono indicano widget diversi. */
+internal fun portableOrder(raw: String): String = encodeOrder(decodeOrder(raw).mapValues { (_, tiles) -> tiles.filter { it.startsWith("i") } })
 
 /** Gruppi consecutivi dello stesso tipo: i widget di Isola possono stare a coppie sulla stessa riga. */
 internal fun tileRuns(tiles: List<String>): List<List<String>> = buildList<MutableList<String>> {

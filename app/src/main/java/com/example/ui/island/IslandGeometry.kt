@@ -44,6 +44,7 @@ data class IslandGeometry(
     val stripY: Dp,
     val stripStart: Dp,
     val stripEnd: Dp,
+    val cutouts: List<Cutout> = emptyList(),
 ) {
     val compactTop: Dp get() = centerY - height / 2
     val idleWidth: Dp get() = holeWidth + IDLE + extraWidth
@@ -57,26 +58,42 @@ data class IslandGeometry(
         return offsetX.coerceIn(-room, room)
     }
 
-    /** Larghezza dei testi ai lati della fotocamera, nella fascia alta di una scheda larga [card]. */
-    fun earWidth(card: Dp): Dp = ((card - holeWidth) / 2 - EDGE - 4.dp).coerceIn(48.dp, 120.dp)
-
-    /** Quante miniature stanno a destra della fotocamera, accanto al tasto di chiusura. */
-    fun earSlots(card: Dp): Int = (((card - holeWidth) / 2 - EDGE - 48.dp) / 24.dp).toInt().coerceIn(0, 4)
-
-    /** Margine in piu nella fascia alta, quando la scheda passa sotto una fotocamera d'angolo. */
-    fun earStart(card: Dp): Dp = (stripStart - (screenWidth - card) / 2 - EDGE).coerceAtLeast(0.dp)
-    fun earEnd(card: Dp): Dp = (stripEnd - (screenWidth - card) / 2 - EDGE).coerceAtLeast(0.dp)
+    /** Fascia alta di una scheda larga [card], nella posizione in cui si apre davvero: i ritagli non coprono mai i testi. */
+    fun ears(card: Dp): IslandEars {
+        val from = screenWidth.value / 2 + offsetFor(card).value - card.value / 2 + EDGE
+        val to = from + card.value - 2 * EDGE
+        var start = from
+        var end = to
+        var left = (from + to) / 2
+        var right = left
+        val low = compactTop.value + headerHeight.value
+        for (c in cutouts.filter { it.right > from && it.left < to && it.top < low && it.bottom > compactTop.value }) when {
+            c.left - from < SIDE -> start = maxOf(start, c.right + 6f)
+            to - c.right < SIDE -> end = minOf(end, c.left - 6f)
+            else -> { left = minOf(left, c.left - 4f); right = maxOf(right, c.right + 4f) }
+        }
+        return IslandEars(
+            (start - from).dp, (to - end).dp, (left - start).coerceIn(40f, 120f).dp,
+            ((end - right - 48f) / 24f).toInt().coerceIn(0, 4),
+        )
+    }
 
     companion object {
-        private val EDGE = 18.dp
+        private const val EDGE = 18f
+        private const val SIDE = 72f
         internal val IDLE = 62.dp
         internal val COMPACT = 124.dp
         internal val MARGIN = 8.dp
     }
 }
 
+/** Margini in piu a inizio e fine, larghezza del testo a sinistra, miniature possibili a destra. */
+@Immutable
+data class IslandEars(val start: Dp, val end: Dp, val text: Dp, val slots: Int)
+
 /** Un ritaglio dello schermo, in dp. */
-internal data class Cutout(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+@Immutable
+data class Cutout(val left: Float, val top: Float, val right: Float, val bottom: Float) {
     val x get() = (left + right) / 2
     val y get() = (top + bottom) / 2
     val width get() = right - left
@@ -128,6 +145,7 @@ internal fun placeIsland(screen: Float, status: Float, cutouts: List<Cutout>, tu
         stripY = (central?.takeIf { !wide }?.y ?: (status / 2)).coerceAtLeast(12f).dp,
         stripStart = maxOf(26f, inStrip.filter { it.x < screen * 0.25f }.maxOfOrNull { it.right + 8f } ?: 0f).dp,
         stripEnd = maxOf(26f, inStrip.filter { it.x > screen * 0.75f }.maxOfOrNull { screen - it.left + 8f } ?: 0f).dp,
+        cutouts = cutouts,
     )
 }
 

@@ -94,21 +94,21 @@ fun DynamicIslandExpandedCard(
 ) {
     val actions = activity.notification?.actions.orEmpty().take(2)
     val card = minOf(356.dp, geometry.screenWidth - 16.dp)
-    val ear = geometry.earWidth(card)
+    val ears = remember(geometry, card) { geometry.ears(card) }
     Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, bottom = 14.dp)) {
         // Le "orecchie" accanto alla fotocamera: app a sinistra, conteggio e chiusura a destra.
         Row(
-            modifier = Modifier.fillMaxWidth().height(geometry.headerHeight).padding(start = geometry.earStart(card), end = geometry.earEnd(card)),
+            modifier = Modifier.fillMaxWidth().height(geometry.headerHeight).padding(start = ears.start, end = ears.end),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 activity.badgeText, color = activity.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(ear),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(ears.text),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Le altre attivita in corso: un tocco le porta avanti, oppure si scorre di lato.
-                if (all.size > 1) for (other in steady(all).take(geometry.earSlots(card))) {
+                if (all.size > 1) for (other in steady(all).take(ears.slots)) {
                     val current = other.id == activity.id
                     Box(
                         Modifier.size(24.dp).clip(CircleShape)

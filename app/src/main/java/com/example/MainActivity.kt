@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalWindowInfo
+import android.os.Build
 import com.example.ui.screens.SetupGuide
 import com.example.ui.island.IslandTuner
 import com.example.launcher.tiles
@@ -417,11 +420,22 @@ private fun IsolaLauncherRoot(
     // Con la Island aperta orologio e icone di sistema si sovrapporrebbero alla scheda.
     val view = LocalView.current
     val hideSystemBar = !state.prefs.systemStatusBar || state.isIslandExpanded || islandTool != null
-    LaunchedEffect(hideSystemBar) {
+    // Prima di Android 11 la barra ricompare tornando da un'altra schermata: si ripete la richiesta quando Isola e di nuovo davanti.
+    val inFront = LocalWindowInfo.current.isWindowFocused || Build.VERSION.SDK_INT >= 30
+    // Se la barra di sistema e comunque visibile (tastiera), quella di Isola si fa da parte: mai due orologi sovrapposti.
+    var systemBarForced by remember { mutableStateOf(false) }
+    if (Build.VERSION.SDK_INT < 30) DisposableEffect(view) {
+        @Suppress("DEPRECATION")
+        view.setOnSystemUiVisibilityChangeListener { systemBarForced = it and android.view.View.SYSTEM_UI_FLAG_FULLSCREEN == 0 }
+        @Suppress("DEPRECATION")
+        onDispose { view.setOnSystemUiVisibilityChangeListener(null) }
+    }
+    LaunchedEffect(hideSystemBar, inFront, state.isAppDrawerOpen) {
         val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
         val bars = WindowCompat.getInsetsController(window, view)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (hideSystemBar) {
+            if (Build.VERSION.SDK_INT < 30) bars.show(WindowInsetsCompat.Type.statusBars())
             bars.hide(WindowInsetsCompat.Type.statusBars())
         } else {
             bars.show(WindowInsetsCompat.Type.statusBars())
@@ -436,7 +450,7 @@ private fun IsolaLauncherRoot(
             dimmed = state.prefs.nightDim && isSystemInDarkTheme(),
         )
 
-        if (!state.prefs.systemStatusBar) {
+        if (!state.prefs.systemStatusBar && !systemBarForced) {
             IslandStatusStrip(
                 geometry = islandGeometry,
                 battery = state.battery,
@@ -900,6 +914,7 @@ private fun IsolaLauncherRoot(
             state = state,
             topSpace = islandGeometry.contentTop,
             firstStep = viewModel.setupStep,
+            single = viewModel.setupOnly,
             onStep = { viewModel.setupStep = it },
             onRequestHome = onRequestDefaultLauncher,
             onOpenNotifications = viewModel::openNotificationAccessSettings,
@@ -953,7 +968,7 @@ private fun IsolaLauncherRoot(
                 onRestoreLayout = viewModel::restoreLayout,
                 onMovePage = viewModel::movePage,
                 onTuneIsland = { viewModel.setSettingsOpen(false); tuning = state.prefs.islandTune },
-                onOpenSetup = viewModel::openSetup,
+                onOpenSetup = { viewModel.openSetup() },
                 onChangeLauncher = viewModel::openHomeSettings,
                 onExportConfig = viewModel::exportConfig,
                 onImportConfig = viewModel::importConfig,

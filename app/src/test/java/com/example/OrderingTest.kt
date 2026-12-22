@@ -8,6 +8,8 @@ import com.example.launcher.WIDGETS_PAGE
 import com.example.launcher.activePages
 import com.example.launcher.decodeOrder
 import com.example.launcher.encodeOrder
+import com.example.launcher.decodePageOrder
+import com.example.launcher.portableOrder
 import com.example.launcher.movedIds
 import com.example.launcher.orderedIds
 import com.example.launcher.orderedPages
@@ -53,5 +55,12 @@ class OrderingTest {
         assertTrue(decodeOrder("rotto;=x;").isEmpty())
         assertTrue(decodeOrder(null).isEmpty())
         assertEquals(listOf(listOf("ia"), listOf("s7", "s8"), listOf("ib", "ic")), tileRuns(listOf("ia", "s7", "s8", "ib", "ic")))
+    }
+
+    @Test fun ordineDaFileSenzaNumeriDiWidgetESenzaEccessi() {
+        assertEquals("HOME=ia,ib", portableOrder("HOME=ia,s7,ib;MEDIA=s8"))
+        assertTrue(decodeOrder("a=x1;".repeat(100_000)).isEmpty())
+        assertTrue(decodePageOrder("a|".repeat(100_000)).isEmpty())
+        assertEquals(listOf("a", "b"), decodePageOrder("a||b|a"))
     }
 }

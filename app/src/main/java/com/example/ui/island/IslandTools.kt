@@ -132,6 +132,7 @@ fun IslandToolsOverlay(
         var opened by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { opened = true }
         val inset = geometry.headerHeight
+        val ears = remember(geometry, full) { geometry.ears(full) }
         val body = when (shown) {
             IslandTool.MENU -> 176.dp
             IslandTool.BREATH -> 96.dp
@@ -155,10 +156,10 @@ fun IslandToolsOverlay(
                     .clickable(remember { MutableInteractionSource() }, null) {}
                     .padding(horizontal = 18.dp).testTag("island_tools"),
             ) {
-                Row(Modifier.fillMaxWidth().height(inset).padding(start = geometry.earStart(full), end = geometry.earEnd(full)), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(inset).padding(start = ears.start, end = ears.end), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(
                         shown.title, color = AuroraCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(if (shown == IslandTool.BREATH) 76.dp else geometry.earWidth(full)).clickable { onTool(IslandTool.MENU) },
+                        modifier = Modifier.width(if (shown == IslandTool.BREATH) 76.dp else ears.text).clickable { onTool(IslandTool.MENU) },
                     )
                     IconButton({ onTool(null) }) { Icon(Icons.Rounded.Close, "Chiudi", Modifier.size(18.dp), Color.White.copy(alpha = 0.7f)) }
                 }
