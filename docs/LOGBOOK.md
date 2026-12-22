@@ -20,4 +20,6 @@
 - **Provati sul Motorola** con una piccola app di prova, poi disinstallata: banner vero seguito dalla pillola, risposta reale a un messaggio (un solo invio anche con doppio tocco), occhi all'arrivo, comandi rapidi, Non disturbare acceso e spento, focus terminato da solo, respiro, metronomo, moneta, appunto, widget aggiunti, riordinati e tolti in Tool AI, strumenti rapidi modificati e ripristinati.
 - **Secondo giro (8:13-8:45):** codici e importi coperti, annullamento delle ultime 12 modifiche, pagine create dall'utente, avvisi regolabili per app, occhi ridisegnati (sorriso, cuori, risata, curiosita, sorpresa, sonno). Sei difetti trovati da Codex e corretti.
 - **Provati sul Motorola nel secondo giro:** codice coperto nella scheda, pagina creata e riempita, annullamento, espressioni degli occhi. Le scelte «Solo pillola» e «Mai» sono verificate solo nei test e nel menu, non con un messaggio vero.
-- **Ancora da provare:** riavvio, chiamata vera, consumo su una giornata, pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
+- **Prima chiamata vera:** banner di Android e scheda della Island insieme. Corretto: finche il banner squilla la Island resta una pillola. Provato con una chiamata simulata, da confermare con una vera.
+- **Occhi anche durante l'uso:** al ritorno sulla home e al cambio pagina, al massimo ogni 45 secondi, nel colore dello sfondo.
+- **Ancora da provare:** riavvio, chiamata vera dopo la correzione, consumo su una giornata, pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.

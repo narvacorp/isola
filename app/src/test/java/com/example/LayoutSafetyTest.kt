@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.launcher.live.eyeCue
+import com.example.launcher.live.EyeCue
 import com.example.launcher.live.eyeMood
 import com.example.launcher.live.EyeMood
 import com.example.launcher.rehomeWidgets
@@ -46,6 +48,13 @@ class LayoutSafetyTest {
         assertEquals(EyeMood.CURIOUS, eyeMood("Ci sei?", 9))
         assertEquals(EyeMood.SLEEPY, eyeMood("Ci sei?", 2))
         assertEquals(EyeMood.HAPPY, eyeMood("Arrivo", 9))
+    }
+
+    @Test fun occhiateOgniTanto() {
+        assertEquals(null, eyeCue(1_000, 30_000, 10, 1, 0))
+        assertEquals(EyeCue(EyeMood.HAPPY, -1, 50_000), eyeCue(1_000, 50_000, 10, -1, 0))
+        assertEquals(EyeMood.WINK, eyeCue(0, 5, 10, 0, 1)?.mood)
+        assertEquals(EyeMood.SLEEPY, eyeCue(0, 5, 23, 1, 1)?.mood)
     }
 
     @Test fun importiCoperti() {

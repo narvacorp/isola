@@ -1,5 +1,10 @@
 package com.example
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.launcher.live.eyeCue
+import com.example.launcher.live.EyeCue
 import com.example.launcher.IslandMode
 import androidx.compose.ui.platform.LocalConfiguration
 import com.example.ui.screens.pageIcon
@@ -310,6 +315,24 @@ private fun IsolaLauncherRoot(
     // Una chiamata passa davanti a tutto.
     val ringing = state.activities.any { it.type == IslandType.INCOMING_CALL }
     LaunchedEffect(ringing) { if (ringing) islandTool = null }
+    // Gli occhi si affacciano quando si torna alla home e quando si cambia pagina, mai da soli.
+    var eyes by remember { mutableStateOf<EyeCue?>(null) }
+    val peek = { look: Int ->
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        eyeCue(eyes?.at ?: 0L, android.os.SystemClock.elapsedRealtime(), hour, look, kotlin.random.Random.nextInt(4))?.let { eyes = it }
+    }
+    LifecycleStartEffect(Unit) {
+        val hello = scope.launch { delay(450); peek(0) }
+        onStopOrDispose { hello.cancel() }
+    }
+    LaunchedEffect(pagerState) {
+        var before = pagerState.settledPage
+        snapshotFlow { pagerState.targetPage }.collect { page ->
+            // Solo i gesti: lo spostamento iniziale sulla home non conta.
+            if (page != before && pagerState.isScrollInProgress) peek(if (page > before) 1 else -1)
+            before = page
+        }
+    }
     var pickingAppWidget by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(homePresses) {
         openFolder = null
@@ -828,6 +851,7 @@ private fun IsolaLauncherRoot(
             hapticsEnabled = state.prefs.islandHaptics,
             nowPlaying = state.nowPlaying,
             mood = mood,
+            cue = eyes,
             onTools = { viewModel.collapseIsland(); islandTool = IslandTool.MENU },
             onTouched = viewModel::onIslandTouched,
             onToggleExpand = viewModel::toggleIslandExpanded,

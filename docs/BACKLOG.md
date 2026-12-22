@@ -67,6 +67,10 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-65 | Plugin di compilazione inutilizzati (KSP, Secrets, Google Services) | review 22/12 | S | P3 | da fare; esclusi dal repo i file di chiavi |
 | I-66 | Occhi luminosi con espressione scelta dal messaggio | utente 22/12 | S | P1 | fatto |
 | I-67 | **Evoluzione finale:** Isola su tutti i telefoni Android, con foro (centrale o laterale), notch o senza ritaglio; Island spostabile e regolabile in altezza | utente 22/12 | L | P2 | da fare per ultima, dettagli sotto |
+| I-68 | Occhi che si affacciano mentre si usa il telefono, nel colore dello sfondo | utente 22/12 | S | P1 | fatto: ritorno alla home e cambio pagina, al massimo ogni 45 secondi |
+| I-69 | Chiamata in arrivo: un solo banner | utente 22/12 | S | P1 | fatto, provato con una chiamata simulata |
+| I-70 | **Prima di uscire:** app a prova di errore (poka yoke), con richiesta dei permessi molto guidata | utente 22/12 | L | P1 | da fare prima della pubblicazione, dettagli sotto |
+| I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | da fare a fine lavori, dettagli sotto |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Ordine consigliato (22/12/2026)
@@ -78,6 +82,7 @@ La review esterna del 22/12 riguardava il commit iniziale `7ccdeb4`: risposte e 
 3. I-59: AutoDusk.
 4. I-58 e I-60; il resto quando serve.
 5. I-67 come evoluzione finale: ogni telefono Android, Island spostabile e regolabile.
+6. I-70 e poi I-71: a prova di errore, `main` unico e README, prima di uscire.
 
 Regola: ogni novita deve togliere un gesto o rendere piu leggibile. Mai automatismi che spostano icone, ruotano widget o cancellano notifiche.
 
@@ -96,6 +101,24 @@ Richiesta dell'utente del 22/12/2026. Da fare quando il resto e stabile.
 5. Prove su emulatori con ritagli diversi, da Android 7 (minSdk 24) ad Android 17, e su altri telefoni veri. Controllare anche le schermate dei permessi, diverse per produttore.
 
 **Collegata a** I-29 (orizzontale: il ritaglio passa di lato).
+
+## Prima di andare pubblici (I-70 e I-71)
+
+Condizioni chieste dall'utente il 22/12/2026. Senza queste non si pubblica.
+
+**Poka yoke, cioe a prova di errore:**
+
+1. Primo avvio guidato, una cosa alla volta: a che serve il permesso, cosa funziona senza, pulsante che porta alla schermata giusta, conferma automatica al ritorno.
+2. Permessi chiesti quando servono, tutti facoltativi e rifiutabili. Se uno viene revocato, l'app lo dice e offre il pulsante per riattivarlo.
+3. Guida ai passaggi scomodi: «Consenti impostazioni con limitazioni» per le app installate a mano, schermate diverse per produttore.
+4. Gesti distruttivi sempre annullabili o confermati; impossibile restare senza Telefono, impostazioni o via d'uscita dal launcher.
+5. Prova con una persona che non conosce l'app: deve arrivare in fondo senza aiuto.
+
+**A fine lavori:**
+
+1. Unire `feat/isola-reale` in `main` e lasciare un solo ramo.
+2. README comprensibile a chi non programma: cosa fa, immagini senza dati personali, installazione, permessi e perche, privacy, limiti noti.
+3. Prima di rendere pubblico il repo: controllo di segreti e dati personali in tutta la cronologia, licenza, nome del pacchetto definitivo al posto di `com.example`, firma di pubblicazione.
 
 ## Scelte di non copiare
 

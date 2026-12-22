@@ -1,5 +1,6 @@
 package com.example.ui.island
 
+import com.example.launcher.live.EyeCue
 import com.example.launcher.live.eyeMood
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.rounded.SelfImprovement
@@ -118,6 +119,7 @@ fun DynamicIslandOverlay(
     hapticsEnabled: Boolean,
     nowPlaying: NowPlaying?,
     mood: IslandMood,
+    cue: EyeCue?,
     onTools: () -> Unit,
     onTouched: () -> Unit,
     onToggleExpand: () -> Unit,
@@ -150,13 +152,24 @@ fun DynamicIslandOverlay(
         greeted = arrival
     }
     val greeting = arrival?.takeIf { it != greeted }
+    // Ogni tanto un'occhiata anche a chi usa il telefono: chiamate, focus e silenzio passano davanti.
+    var glance by remember { mutableStateOf<EyeCue?>(null) }
+    LaunchedEffect(cue) {
+        glance = cue
+        if (cue != null) delay(1_900L)
+        glance = null
+    }
+    val eyes = glance?.takeIf {
+        mood.lively && !mood.quiet && mood.focusEndsAt == null && !isExpanded && greeting == null &&
+            primary?.type != IslandType.INCOMING_CALL && primary?.type != IslandType.ACTIVE_CALL
+    }
     // Con caratteri grandi la scheda cresce insieme al testo.
     val fontGrowth = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     val shouldShow = alwaysVisible || primary != null
 
     val targetWidth = when {
         isExpanded && primary != null -> minOf(356.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp)
-        primary != null -> geometry.holeWidth + 124.dp
+        primary != null || eyes != null -> geometry.holeWidth + 124.dp
         else -> geometry.holeWidth + 62.dp
     }
     val targetHeight = when {
@@ -314,7 +327,7 @@ fun DynamicIslandOverlay(
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
-                        targetState = Triple(isExpanded && primary != null, primary?.id, primary?.type),
+                        targetState = Triple(isExpanded && primary != null, primary?.id, eyes ?: primary?.type),
                         transitionSpec = {
                             (fadeIn(tween(190)) + scaleIn(
                                 initialScale = 0.9f,
@@ -322,7 +335,7 @@ fun DynamicIslandOverlay(
                             )) togetherWith fadeOut(tween(110))
                         },
                         label = "islandInnerContent",
-                    ) { (expanded, _, _) ->
+                    ) { (expanded, _, face) ->
                         if (expanded && primary != null) {
                             DynamicIslandExpandedCard(
                                 activity = primary,
@@ -341,6 +354,8 @@ fun DynamicIslandOverlay(
                                 onOpen = { onOpenActivity(primary) },
                                 onAction = onAction,
                             )
+                        } else if (face is EyeCue) {
+                            IslandEyes(geometry.holeWidth, face.mood, face.look)
                         } else if (primary != null) {
                             if (primary.id == greeting) {
                                 val feeling = remember(primary.id) {
