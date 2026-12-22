@@ -70,13 +70,19 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-68 | Occhi che si affacciano mentre si usa il telefono, nel colore dello sfondo | utente 22/12 | S | P1 | fatto: ritorno alla home e cambio pagina, al massimo ogni 45 secondi |
 | I-69 | Chiamata in arrivo: un solo banner | utente 22/12 | S | P1 | fatto, provato con una chiamata simulata |
 | I-70 | **Prima di uscire:** app a prova di errore (poka yoke), con richiesta dei permessi molto guidata | utente 22/12 | L | P1 | fatto; manca la prova con una persona che non conosce l'app |
-| I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | fatto: README, controllo della cronologia, ramo unico; pubblicata in beta con licenza GPL-3.0 |
+| I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | fatto: README, controllo della cronologia, ramo unico; pubblicazione rinviata, licenza GPL-3.0 scelta |
 | I-72 | Pieghevoli: una regolazione della Island per ogni schermo (oggi e unica) | utente 22/12 | S | P3 | dopo la 1.0 |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Verso la 1.0
 
-Pubblicata come beta il 22/12/2026 con licenza GPL-3.0. Prima della 1.0 definitiva:
+**Il repository resta privato** (decisione dell'utente, 22/12/2026): prima nasce il sito «Tecno tempo», dove presentare gli esperimenti. Gia deciso per quando si pubblichera:
+
+- licenza GPL-3.0;
+- APK allegato come beta, firmato con la chiave di prova;
+- email dell'autore nascosta: riscrivere la cronologia con l'indirizzo anonimo di GitHub e pubblicarla in un repository nuovo, tenendo questo come archivio privato, perche il registro attivita mostrerebbe i vecchi commit.
+
+Prima della 1.0 definitiva:
 
 1. **Prova con una persona che non conosce Isola:** deve arrivare in fondo alla guida senza aiuto.
 2. **Altri telefoni veri,** a partire da un tablet senza foro. Le schermate dei permessi cambiano da un produttore all'altro.
