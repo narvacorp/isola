@@ -42,7 +42,13 @@ Arriva un messaggio e lo spazio attorno alla fotocamera si sveglia: due occhi, u
 
 ## Installazione
 
-Serve un telefono o un tablet con Android 7 o successivo. Isola non è ancora su alcun negozio di app: per ora si [compila dal codice](#per-chi-sviluppa).
+Serve un telefono o un tablet con Android 7 o successivo.
+
+1. Scarica il file `.apk` dalla pagina [Versioni](https://github.com/narvacorp/isola/releases).
+2. Aprilo sul telefono e, se Android lo chiede, consenti l'installazione da quella app.
+3. Apri Isola e segui la guida.
+
+È una **beta**, firmata con una chiave di prova. Quando arriverà la firma definitiva bisognerà disinstallarla e rimetterla: prima salva la disposizione da **Opzioni > Salva la configurazione**. Se preferisci, puoi [compilarla dal codice](#per-chi-sviluppa).
 
 Al primo avvio una guida ti accompagna, un passo alla volta. Puoi saltare tutto e riprendere da **Opzioni > Configurazione guidata**.
 
@@ -96,4 +102,10 @@ L'app pronta è in `app/build/outputs/apk/personal/`.
 - [Lista delle attività](docs/BACKLOG.md) e [diario di lavoro](docs/LOGBOOK.md).
 - [Analisi dei guasti](docs/FMECA.md).
 
-Il codice non ha ancora una licenza: fino ad allora tutti i diritti sono riservati.
+## Licenza
+
+Isola è software libero, distribuito con licenza [GPL-3.0](LICENSE): puoi usarla, studiarla e modificarla; se la ridistribuisci, il codice deve restare aperto. Nessuna garanzia.
+
+I caratteri Inter, Plus Jakarta Sans e JetBrains Mono appartengono ai rispettivi autori e seguono la SIL Open Font License.
+
+Isola è un progetto indipendente, non legato a Google, Apple o Motorola.

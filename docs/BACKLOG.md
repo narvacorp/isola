@@ -70,20 +70,17 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-68 | Occhi che si affacciano mentre si usa il telefono, nel colore dello sfondo | utente 22/12 | S | P1 | fatto: ritorno alla home e cambio pagina, al massimo ogni 45 secondi |
 | I-69 | Chiamata in arrivo: un solo banner | utente 22/12 | S | P1 | fatto, provato con una chiamata simulata |
 | I-70 | **Prima di uscire:** app a prova di errore (poka yoke), con richiesta dei permessi molto guidata | utente 22/12 | L | P1 | fatto; manca la prova con una persona che non conosce l'app |
-| I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | fatto: README, controllo della cronologia, ramo unico; licenza, firma e visibilita restano all'utente |
+| I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | fatto: README, controllo della cronologia, ramo unico; pubblicata in beta con licenza GPL-3.0 |
 | I-72 | Pieghevoli: una regolazione della Island per ogni schermo (oggi e unica) | utente 22/12 | S | P3 | dopo la 1.0 |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
-## Prima della pubblicazione
+## Verso la 1.0
 
-Il lavoro sull'app e finito il 22/12/2026. Restano passi che spettano all'utente:
+Pubblicata come beta il 22/12/2026 con licenza GPL-3.0. Prima della 1.0 definitiva:
 
 1. **Prova con una persona che non conosce Isola:** deve arrivare in fondo alla guida senza aiuto.
-2. **Altri telefoni veri,** a partire dal tablet Xiaomi senza foro. Le schermate dei permessi cambiano da un produttore all'altro.
-3. **Licenza** del codice.
-4. **Identita definitiva:** `applicationId` (oggi quello di AI Studio) e chiave di pubblicazione. Cambiarli significa una nuova app: disposizione da riportare con il file di configurazione e consensi da ridare. Il nome interno `com.example` invece non si vede da fuori e non va cambiato: l'accesso alle notifiche e legato a quel nome.
-5. **Email dell'autore:** nei commit compare quella personale. Se il repository diventa pubblico si vede. Decidere se riscrivere la cronologia o ripartire da un repository nuovo.
-6. **Visibilita del repository.**
+2. **Altri telefoni veri,** a partire da un tablet senza foro. Le schermate dei permessi cambiano da un produttore all'altro.
+3. **Identita definitiva:** `applicationId` (oggi quello di AI Studio) e chiave di pubblicazione. Cambiarli significa una nuova app: disposizione da riportare con il file di configurazione e consensi da ridare. Il nome interno `com.example` non si vede da fuori e non va cambiato: l'accesso alle notifiche e legato a quel nome.
 
 Regola: ogni novita deve togliere un gesto o rendere piu leggibile. Mai automatismi che spostano icone, ruotano widget o cancellano notifiche.
 

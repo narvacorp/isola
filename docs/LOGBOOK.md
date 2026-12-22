@@ -3,7 +3,7 @@
 ## 2026-12-21: dal prototipo al launcher vero
 
 - **Punto di partenza** (build di prova, a riposo, isola chiusa): 404 fotogrammi in 5 s, circa 18% di un core, 284 MB. Musica, meteo, risposte e chiamate simulate.
-- **Primo passo** (`fe02e0e`): 0 fotogrammi in 5 s a riposo; Island spostata sul foro.
+- **Primo passo**: 0 fotogrammi in 5 s a riposo; Island spostata sul foro.
 - **Sera:** integrate le correzioni del primo audit; contatori, forma delle icone, notizie, widget 3B Meteo. Avvocato del diavolo, premortem e FMECA in `FMECA.md`: 15 guasti corretti (uno con una parte rinviata), 1 in parte, 1 rinviato, 1 accettato.
 - **Isola launcher predefinito.** Provati sul Motorola: tasto e gesto Home, Indietro, recenti, processo ucciso, arresti ripetuti, timer con comandi dalla Island. Dopo due arresti Android chiede quale Home usare; scegliendo Isola compare la home di emergenza, da cui si torna anche al launcher Motorola.
 - **Misure** (build `personal`, a riposo, con widget e notifiche): 0 fotogrammi in 5 s; memoria 132-207 MB secondo il momento, 144 a regime (138 prima di widget e notizie); 60 ms per ricomparire dopo la chiusura del processo.
@@ -31,5 +31,5 @@
 - **Difetti trovati provando:** Isola si credeva sempre la Home predefinita; diventando la Home la guida ripartiva da capo; le misure del ritaglio si leggevano una volta sola; su Android 7 la barra di sistema si sovrapponeva a quella di Isola. Tutti corretti, come i sette rilievi di Codex.
 - **Provati su emulatore:** Android 15 con foro d'angolo a destra e a sinistra, notch, bordi curvi, nessun ritaglio; tablet in verticale e in orizzontale; Android 7; guida completa, rifiuto, consenso revocato, blocco «impostazioni con limitazioni» simulato.
 - **Provati sul Motorola:** aggiornamento senza perdere nulla e senza rivedere la guida, regolazione dal vivo, 0 fotogrammi e 0 processore in 10 secondi a riposo.
-- **Cronologia controllata:** nessuna chiave, password o dato personale nei file; l'email dell'autore e nei commit.
+- **Cronologia controllata:** nessuna chiave, password o dato personale nei file.
 - **Ancora da provare:** altri telefoni veri, persona che non conosce l'app, chiamata vera dopo la correzione, memoria dopo piu giorni (l'aggiornamento di stasera ha azzerato il conteggio), pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
