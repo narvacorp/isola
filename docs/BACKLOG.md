@@ -66,6 +66,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-64 | Bussola, nota vocale e schermata dai comandi della Island | review 22/12 | S | P3 | da fare; la schermata richiede l'accessibilita |
 | I-65 | Plugin di compilazione inutilizzati (KSP, Secrets, Google Services) | review 22/12 | S | P3 | da fare; esclusi dal repo i file di chiavi |
 | I-66 | Occhi luminosi con espressione scelta dal messaggio | utente 22/12 | S | P1 | fatto |
+| I-67 | **Evoluzione finale:** Isola su tutti i telefoni Android, con foro (centrale o laterale), notch o senza ritaglio; Island spostabile e regolabile in altezza | utente 22/12 | L | P2 | da fare per ultima, dettagli sotto |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Ordine consigliato (22/12/2026)
@@ -76,8 +77,25 @@ La review esterna del 22/12 riguardava il commit iniziale `7ccdeb4`: risposte e 
 2. I-55 e resto di I-53: widget in lista unica, ordine delle pagine.
 3. I-59: AutoDusk.
 4. I-58 e I-60; il resto quando serve.
+5. I-67 come evoluzione finale: ogni telefono Android, Island spostabile e regolabile.
 
 Regola: ogni novita deve togliere un gesto o rendere piu leggibile. Mai automatismi che spostano icone, ruotano widget o cancellano notifiche.
+
+## Evoluzione finale: Isola su ogni telefono (I-67)
+
+Richiesta dell'utente del 22/12/2026. Da fare quando il resto e stabile.
+
+**Oggi:** la Island si centra da sola su un foro nella parte centrale dello schermo. Con foro laterale, notch largo o nessun ritaglio non e mai stata provata, e l'utente non puo regolarla. Compatta e sempre alta 38 dp.
+
+**Da fare:**
+
+1. Riconoscere foro centrale, foro laterale, doppio foro, notch a goccia, notch largo, nessun ritaglio.
+2. Regolazione a mano, con anteprima dal vivo: posizione orizzontale e verticale, altezza della pillola, larghezza. Pulsante per tornare all'automatico.
+3. Forma adatta al ritaglio: attorno al foro, attaccata al bordo per il notch, pillola libera se non c'e nulla. Testi, occhi e scheda aperta non devono mai finire sotto la fotocamera o fuori schermo.
+4. Regolazioni legate al telefono: fuori dal file di configurazione. Sui pieghevoli, una per schermo.
+5. Prove su emulatori con ritagli diversi, da Android 7 (minSdk 24) ad Android 17, e su altri telefoni veri. Controllare anche le schermate dei permessi, diverse per produttore.
+
+**Collegata a** I-29 (orizzontale: il ritaglio passa di lato).
 
 ## Scelte di non copiare
 
