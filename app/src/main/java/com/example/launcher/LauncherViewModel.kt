@@ -363,9 +363,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (!visible) continue
                 val mode = modeFor(item, _prefs.value.islandModes)
                 if (mode == IslandMode.OFF) continue
+                if (item.kind == Kind.CALL_INCOMING && item.banner) {
+                    // Il banner di una chiamata resta finche squilla e ha gia i pulsanti: la Island rimane una pillola.
+                    collapseIsland()
+                    continue
+                }
                 viewModelScope.launch {
                     // Il banner di Android copre la Island e ha gia testo e risposta: prima lui, poi lei, compatta.
-                    if (item.banner && item.kind != Kind.CALL_INCOMING) {
+                    if (item.banner) {
                         delay(BANNER_MS)
                         if (!visible || LiveNotifications.items.value.none { it.key == item.key }) return@launch
                     } else if (_prefs.value.islandAutoExpand && mode == IslandMode.NORMAL && item.kind != Kind.ALERT && !_isIslandExpanded.value) {
