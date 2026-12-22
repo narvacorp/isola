@@ -22,4 +22,5 @@
 - **Provati sul Motorola nel secondo giro:** codice coperto nella scheda, pagina creata e riempita, annullamento, espressioni degli occhi. Le scelte «Solo pillola» e «Mai» sono verificate solo nei test e nel menu, non con un messaggio vero.
 - **Prima chiamata vera:** banner di Android e scheda della Island insieme. Corretto: finche il banner squilla la Island resta una pillola. Provato con una chiamata simulata, da confermare con una vera.
 - **Occhi anche durante l'uso:** al ritorno sulla home e al cambio pagina, al massimo ogni 45 secondi, nel colore dello sfondo.
-- **Ancora da provare:** riavvio, chiamata vera dopo la correzione, consumo su una giornata, pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
+- **Prima giornata d'uso (8:58-20:26):** circa 10 ore a batteria. Isola 12 mAh di processore su circa 1.370 stimati (0,9%), di cui 4 a schermo spento. Riavvio riuscito: riparte da sola, notifiche comprese, 11 ore e mezza senza crash. Memoria 219-239 MB contro 176 al mattino: una sola schermata aperta, nessun segno di perdita, da ricontrollare dopo piu giorni. A riposo 0 fotogrammi e 0 processore in 15 secondi.
+- **Ancora da provare:** chiamata vera dopo la correzione, memoria dopo piu giorni, pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.

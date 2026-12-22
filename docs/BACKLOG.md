@@ -50,7 +50,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-48 | Comandi rapidi della Island: torcia, silenzio, timer, appunto, focus, respiro 4-4, metronomo, dado e moneta | review 22/12 | M | P1 | fatto e provato (torcia e timer da questo pannello esclusi) |
 | I-49 | Acqua e postura, solo se attivati | review 22/12 | S | P2 | fatto, spento all'inizio; da vedere dal vivo |
 | I-50 | Modifiche ravvicinate a barra, home, widget e promemoria senza perdite | review 22/12 | S | P1 | fatto |
-| I-51 | Prova di riavvio, chiamata vera e consumo su una giornata | review 22/12 | S | P1 | da fare, serve l'utente |
+| I-51 | Prova di riavvio, chiamata vera e consumo su una giornata | review 22/12 | S | P1 | riavvio e batteria superati il 22/12; resta la chiamata vera dopo la correzione |
 | I-52 | Pagina Notizie: tenerla o toglierla, ora che Google contiene lo stesso flusso | review 22/12 | S | P1 | da decidere (si nasconde gia dalle impostazioni) |
 | I-53 | Pagine create dall'utente: nome, icona, colore, app e widget; quelle attuali diventano modelli eliminabili (assorbe I-28) | review 22/12 | L | P1 | fatto per le pagine nuove (fino a 6); resta da poter riordinare le pagine e modificare quelle tematiche |
 | I-54 | Copia automatica della disposizione, cronologia e annulla ultima modifica (completa I-42) | review 22/12 | M | P1 | fatto: ultime 12 modifiche, in Opzioni; i widget di altre app restano fuori |
@@ -77,7 +77,7 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 
 La review esterna del 22/12 riguardava il commit iniziale `7ccdeb4`: risposte e chiamate finte, meteo inventato, animazioni continue e app non aggiornate erano gia corretti il 21/12.
 
-1. I-51: riavvio, chiamata, batteria.
+1. I-51: chiamata vera.
 2. I-55 e resto di I-53: widget in lista unica, ordine delle pagine.
 3. I-59: AutoDusk.
 4. I-58 e I-60; il resto quando serve.
