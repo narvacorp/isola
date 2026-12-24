@@ -20,6 +20,7 @@ A message arrives and the space around the camera wakes up: two eyes, a heart if
 - **Widgets** from Isola and from other apps on the same page, in the order you want.
 - **Search** finds apps, opens settings ("wifi"), starts timers ("timer 10") and does sums.
 - **Quick controls**: flashlight, silent, timer, notes, focus, breathing.
+- **Works with [AutoDusk](https://github.com/narvacorp/autodusk)**, our app for people who fall asleep in front of a video: its countdown and its alarm show in the pill, with nothing to set up.
 - **Light**: when the Home is still, it draws nothing and computes nothing.
 
 ## A look

@@ -20,6 +20,7 @@ Arriva un messaggio e lo spazio attorno alla fotocamera si sveglia: due occhi, u
 - **Widget** di Isola e delle altre app nella stessa pagina, nell'ordine che vuoi.
 - **La ricerca** trova app, apre le impostazioni ("wifi"), avvia timer ("timer 10") e fa i conti.
 - **Comandi rapidi**: torcia, silenzio, timer, appunti, concentrazione, respiro.
+- **Funziona insieme ad [AutoDusk](https://github.com/narvacorp/autodusk)**, la nostra app per chi si addormenta davanti a un video: il suo conto alla rovescia e la sua sveglia compaiono nella pillola, senza configurare niente.
 - **Leggera**: quando la Home è ferma non disegna e non calcola nulla.
 
 ## Uno sguardo
