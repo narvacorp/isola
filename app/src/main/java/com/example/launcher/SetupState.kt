@@ -1,12 +1,14 @@
 package com.example.launcher
 
+import com.example.R
+
 import android.content.Context
 import java.io.File
 
 /** Un consenso che c'era e non c'e piu. */
-enum class HealthIssue(val text: String) {
-    NOTIFICATIONS("Isola non riceve più le notifiche"),
-    USAGE("Isola non vede più le app che usi di più"),
+enum class HealthIssue(@androidx.annotation.StringRes val textRes: Int) {
+    NOTIFICATIONS(R.string.isola_no_longer_receives_notifications),
+    USAGE(R.string.isola_can_no_longer_see_your_most),
 }
 
 /**

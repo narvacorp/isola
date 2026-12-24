@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.LifecycleStartEffect
 import android.media.AudioManager
@@ -100,8 +103,8 @@ import com.example.ui.theme.SolarAmber
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-enum class IslandTool(val title: String) {
-    MENU("Comandi rapidi"), TIMER("Timer"), NOTE("Appunto"), FOCUS("Focus"), BREATH("Respiro 4-4"), METRONOME("Metronomo"), LUCK("Dado e moneta")
+enum class IslandTool(@androidx.annotation.StringRes val titleRes: Int) {
+    MENU(R.string.quick_controls), TIMER(R.string.timer), NOTE(R.string.note), FOCUS(R.string.focus), BREATH(R.string.label_4_4_breathing), METRONOME(R.string.metronome), LUCK(R.string.die_coin)
 }
 
 /** I comandi della Island, aperti tenendola premuta. Vive sopra la Island normale e sparisce del tutto quando si chiude. */
@@ -121,6 +124,7 @@ fun IslandToolsOverlay(
     onNote: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     BackHandler(tool != null) { onTool(if (tool == IslandTool.MENU) null else IslandTool.MENU) }
     AnimatedVisibility(tool != null, modifier, enter = fadeIn(tween(120)), exit = fadeOut(tween(150))) {
         // Durante l'uscita resta disegnato l'ultimo pannello.
@@ -158,15 +162,15 @@ fun IslandToolsOverlay(
             ) {
                 Row(Modifier.fillMaxWidth().height(inset).padding(start = ears.start, end = ears.end), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Text(
-                        shown.title, color = AuroraCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textContext.getString(shown.titleRes), color = AuroraCyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.width(if (shown == IslandTool.BREATH) 76.dp else ears.text).clickable { onTool(IslandTool.MENU) },
                     )
-                    IconButton({ onTool(null) }) { Icon(Icons.Rounded.Close, "Chiudi", Modifier.size(18.dp), Color.White.copy(alpha = 0.7f)) }
+                    IconButton({ onTool(null) }) { Icon(Icons.Rounded.Close, textContext.getString(R.string.close), Modifier.size(18.dp), Color.White.copy(alpha = 0.7f)) }
                 }
                 Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 12.dp), Arrangement.spacedBy(10.dp)) {
                     when (shown) {
                         IslandTool.MENU -> Menu(mood, torchOn, onTool, onToggleTorch, onToggleQuiet)
-                        IslandTool.TIMER -> Choices("Quanti minuti?", listOf(1, 5, 10, 25), SolarAmber) { onStartTimer(it * 60); onTool(null) }
+                        IslandTool.TIMER -> Choices(textContext.getString(R.string.how_many_minutes), listOf(1, 5, 10, 25), SolarAmber) { onStartTimer(it * 60); onTool(null) }
                         IslandTool.NOTE -> Note { onNote(it); onTool(null) }
                         IslandTool.FOCUS -> Focus(mood.focusEndsAt, { onStartFocus(it); onTool(null) }, { onStopFocus(); onTool(null) })
                         IslandTool.BREATH -> Breath(breath, haptics)
@@ -181,29 +185,33 @@ fun IslandToolsOverlay(
 
 @Composable
 private fun Menu(mood: IslandMood, torchOn: Boolean, onTool: (IslandTool) -> Unit, onToggleTorch: () -> Unit, onToggleQuiet: () -> Unit) {
+    val textContext = localizedContext()
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-        Tile("Torcia", Icons.Rounded.FlashlightOn, SolarAmber, torchOn, onToggleTorch)
-        Tile("Silenzio", Icons.Rounded.Bedtime, IrisViolet, mood.quiet, onToggleQuiet)
-        Tile("Timer", Icons.Rounded.Timer, SolarAmber) { onTool(IslandTool.TIMER) }
-        Tile("Appunto", Icons.Rounded.EditNote, AuroraCyan) { onTool(IslandTool.NOTE) }
+        Tile(textContext.getString(R.string.flashlight_label), Icons.Rounded.FlashlightOn, SolarAmber, torchOn, onToggleTorch)
+        Tile(textContext.getString(R.string.silence), Icons.Rounded.Bedtime, IrisViolet, mood.quiet, onToggleQuiet)
+        Tile(textContext.getString(R.string.timer), Icons.Rounded.Timer, SolarAmber) { onTool(IslandTool.TIMER) }
+        Tile(textContext.getString(R.string.note), Icons.Rounded.EditNote, AuroraCyan) { onTool(IslandTool.NOTE) }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-        Tile("Focus", Icons.Rounded.CenterFocusStrong, SolarAmber, mood.focusEndsAt != null) { onTool(IslandTool.FOCUS) }
-        Tile("Respiro", Icons.Rounded.Air, AuroraCyan) { onTool(IslandTool.BREATH) }
-        Tile("Metronomo", Icons.Rounded.MusicNote, EmeraldMint) { onTool(IslandTool.METRONOME) }
-        Tile("Dado", Icons.Rounded.Casino, IrisViolet) { onTool(IslandTool.LUCK) }
+        Tile(textContext.getString(R.string.focus), Icons.Rounded.CenterFocusStrong, SolarAmber, mood.focusEndsAt != null) { onTool(IslandTool.FOCUS) }
+        Tile(textContext.getString(R.string.breathe), Icons.Rounded.Air, AuroraCyan) { onTool(IslandTool.BREATH) }
+        Tile(textContext.getString(R.string.metronome), Icons.Rounded.MusicNote, EmeraldMint) { onTool(IslandTool.METRONOME) }
+        Tile(textContext.getString(R.string.die), Icons.Rounded.Casino, IrisViolet) { onTool(IslandTool.LUCK) }
     }
 }
 
 @Composable
-private fun RowScope.Tile(label: String, icon: ImageVector, accent: Color, active: Boolean = false, onClick: () -> Unit) = Column(
-    Modifier.weight(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(20.dp))
-        .background(if (active) accent else Color.White.copy(alpha = 0.09f)).clickable(onClick = onClick)
-        .semantics { if (active) contentDescription = "$label, attivo" }.padding(vertical = 10.dp, horizontal = 2.dp),
-    Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-) {
-    Icon(icon, null, Modifier.size(24.dp), if (active) Color.Black else accent)
-    Text(label, color = if (active) Color.Black else Color.White, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+private fun RowScope.Tile(label: String, icon: ImageVector, accent: Color, active: Boolean = false, onClick: () -> Unit) {
+    val textContext = localizedContext()
+    Column(
+        Modifier.weight(1f).heightIn(min = 72.dp).clip(RoundedCornerShape(20.dp))
+            .background(if (active) accent else Color.White.copy(alpha = 0.09f)).clickable(onClick = onClick)
+            .semantics { if (active) contentDescription = textContext.getString(R.string.on, label) }.padding(vertical = 10.dp, horizontal = 2.dp),
+        Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, Modifier.size(24.dp), if (active) Color.Black else accent)
+        Text(label, color = if (active) Color.Black else Color.White, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -217,19 +225,22 @@ private fun Caption(text: String) = Text(text, color = Color.White, fontSize = 1
 
 @Composable
 private fun ColumnScope.Choices(title: String, minutes: List<Int>, accent: Color, onPick: (Int) -> Unit) {
+    val textContext = localizedContext()
     Caption(title)
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { for (m in minutes) Key("$m", accent) { onPick(m) } }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { for (m in minutes) Key(textContext.getString(R.string.integer, m), accent) { onPick(m) } }
 }
 
 @Composable
 private fun ColumnScope.Focus(endsAt: Long?, onStart: (Int) -> Unit, onStop: () -> Unit) {
-    if (endsAt == null) return Choices("Silenzio per quanti minuti?", listOf(15, 25, 45, 60), SolarAmber, onStart)
-    Caption("Fino alle ${clockText(endsAt)}, mancano ${rememberMinutesLeft(endsAt)} min")
-    Row(Modifier.fillMaxWidth()) { Key("Termina ora", SolarAmber, onStop) }
+    val textContext = localizedContext()
+    if (endsAt == null) return Choices(textContext.getString(R.string.how_long_should_the_phone_stay_silent), listOf(15, 25, 45, 60), SolarAmber, onStart)
+    Caption(textContext.getString(R.string.until_min_left, clockText(endsAt), rememberMinutesLeft(endsAt)))
+    Row(Modifier.fillMaxWidth()) { Key(textContext.getString(R.string.end_now), SolarAmber, onStop) }
 }
 
 @Composable
 private fun Note(onSave: (String) -> Unit) {
+    val textContext = localizedContext()
     var text by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(250); runCatching { focus.requestFocus() } }
@@ -241,14 +252,14 @@ private fun Note(onSave: (String) -> Unit) {
             keyboardActions = KeyboardActions(onDone = { save() }), modifier = Modifier.weight(3f).focusRequester(focus).testTag("island_note"),
             decorationBox = { field ->
                 Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 18.dp), Alignment.CenterStart) {
-                    if (text.isEmpty()) Text("Scrivi al volo…", color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
+                    if (text.isEmpty()) Text(textContext.getString(R.string.jot_something_down), color = Color.White.copy(alpha = 0.5f), fontSize = 15.sp)
                     field()
                 }
             },
         )
-        Key("Salva", AuroraCyan) { save() }
+        Key(textContext.getString(R.string.save), AuroraCyan) { save() }
     }
-    Text("Finisce nei promemoria della pagina widget", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+    Text(textContext.getString(R.string.saved_in_reminders_on_the_widgets_page), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
 }
 
 private const val BREATH_CYCLES = 8
@@ -256,25 +267,26 @@ private const val BREATH_CYCLES = 8
 /** La Island stessa si allarga mentre si inspira e si raccoglie mentre si espira. */
 @Composable
 private fun ColumnScope.Breath(size: Animatable<Float, AnimationVector1D>, haptics: Boolean) {
+    val textContext = localizedContext()
     val view = LocalView.current
     var round by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf("Mettiti comodo") }
-    KeepAwake(step != "Fatto")
+    var step by remember { mutableStateOf(textContext.getString(R.string.get_comfortable)) }
+    KeepAwake(step != textContext.getString(R.string.done_3))
     LaunchedEffect(Unit) {
         delay(1_500)
         repeat(BREATH_CYCLES) {
             round = it + 1
-            for ((name, target) in listOf("Inspira" to 1f, "Espira" to 0f)) {
+            for ((name, target) in listOf(textContext.getString(R.string.breathe_in) to 1f, textContext.getString(R.string.breathe_out) to 0f)) {
                 step = name
                 if (haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 size.animateTo(target, tween(4_000, easing = FastOutSlowInEasing))
             }
         }
-        step = "Fatto"
+        step = textContext.getString(R.string.done_3)
     }
     Column(Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
         Text(step, color = AuroraCyan, fontSize = 24.sp, fontWeight = FontWeight.Light, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Text(if (round == 0) "Circa un minuto" else "$round di $BREATH_CYCLES", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+        Text(if (round == 0) textContext.getString(R.string.about_a_minute) else textContext.getString(R.string.breathing_progress, round, BREATH_CYCLES), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
     }
 }
 
@@ -289,6 +301,7 @@ private fun KeepAwake(on: Boolean) {
 
 @Composable
 private fun ColumnScope.Metronome(haptics: Boolean) {
+    val textContext = localizedContext()
     val view = LocalView.current
     var bpm by rememberSaveable { mutableIntStateOf(90) }
     var playing by remember { mutableStateOf(false) }
@@ -319,15 +332,15 @@ private fun ColumnScope.Metronome(haptics: Boolean) {
     }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("$bpm", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
-            Text(" bpm", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+            Text(textContext.getString(R.string.integer, bpm), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Light)
+            Text(textContext.getString(R.string.beats_per_minute_unit), color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(4) {
                 Box(Modifier.size(18.dp).clip(CircleShape).background(if (it == beat) (if (it == 0) SolarAmber else EmeraldMint) else Color.White.copy(alpha = 0.14f)))
             }
             IconButton({ sound = !sound }) {
-                Icon(if (sound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (sound) "Suono attivo" else "Suono spento", Modifier.size(22.dp), Color.White)
+                Icon(if (sound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (sound) textContext.getString(R.string.sound_on) else textContext.getString(R.string.sound_off), Modifier.size(22.dp), Color.White)
             }
         }
     }
@@ -335,7 +348,7 @@ private fun ColumnScope.Metronome(haptics: Boolean) {
         fun shift(by: Int) { bpm = (bpm + by).coerceIn(40, 220) }
         Key("−5", EmeraldMint) { shift(-5) }
         Key("−1", EmeraldMint) { shift(-1) }
-        Key(if (playing) "Stop" else "Via", SolarAmber) { playing = !playing }
+        Key(if (playing) textContext.getString(R.string.stop) else textContext.getString(R.string.start), SolarAmber) { playing = !playing }
         Key("+1", EmeraldMint) { shift(1) }
         Key("+5", EmeraldMint) { shift(5) }
     }
@@ -345,21 +358,22 @@ internal fun beatMillis(bpm: Int): Long = 60_000L / bpm.coerceIn(40, 220)
 
 @Composable
 private fun ColumnScope.Luck(haptics: Boolean) {
+    val textContext = localizedContext()
     val view = LocalView.current
-    var shown by remember { mutableStateOf("Tenta la sorte") }
+    var shown by remember { mutableStateOf(textContext.getString(R.string.try_your_luck)) }
     var coin by remember { mutableStateOf<Boolean?>(null) }
     var throws by remember { mutableIntStateOf(0) }
     LaunchedEffect(throws) {
         val isCoin = coin ?: return@LaunchedEffect
         repeat(7) {
-            shown = if (isCoin) listOf("Testa", "Croce")[Random.nextInt(2)] else "⚀⚁⚂⚃⚄⚅"[Random.nextInt(6)].let { face -> "$face  ${face - '⚀' + 1}" }
+            shown = if (isCoin) listOf(textContext.getString(R.string.heads), textContext.getString(R.string.tails))[Random.nextInt(2)] else "⚀⚁⚂⚃⚄⚅"[Random.nextInt(6)].let { face -> textContext.getString(R.string.die_result, face, face - '⚀' + 1) }
             if (haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             delay(60L + it * 18L)
         }
     }
     Text(shown, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.CenterHorizontally))
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Key("Dado", IrisViolet) { coin = false; throws++ }
-        Key("Moneta", SolarAmber) { coin = true; throws++ }
+        Key(textContext.getString(R.string.die), IrisViolet) { coin = false; throws++ }
+        Key(textContext.getString(R.string.coin), SolarAmber) { coin = true; throws++ }
     }
 }

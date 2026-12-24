@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import com.example.ui.components.ShortcutPreset
 import com.example.ui.components.QuickLinksGrid
 import com.example.launcher.EditLinks
@@ -108,16 +111,17 @@ fun AiToolsPage(
     widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     var prompt by remember { mutableStateOf("") }
     var selectedProvider by remember { mutableIntStateOf(0) }
 
     val providers = remember {
         listOf(
-            AiProviderOption("Perplexity", "https://www.perplexity.ai/search", "q"),
-            AiProviderOption("ChatGPT", "https://chatgpt.com/", "q"),
-            AiProviderOption("Gemini", "https://gemini.google.com/app", "q"),
-            AiProviderOption("Claude", "https://claude.ai/new", "q"),
+            AiProviderOption(textContext.getString(R.string.perplexity), "https://www.perplexity.ai/search", "q"),
+            AiProviderOption(textContext.getString(R.string.chatgpt), "https://chatgpt.com/", "q"),
+            AiProviderOption(textContext.getString(R.string.gemini), "https://gemini.google.com/app", "q"),
+            AiProviderOption(textContext.getString(R.string.claude), "https://claude.ai/new", "q"),
         )
     }
 
@@ -127,12 +131,12 @@ fun AiToolsPage(
 
     val shortcuts = remember {
         listOf(
-            ShortcutPreset("Gemini", "Assistente Google", Icons.Rounded.AutoAwesome, AuroraCyan, "com.google.android.apps.bard", "https://gemini.google.com"),
-            ShortcutPreset("ChatGPT", "OpenAI", Icons.Rounded.Forum, EmeraldMint, "com.openai.chatgpt", "https://chatgpt.com"),
-            ShortcutPreset("Claude", "Anthropic", Icons.Rounded.Psychology, DuskCoral, "com.anthropic.claude", "https://claude.ai"),
-            ShortcutPreset("Perplexity", "Ricerca AI", Icons.Rounded.TravelExplore, IrisViolet, "ai.perplexity.app.android", "https://www.perplexity.ai"),
-            ShortcutPreset("NotebookLM", "Studio e note", Icons.Rounded.AutoStories, SolarAmber, null, "https://notebooklm.google.com"),
-            ShortcutPreset("Canva AI", "Immagini e design", Icons.Rounded.Brush, Color(0xFF42A5F5), "com.canva.editor", "https://www.canva.com"),
+            ShortcutPreset("Gemini", R.string.gemini, R.string.google_assistant, Icons.Rounded.AutoAwesome, AuroraCyan, "com.google.android.apps.bard", "https://gemini.google.com"),
+            ShortcutPreset("ChatGPT", R.string.chatgpt, R.string.openai, Icons.Rounded.Forum, EmeraldMint, "com.openai.chatgpt", "https://chatgpt.com"),
+            ShortcutPreset("Claude", R.string.claude, R.string.anthropic, Icons.Rounded.Psychology, DuskCoral, "com.anthropic.claude", "https://claude.ai"),
+            ShortcutPreset("Perplexity", R.string.perplexity, R.string.ai_search, Icons.Rounded.TravelExplore, IrisViolet, "ai.perplexity.app.android", "https://www.perplexity.ai"),
+            ShortcutPreset("NotebookLM", R.string.notebooklm, R.string.study_and_notes, Icons.Rounded.AutoStories, SolarAmber, null, "https://notebooklm.google.com"),
+            ShortcutPreset("Canva AI", R.string.canva_ai, R.string.images_and_design, Icons.Rounded.Brush, Color(0xFF42A5F5), "com.canva.editor", "https://www.canva.com"),
         )
     }
 
@@ -147,8 +151,8 @@ fun AiToolsPage(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         ThematicHeader(
-            title = "Tool AI",
-            subtitle = "Assistenti e strumenti intelligenti",
+            title = textContext.getString(R.string.ai_tools),
+            subtitle = textContext.getString(R.string.assistants_and_smart_tools),
             icon = Icons.Rounded.AutoAwesome,
             accent = IrisViolet,
         )
@@ -171,7 +175,7 @@ fun AiToolsPage(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (prompt.isEmpty()) {
                         Text(
-                            text = "Chiedi a ${active.label}…",
+                            text = textContext.getString(R.string.ask, active.label),
                             color = Color.White.copy(alpha = 0.56f),
                             fontSize = 15.sp,
                         )
@@ -195,13 +199,13 @@ fun AiToolsPage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .semantics { contentDescription = "Scrivi una richiesta AI" }
+                            .semantics { contentDescription = textContext.getString(R.string.enter_an_ai_prompt) }
                             .testTag("ai_prompt_input"),
                     )
                 }
                 if (prompt.isNotEmpty()) {
                     IconButton(onClick = { prompt = "" }) {
-                        Icon(Icons.Rounded.Clear, "Cancella", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.Clear, textContext.getString(R.string.clear_2), tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                     }
                 }
                 IconButton(
@@ -211,7 +215,7 @@ fun AiToolsPage(
                     },
                     modifier = Modifier.testTag("ai_prompt_send"),
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Apri ${active.label}", tint = AuroraCyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, textContext.getString(R.string.open, active.label), tint = AuroraCyan, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -245,7 +249,7 @@ fun AiToolsPage(
 
         if (installedAiApps.isNotEmpty()) {
             InstalledAppsStrip(
-                title = "App AI sul dispositivo",
+                title = textContext.getString(R.string.ai_apps_on_this_device),
                 apps = installedAiApps,
                 badges = badges,
                 iconCornerPercent = state.prefs.iconCornerPercent,
@@ -255,7 +259,7 @@ fun AiToolsPage(
         }
 
         QuickLinksGrid(
-            title = "Strumenti rapidi",
+            title = textContext.getString(R.string.quick_shortcuts),
             page = "AI_TOOLS",
             presets = shortcuts,
             saved = state.prefs.quickLinks["AI_TOOLS"],
@@ -282,6 +286,7 @@ fun NewsHubPage(
     widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     var query by remember { mutableStateOf("") }
 
     val installedNewsApps = remember(state.apps, state.usageRanking) {
@@ -290,12 +295,12 @@ fun NewsHubPage(
 
     val shortcuts = remember {
         listOf(
-            ShortcutPreset("Google News", "Tutte le fonti", Icons.Rounded.Newspaper, AuroraCyan, "com.google.android.apps.magazines", "https://news.google.com/?hl=it&gl=IT"),
-            ShortcutPreset("ANSA", "Ultime notizie", Icons.Rounded.Public, EmeraldMint, null, "https://www.ansa.it"),
-            ShortcutPreset("Corriere", "Cronaca Italia", Icons.Rounded.AutoStories, Color(0xFF90CAF9), null, "https://www.corriere.it"),
-            ShortcutPreset("Repubblica", "Attualità", Icons.Rounded.Newspaper, DuskCoral, null, "https://www.repubblica.it"),
-            ShortcutPreset("Sole 24 Ore", "Finanza e mercati", Icons.Rounded.ShowChart, SolarAmber, null, "https://www.ilsole24ore.com"),
-            ShortcutPreset("The Verge", "Tech globale", Icons.Rounded.TravelExplore, IrisViolet, null, "https://www.theverge.com"),
+            ShortcutPreset("Google News", R.string.google_news, R.string.all_sources, Icons.Rounded.Newspaper, AuroraCyan, "com.google.android.apps.magazines", "https://news.google.com/?hl=it&gl=IT"),
+            ShortcutPreset("ANSA", R.string.ansa, R.string.latest_news, Icons.Rounded.Public, EmeraldMint, null, "https://www.ansa.it"),
+            ShortcutPreset("Corriere", R.string.corriere, R.string.italian_news, Icons.Rounded.AutoStories, Color(0xFF90CAF9), null, "https://www.corriere.it"),
+            ShortcutPreset("Repubblica", R.string.repubblica, R.string.current_affairs, Icons.Rounded.Newspaper, DuskCoral, null, "https://www.repubblica.it"),
+            ShortcutPreset("Sole 24 Ore", R.string.sole_24_ore, R.string.finance_and_markets, Icons.Rounded.ShowChart, SolarAmber, null, "https://www.ilsole24ore.com"),
+            ShortcutPreset("The Verge", R.string.the_verge, R.string.global_tech, Icons.Rounded.TravelExplore, IrisViolet, null, "https://www.theverge.com"),
         )
     }
 
@@ -310,8 +315,8 @@ fun NewsHubPage(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         ThematicHeader(
-            title = "Notizie",
-            subtitle = "Attualità, economia e tecnologia",
+            title = textContext.getString(R.string.news),
+            subtitle = textContext.getString(R.string.current_affairs_business_and_technology),
             icon = Icons.Rounded.Newspaper,
             accent = DuskCoral,
         )
@@ -331,7 +336,7 @@ fun NewsHubPage(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Cerca su Google News…",
+                        text = textContext.getString(R.string.search_google_news),
                         color = Color.White.copy(alpha = 0.56f),
                         fontSize = 15.sp,
                     )
@@ -355,13 +360,13 @@ fun NewsHubPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Cerca notizie" }
+                        .semantics { contentDescription = textContext.getString(R.string.search_news) }
                         .testTag("news_search_input"),
                 )
             }
             if (query.isNotEmpty()) {
                 IconButton(onClick = { query = "" }) {
-                    Icon(Icons.Rounded.Clear, "Cancella", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Clear, textContext.getString(R.string.clear_2), tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                 }
             }
             IconButton(
@@ -371,13 +376,13 @@ fun NewsHubPage(
                 },
                 modifier = Modifier.testTag("news_search_send"),
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Cerca notizie", tint = AuroraCyan, modifier = Modifier.size(20.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, textContext.getString(R.string.search_news), tint = AuroraCyan, modifier = Modifier.size(20.dp))
             }
         }
 
         if (installedNewsApps.isNotEmpty()) {
             InstalledAppsStrip(
-                title = "App lettura sul dispositivo",
+                title = textContext.getString(R.string.reading_apps_on_this_device),
                 apps = installedNewsApps,
                 badges = badges,
                 iconCornerPercent = state.prefs.iconCornerPercent,
@@ -387,7 +392,7 @@ fun NewsHubPage(
         }
 
         QuickLinksGrid(
-            title = "Testate rapide",
+            title = textContext.getString(R.string.news_shortcuts),
             page = "NEWS",
             presets = shortcuts,
             saved = state.prefs.quickLinks["NEWS"],
@@ -413,18 +418,19 @@ fun MediaHubPage(
     widgets: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val installedMediaApps = remember(state.apps, state.usageRanking) {
         state.apps.filter { it.category == AppCategory.MEDIA }.byUsage(state.usageRanking)
     }
 
     val shortcuts = remember {
         listOf(
-            ShortcutPreset("YouTube", "Video e live", Icons.Rounded.PlayCircle, Color(0xFFFF5252), "com.google.android.youtube", "https://m.youtube.com"),
-            ShortcutPreset("Spotify", "Musica e podcast", Icons.Rounded.Headphones, EmeraldMint, "com.spotify.music", "https://open.spotify.com"),
-            ShortcutPreset("Netflix", "Film e serie", Icons.Rounded.Movie, Color(0xFFE53935), "com.netflix.mediaclient", "https://www.netflix.com"),
-            ShortcutPreset("Prime Video", "Streaming", Icons.Rounded.LiveTv, AuroraCyan, "com.amazon.avod.thirdpartyclient", "https://www.primevideo.com"),
-            ShortcutPreset("YT Music", "Playlist", Icons.Rounded.MusicNote, DuskCoral, "com.google.android.apps.youtube.music", "https://music.youtube.com"),
-            ShortcutPreset("Foto", "Ricordi e album", Icons.Rounded.PhotoLibrary, SolarAmber, "com.google.android.apps.photos", "https://photos.google.com"),
+            ShortcutPreset("YouTube", R.string.youtube, R.string.video_and_live_streams, Icons.Rounded.PlayCircle, Color(0xFFFF5252), "com.google.android.youtube", "https://m.youtube.com"),
+            ShortcutPreset("Spotify", R.string.spotify, R.string.music_and_podcasts, Icons.Rounded.Headphones, EmeraldMint, "com.spotify.music", "https://open.spotify.com"),
+            ShortcutPreset("Netflix", R.string.netflix, R.string.movies_and_series, Icons.Rounded.Movie, Color(0xFFE53935), "com.netflix.mediaclient", "https://www.netflix.com"),
+            ShortcutPreset("Prime Video", R.string.prime_video, R.string.streaming, Icons.Rounded.LiveTv, AuroraCyan, "com.amazon.avod.thirdpartyclient", "https://www.primevideo.com"),
+            ShortcutPreset("YT Music", R.string.yt_music, R.string.playlists, Icons.Rounded.MusicNote, DuskCoral, "com.google.android.apps.youtube.music", "https://music.youtube.com"),
+            ShortcutPreset("Foto", R.string.photos, R.string.memories_and_albums, Icons.Rounded.PhotoLibrary, SolarAmber, "com.google.android.apps.photos", "https://photos.google.com"),
         )
     }
 
@@ -439,15 +445,15 @@ fun MediaHubPage(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         ThematicHeader(
-            title = "Media & Relax",
-            subtitle = "Musica, streaming e galleria",
+            title = textContext.getString(R.string.media_relax),
+            subtitle = textContext.getString(R.string.music_streaming_and_gallery),
             icon = Icons.Rounded.PlayCircle,
             accent = EmeraldMint,
         )
 
         if (installedMediaApps.isNotEmpty()) {
             InstalledAppsStrip(
-                title = "Le tue app media",
+                title = textContext.getString(R.string.your_media_apps),
                 apps = installedMediaApps,
                 badges = badges,
                 iconCornerPercent = state.prefs.iconCornerPercent,
@@ -457,7 +463,7 @@ fun MediaHubPage(
         }
 
         QuickLinksGrid(
-            title = "Piattaforme rapide",
+            title = textContext.getString(R.string.streaming_shortcuts),
             page = "MEDIA",
             presets = shortcuts,
             saved = state.prefs.quickLinks["MEDIA"],

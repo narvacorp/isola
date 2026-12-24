@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.material.icons.rounded.Notifications
 import com.example.launcher.IslandMode
 import androidx.compose.material.icons.rounded.FolderOff
@@ -70,6 +73,7 @@ fun AppMenuSheet(
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
 ) {
+    val textContext = localizedContext()
     IsolaLauncherTheme(darkTheme = true) {
         val glass = IsolaTheme.glass
         ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
@@ -89,11 +93,11 @@ fun AppMenuSheet(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(menu.app.label, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (menu.app.isWorkProfile) Text("Profilo di lavoro", style = MaterialTheme.typography.bodySmall, color = glass.subContent)
+                        if (menu.app.isWorkProfile) Text(textContext.getString(R.string.work_profile), style = MaterialTheme.typography.bodySmall, color = glass.subContent)
                     }
                 }
                 if (menu.shortcuts.isNotEmpty()) {
-                    Text("Scorciatoie", style = MaterialTheme.typography.titleSmall, color = glass.subContent, modifier = Modifier.padding(top = 12.dp))
+                    Text(textContext.getString(R.string.shortcuts), style = MaterialTheme.typography.titleSmall, color = glass.subContent, modifier = Modifier.padding(top = 12.dp))
                     menu.shortcuts.forEach { shortcut ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
@@ -108,34 +112,34 @@ fun AppMenuSheet(
                     }
                     HorizontalDivider(color = glass.border)
                 }
-                if (menu.inFolder) MenuAction("Togli dalla cartella", Icons.Rounded.FolderOff) { onTakeOut(menu.app) }
+                if (menu.inFolder) MenuAction(textContext.getString(R.string.remove_from_folder), Icons.Rounded.FolderOff) { onTakeOut(menu.app) }
                 MenuAction(
-                    if (menu.onHome) "Rimuovi dalla Home" else "Aggiungi alla Home",
+                    if (menu.onHome) textContext.getString(R.string.remove_from_home) else textContext.getString(R.string.add_to_home),
                     if (menu.onHome) Icons.Rounded.Remove else Icons.Rounded.Add,
                 ) { onToggleHome(menu.app) }
                 MenuAction(
-                    if (menu.inDock) "Rimuovi dal Dock" else "Aggiungi al Dock",
+                    if (menu.inDock) textContext.getString(R.string.remove_from_dock) else textContext.getString(R.string.add_to_dock),
                     if (menu.inDock) Icons.Rounded.Remove else Icons.Rounded.Add,
                 ) { onToggleDock(menu.app) }
                 var choosing by remember(menu.app.uniqueKey) { mutableStateOf(false) }
-                MenuAction("Raccolta: ${menu.app.category.label}", Icons.Rounded.GridView) { choosing = !choosing }
+                MenuAction(textContext.getString(R.string.collection, textContext.getString(menu.app.category.labelRes)), Icons.Rounded.GridView) { choosing = !choosing }
                 if (choosing) FlowRow(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp)) {
                     for (category in AppCategory.entries) FilterChip(
                         selected = category == menu.app.category,
                         onClick = { onSetCategory(menu.app, category) },
-                        label = { Text(category.label) },
+                        label = { Text(textContext.getString(category.labelRes)) },
                     )
                 }
                 var alerts by remember(menu.app.uniqueKey) { mutableStateOf(false) }
-                MenuAction("Avvisi nella Island: ${islandMode.label}", Icons.Rounded.Notifications) { alerts = !alerts }
+                MenuAction(textContext.getString(R.string.island_alerts, textContext.getString(islandMode.labelRes)), Icons.Rounded.Notifications) { alerts = !alerts }
                 if (alerts) Column(Modifier.padding(horizontal = 12.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (mode in IslandMode.entries) FilterChip(mode == islandMode, { onSetIslandMode(menu.app, mode) }, { Text(mode.label) })
+                        for (mode in IslandMode.entries) FilterChip(mode == islandMode, { onSetIslandMode(menu.app, mode) }, { Text(textContext.getString(mode.labelRes)) })
                     }
-                    MenuAction("Banner e suoni di Android", Icons.Rounded.Launch) { onNotifications(menu.app) }
+                    MenuAction(textContext.getString(R.string.android_banners_and_sounds), Icons.Rounded.Launch) { onNotifications(menu.app) }
                 }
-                MenuAction("Informazioni app", Icons.Rounded.Info) { onAppInfo(menu.app) }
-                if (menu.canUninstall) MenuAction("Disinstalla", Icons.Rounded.DeleteOutline, glass.accentCoral) { onUninstall(menu.app) }
+                MenuAction(textContext.getString(R.string.app_info), Icons.Rounded.Info) { onAppInfo(menu.app) }
+                if (menu.canUninstall) MenuAction(textContext.getString(R.string.uninstall), Icons.Rounded.DeleteOutline, glass.accentCoral) { onUninstall(menu.app) }
             }
         }
     }

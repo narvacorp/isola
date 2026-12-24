@@ -1,5 +1,7 @@
 package com.example.launcher.live
 
+import com.example.R
+
 import android.content.Context
 import android.util.AtomicFile
 import kotlinx.coroutines.CancellationException
@@ -45,7 +47,8 @@ class WeatherRepository(context: Context) {
     suspend fun searchCity(query: String): Result<List<City>> = request {
         require(query.isNotBlank()) { "Inserisci il nome di una città" }
         val name = URLEncoder.encode(query.trim(), "UTF-8")
-        parseCities(get("https://geocoding-api.open-meteo.com/v1/search?name=$name&language=it&count=8"))
+        val language = if (app.resources.configuration.locales[0].language == "it") "it" else "en"
+        parseCities(get("https://geocoding-api.open-meteo.com/v1/search?name=$name&language=$language&count=8"))
     }
 
     suspend fun fetch(city: City): Result<Weather> = request {
@@ -114,32 +117,33 @@ class WeatherRepository(context: Context) {
         fun isStale(weather: Weather, now: Long): Boolean =
             now < weather.fetchedAt || now - weather.fetchedAt >= 45 * 60_000L
 
-        fun describe(code: Int): String = when (code) {
-            0 -> "Sereno"
-            1 -> "Prevalentemente sereno"
-            2 -> "Parzialmente nuvoloso"
-            3 -> "Coperto"
-            45 -> "Nebbia"
-            48 -> "Nebbia con brina"
-            51 -> "Pioviggine debole"
-            53 -> "Pioviggine moderata"
-            55 -> "Pioviggine intensa"
-            56, 57 -> "Pioviggine gelata"
-            61 -> "Pioggia debole"
-            63 -> "Pioggia moderata"
-            65 -> "Pioggia intensa"
-            66, 67 -> "Pioggia gelata"
-            71 -> "Neve debole"
-            73 -> "Neve moderata"
-            75 -> "Neve intensa"
-            77 -> "Nevischio"
-            80 -> "Rovesci deboli"
-            81 -> "Rovesci moderati"
-            82 -> "Rovesci violenti"
-            85, 86 -> "Rovesci di neve"
-            95 -> "Temporale"
-            96, 99 -> "Temporale con grandine"
-            else -> "Condizioni non disponibili"
+        @androidx.annotation.StringRes
+        fun descriptionRes(code: Int): Int = when (code) {
+            0 -> R.string.clear
+            1 -> R.string.mostly_clear
+            2 -> R.string.partly_cloudy
+            3 -> R.string.overcast
+            45 -> R.string.fog
+            48 -> R.string.freezing_fog
+            51 -> R.string.light_drizzle
+            53 -> R.string.moderate_drizzle
+            55 -> R.string.heavy_drizzle
+            56, 57 -> R.string.freezing_drizzle
+            61 -> R.string.light_rain
+            63 -> R.string.moderate_rain
+            65 -> R.string.heavy_rain
+            66, 67 -> R.string.freezing_rain
+            71 -> R.string.light_snow
+            73 -> R.string.moderate_snow
+            75 -> R.string.heavy_snow
+            77 -> R.string.snow_grains
+            80 -> R.string.light_showers
+            81 -> R.string.moderate_showers
+            82 -> R.string.heavy_showers
+            85, 86 -> R.string.snow_showers
+            95 -> R.string.thunderstorm
+            96, 99 -> R.string.thunderstorm_with_hail
+            else -> R.string.conditions_unavailable
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import android.graphics.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,14 +83,14 @@ import com.example.ui.theme.IrisViolet
 import com.example.ui.theme.IsolaTheme
 import com.example.ui.theme.SolarAmber
 
-private val PageIcons: Map<String, Pair<String, ImageVector>> = linkedMapOf(
-    "star" to ("Stella" to Icons.Rounded.Star), "work" to ("Lavoro" to Icons.Rounded.Work), "home" to ("Casa" to Icons.Rounded.Home),
-    "music" to ("Musica" to Icons.Rounded.MusicNote), "travel" to ("Viaggi" to Icons.Rounded.Flight), "health" to ("Salute" to Icons.Rounded.Favorite),
-    "sport" to ("Sport" to Icons.Rounded.FitnessCenter), "money" to ("Soldi" to Icons.Rounded.Savings), "shop" to ("Acquisti" to Icons.Rounded.ShoppingCart),
-    "read" to ("Lettura" to Icons.AutoMirrored.Rounded.MenuBook), "game" to ("Giochi" to Icons.Rounded.SportsEsports), "food" to ("Cucina" to Icons.Rounded.Restaurant),
-    "art" to ("Creativita" to Icons.Rounded.Palette),
+private val PageIcons: Map<String, Pair<Int, ImageVector>> = linkedMapOf(
+    "star" to (R.string.star to Icons.Rounded.Star), "work" to (R.string.work to Icons.Rounded.Work), "home" to (R.string.home to Icons.Rounded.Home),
+    "music" to (R.string.music to Icons.Rounded.MusicNote), "travel" to (R.string.travel to Icons.Rounded.Flight), "health" to (R.string.health to Icons.Rounded.Favorite),
+    "sport" to (R.string.sports to Icons.Rounded.FitnessCenter), "money" to (R.string.money to Icons.Rounded.Savings), "shop" to (R.string.shopping to Icons.Rounded.ShoppingCart),
+    "read" to (R.string.reading to Icons.AutoMirrored.Rounded.MenuBook), "game" to (R.string.games to Icons.Rounded.SportsEsports), "food" to (R.string.cooking to Icons.Rounded.Restaurant),
+    "art" to (R.string.creativity to Icons.Rounded.Palette),
 )
-private val PageColors = listOf("Azzurro" to AuroraCyan, "Viola" to IrisViolet, "Verde" to EmeraldMint, "Corallo" to DuskCoral, "Ambra" to SolarAmber)
+private val PageColors = listOf(R.string.sky_blue to AuroraCyan, R.string.purple to IrisViolet, R.string.green to EmeraldMint, R.string.coral to DuskCoral, R.string.amber to SolarAmber)
 
 internal fun pageIcon(page: CustomPage): ImageVector = PageIcons[page.icon]?.second ?: Icons.Rounded.Star
 private fun pageColor(page: CustomPage): Color = PageColors[Math.floorMod(page.color, PageColors.size)].second
@@ -104,6 +107,7 @@ fun CustomPageView(
     onEditPage: () -> Unit,
     widgets: @Composable () -> Unit,
 ) {
+    val textContext = localizedContext()
     var picking by remember { mutableStateOf(false) }
     val apps = remember(state.apps, page.apps) {
         val index = state.apps.associateBy { it.uniqueKey }
@@ -120,7 +124,7 @@ fun CustomPageView(
                 Icon(pageIcon(page), null, Modifier.size(21.dp), accent)
             }
             Text(page.title, Modifier.weight(1f), Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFontFamily, maxLines = 1)
-            IconButton(onEditPage) { Icon(Icons.Rounded.Edit, "Modifica pagina", Modifier.size(20.dp), Color.White.copy(alpha = 0.7f)) }
+            IconButton(onEditPage) { Icon(Icons.Rounded.Edit, textContext.getString(R.string.edit_page), Modifier.size(20.dp), Color.White.copy(alpha = 0.7f)) }
         }
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
             for (row in apps.chunked(4)) Row(Modifier.fillMaxWidth()) {
@@ -135,9 +139,9 @@ fun CustomPageView(
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(20.dp)).background(IsolaTheme.glass.fillStrong).clickable { picking = true },
                 Alignment.Center,
-            ) { Text(if (apps.isEmpty()) "Scegli le app di questa pagina" else "Cambia le app", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+            ) { Text(if (apps.isEmpty()) textContext.getString(R.string.choose_apps_for_this_page) else textContext.getString(R.string.change_apps), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
         }
-        QuickLinksGrid("Strumenti rapidi", page.id, emptyList(), state.prefs.quickLinks[page.id], onEditLinks, onOpenService)
+        QuickLinksGrid(textContext.getString(R.string.quick_shortcuts), page.id, emptyList(), state.prefs.quickLinks[page.id], onEditLinks, onOpenService)
         widgets()
     }
     if (picking) AppsPicker(state.apps, page.apps, onDismiss = { picking = false }) { onSetApps(it); picking = false }
@@ -146,6 +150,7 @@ fun CustomPageView(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppsPicker(all: List<AppEntry>, chosen: List<String>, onDismiss: () -> Unit, onDone: (List<String>) -> Unit) {
+    val textContext = localizedContext()
     // Le app non disponibili ora (scheda, profilo spento) restano scelte.
     var picked by remember { mutableStateOf(chosen) }
     var query by remember { mutableStateOf("") }
@@ -157,10 +162,10 @@ private fun AppsPicker(all: List<AppEntry>, chosen: List<String>, onDismiss: () 
     ModalBottomSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("App della pagina", Modifier.weight(1f), fontSize = 20.sp)
-                TextButton({ onDone(picked) }) { Text("Fatto (${picked.size})") }
+                Text(textContext.getString(R.string.page_apps), Modifier.weight(1f), fontSize = 20.sp)
+                TextButton({ onDone(picked) }) { Text(textContext.getString(R.string.done_4, picked.size)) }
             }
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Cerca") }, singleLine = true, shape = RoundedCornerShape(20.dp))
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text(textContext.getString(R.string.search)) }, singleLine = true, shape = RoundedCornerShape(20.dp))
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(shown, key = { it.uniqueKey }) { app ->
                     val on = app.uniqueKey in picked
@@ -182,21 +187,22 @@ private fun AppsPicker(all: List<AppEntry>, chosen: List<String>, onDismiss: () 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CustomPageEditor(page: CustomPage, isNew: Boolean, onSave: (CustomPage) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val textContext = localizedContext()
     var draft by remember(page.id) { mutableStateOf(page) }
     var confirming by remember { mutableStateOf(false) }
     if (confirming) return AlertDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("Eliminare «${page.title}»?", fontSize = 19.sp) },
-        text = { Text("Le app restano installate. I suoi widget passano nella pagina dei widget.") },
-        confirmButton = { TextButton(onDelete) { Text("Elimina", color = Color(0xFFFF7A85)) } },
-        dismissButton = { TextButton({ confirming = false }) { Text("Annulla") } },
+        title = { Text(textContext.getString(R.string.delete_2, page.title), fontSize = 19.sp) },
+        text = { Text(textContext.getString(R.string.your_apps_stay_installed_its_widgets_move)) },
+        confirmButton = { TextButton(onDelete) { Text(textContext.getString(R.string.delete), color = Color(0xFFFF7A85)) } },
+        dismissButton = { TextButton({ confirming = false }) { Text(textContext.getString(R.string.cancel)) } },
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isNew) "Nuova pagina" else "Modifica pagina", fontSize = 19.sp) },
+        title = { Text(if (isNew) textContext.getString(R.string.new_page) else textContext.getString(R.string.edit_page), fontSize = 19.sp) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(draft.title, { draft = draft.copy(title = it.take(24)) }, Modifier.fillMaxWidth(), label = { Text("Nome") }, singleLine = true)
+                OutlinedTextField(draft.title, { draft = draft.copy(title = it.take(24)) }, Modifier.fillMaxWidth(), label = { Text(textContext.getString(R.string.name)) }, singleLine = true)
                 val accent = pageColor(draft)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for ((id, icon) in PageIcons) {
@@ -205,23 +211,23 @@ fun CustomPageEditor(page: CustomPage, isNew: Boolean, onSave: (CustomPage) -> U
                             Modifier.size(48.dp).clip(CircleShape).background(if (active) accent.copy(alpha = 0.28f) else Color.Transparent)
                                 .clickable(role = Role.RadioButton) { draft = draft.copy(icon = id) }.semantics { selected = active },
                             Alignment.Center,
-                        ) { Icon(icon.second, icon.first, Modifier.size(24.dp), if (active) accent else Color.White.copy(alpha = 0.7f)) }
+                        ) { Icon(icon.second, textContext.getString(icon.first), Modifier.size(24.dp), if (active) accent else Color.White.copy(alpha = 0.7f)) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     PageColors.forEachIndexed { index, (name, color) ->
                         val active = index == draft.color
                         Box(
-                            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.RadioButton, onClickLabel = name) { draft = draft.copy(color = index) }
+                            Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.RadioButton, onClickLabel = textContext.getString(name)) { draft = draft.copy(color = index) }
                                 .semantics { selected = active }.border(if (active) 2.dp else 0.dp, if (active) Color.White else Color.Transparent, CircleShape),
                             Alignment.Center,
                         ) { Box(Modifier.size(30.dp).clip(CircleShape).background(color)) }
                     }
                 }
-                if (!isNew) TextButton({ confirming = true }) { Text("Elimina pagina", color = Color(0xFFFF7A85)) }
+                if (!isNew) TextButton({ confirming = true }) { Text(textContext.getString(R.string.delete_page), color = Color(0xFFFF7A85)) }
             }
         },
-        confirmButton = { TextButton({ onSave(draft.copy(title = draft.title.trim())) }, enabled = draft.title.isNotBlank()) { Text("Salva") } },
-        dismissButton = { TextButton(onDismiss) { Text("Annulla") } },
+        confirmButton = { TextButton({ onSave(draft.copy(title = draft.title.trim())) }, enabled = draft.title.isNotBlank()) { Text(textContext.getString(R.string.save)) } },
+        dismissButton = { TextButton(onDismiss) { Text(textContext.getString(R.string.cancel)) } },
     )
 }

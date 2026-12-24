@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.localizedContext
+
 import androidx.compose.runtime.key
 import com.example.launcher.tileOf
 import com.example.launcher.tileRuns
@@ -153,19 +155,20 @@ fun WidgetHubPage(
     widgets: AppWidgets,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(horizontal = state.prefs.edgeSafeMarginDp.dp).padding(top = 6.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("Spazio widget", color = Color.White, fontSize = 26.sp,
+            Text(textContext.getString(R.string.widget_area), color = Color.White, fontSize = 26.sp,
                 fontWeight = FontWeight.Bold, fontFamily = DisplayFontFamily)
             Surface(onClick = onToggleEditMode, shape = RoundedCornerShape(18.dp),
                 color = if (state.isEditMode) glass.accentCyan else glass.fillStrong,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("hub_edit_toggle")) {
                 Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    Text(if (state.isEditMode) "Fine" else "Modifica",
+                    Text(if (state.isEditMode) textContext.getString(R.string.edit_mode_done) else textContext.getString(R.string.edit_2),
                         color = if (state.isEditMode) Color(0xFF041C2B) else Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -177,7 +180,7 @@ fun WidgetHubPage(
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Add, null, tint = glass.accentCyan)
                 Spacer(Modifier.width(8.dp))
-                Text("Aggiungi widget", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(textContext.getString(R.string.add_widget), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -210,6 +213,7 @@ fun HomeMainPage(
     onPickPhoto: () -> Unit = {},
     onIslandTools: () -> Unit = {},
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val haptic = LocalHapticFeedback.current
     val columns = state.prefs.gridColumns.coerceAtLeast(1)
@@ -278,24 +282,24 @@ fun HomeMainPage(
                 if (state.isEditMode) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        EditActionPill("Widget", Icons.Rounded.Widgets, onOpenWidgetPicker)
-                        EditActionPill("Opzioni", Icons.Rounded.Tune, onOpenSettings)
-                        EditActionPill("Island", Icons.Rounded.Bolt) { onExitEditMode(); onIslandTools() }
+                        EditActionPill(textContext.getString(R.string.edit_mode_add_widget), Icons.Rounded.Widgets, onOpenWidgetPicker)
+                        EditActionPill(textContext.getString(R.string.edit_mode_settings), Icons.Rounded.Tune, onOpenSettings)
+                        EditActionPill(textContext.getString(R.string.island), Icons.Rounded.Bolt) { onExitEditMode(); onIslandTools() }
                         Spacer(Modifier.weight(1f))
                         Surface(onClick = onExitEditMode, color = glass.accentCyan, shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("home_edit_done_button")) {
                             Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                Text("Fine", color = Color(0xFF041C2B), fontWeight = FontWeight.Bold)
+                                Text(textContext.getString(R.string.edit_mode_done), color = Color(0xFF041C2B), fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
                 if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Text("Sfondo", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
+                    Text(textContext.getString(R.string.edit_mode_wallpaper), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
                     for ((preset, image) in WALLPAPERS) {
                         val active = state.prefs.wallpaperPreset == preset
                         Image(
-                            painterResource(image), "Sfondo ${preset.label}", contentScale = ContentScale.Crop,
+                            painterResource(image), textContext.getString(R.string.wallpaper, textContext.getString(preset.labelRes)), contentScale = ContentScale.Crop,
                             modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp))
                                 .border(if (active) 2.5.dp else 1.dp, if (active) glass.accentCyan else glass.border, RoundedCornerShape(16.dp))
                                 .clickable { onSelectWallpaper(preset) }.testTag("wallpaper_${preset.id}"),
@@ -308,12 +312,12 @@ fun HomeMainPage(
                         Row(Modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PhotoLibrary, null, tint = ink, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Le tue foto", color = ink, fontSize = 12.sp, maxLines = 1)
+                            Text(textContext.getString(R.string.your_photos), color = ink, fontSize = 12.sp, maxLines = 1)
                         }
                     }
                 }
                 if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Text("Icone", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
+                    Text(textContext.getString(R.string.icons), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
                     for ((percent, name) in ICON_SHAPES) {
                         val active = kotlin.math.abs(state.prefs.iconCornerPercent - percent) <= 5
                         Surface(onClick = { onSetIconCorner(percent) }, shape = RoundedCornerShape(18.dp),
@@ -323,7 +327,7 @@ fun HomeMainPage(
                             Row(Modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
                                 Box(Modifier.size(15.dp).background(ink, RoundedCornerShape(percent)))
                                 Spacer(Modifier.width(6.dp))
-                                Text(name, color = ink, fontSize = 12.sp, maxLines = 1)
+                                Text(textContext.getString(name), color = ink, fontSize = 12.sp, maxLines = 1)
                             }
                         }
                     }
@@ -334,16 +338,16 @@ fun HomeMainPage(
                         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(health.text, color = Color.White, fontSize = 13.sp)
+                                Text(textContext.getString(health.textRes), color = Color.White, fontSize = 13.sp)
                                 Surface(onClick = { onFixHealth(health) }, color = Color.Transparent,
                                     modifier = Modifier.heightIn(min = 48.dp)) {
                                     Box(contentAlignment = Alignment.CenterStart) {
-                                        Text("Riattiva", color = glass.accentCyan, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                        Text(textContext.getString(R.string.re_enable), color = glass.accentCyan, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     }
                                 }
                             }
                             IconButton(onClick = { onIgnoreHealth(health) }) {
-                                Icon(Icons.Rounded.Close, "Va bene così", tint = Color.White)
+                                Icon(Icons.Rounded.Close, textContext.getString(R.string.looks_good), tint = Color.White)
                             }
                         }
                     }

@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.R
+import com.example.localizedContext
+
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -51,6 +54,7 @@ private val Moonlight = Color(0xFFC9D4FF)
 /** La Island a riposo: ferma, ma dice come sta il telefono. Nessun fotogramma finche non cambia qualcosa. */
 @Composable
 internal fun IdleIslandPill(mood: IslandMood, holeWidth: Dp) {
+    val textContext = localizedContext()
     if (!mood.lively) return
     Box(Modifier.fillMaxSize()) {
         if (mood.charge != null) ChargeOutline(mood.charge)
@@ -58,17 +62,17 @@ internal fun IdleIslandPill(mood: IslandMood, holeWidth: Dp) {
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 when {
-                    mood.focusEndsAt != null -> Icon(Icons.Rounded.CenterFocusStrong, "Focus attivo", Modifier.size(15.dp), SolarAmber)
-                    mood.quiet -> Icon(Icons.Rounded.Bedtime, "Non disturbare attivo", Modifier.size(15.dp), Moonlight)
+                    mood.focusEndsAt != null -> Icon(Icons.Rounded.CenterFocusStrong, textContext.getString(R.string.focus_on), Modifier.size(15.dp), SolarAmber)
+                    mood.quiet -> Icon(Icons.Rounded.Bedtime, textContext.getString(R.string.do_not_disturb_on), Modifier.size(15.dp), Moonlight)
                 }
             }
             Spacer(Modifier.width(holeWidth))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 when {
-                    mood.focusEndsAt != null -> SideText("${rememberMinutesLeft(mood.focusEndsAt)}′", SolarAmber)
+                    mood.focusEndsAt != null -> SideText(textContext.getString(R.string.minutes_prime, rememberMinutesLeft(mood.focusEndsAt)), SolarAmber)
                     mood.quiet && mood.nextAlarmAt != null -> SideText(clockText(mood.nextAlarmAt), Moonlight)
-                    mood.sky == Sky.RAIN -> Icon(Icons.Rounded.Umbrella, "Sta piovendo", Modifier.size(14.dp), Color(0xFF8CCBFF))
-                    mood.sky == Sky.SNOW -> Icon(Icons.Rounded.AcUnit, "Sta nevicando", Modifier.size(14.dp), Color.White)
+                    mood.sky == Sky.RAIN -> Icon(Icons.Rounded.Umbrella, textContext.getString(R.string.raining), Modifier.size(14.dp), Color(0xFF8CCBFF))
+                    mood.sky == Sky.SNOW -> Icon(Icons.Rounded.AcUnit, textContext.getString(R.string.snowing), Modifier.size(14.dp), Color.White)
                 }
             }
         }

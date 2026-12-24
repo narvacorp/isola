@@ -77,11 +77,11 @@ class WeatherRepositoryTest {
     }
 
     @Test fun descrizioniWmo() {
-        assertEquals("Sereno", WeatherRepository.describe(0))
-        assertEquals("Nebbia", WeatherRepository.describe(45))
-        assertEquals("Pioggia intensa", WeatherRepository.describe(65))
-        assertEquals("Neve moderata", WeatherRepository.describe(73))
-        assertEquals("Temporale con grandine", WeatherRepository.describe(99))
-        assertEquals("Condizioni non disponibili", WeatherRepository.describe(-1))
+        assertEquals(com.example.R.string.clear, WeatherRepository.descriptionRes(0))
+        assertEquals(com.example.R.string.fog, WeatherRepository.descriptionRes(45))
+        assertEquals(com.example.R.string.heavy_rain, WeatherRepository.descriptionRes(65))
+        assertEquals(com.example.R.string.moderate_snow, WeatherRepository.descriptionRes(73))
+        assertEquals(com.example.R.string.thunderstorm_with_hail, WeatherRepository.descriptionRes(99))
+        assertEquals(com.example.R.string.conditions_unavailable, WeatherRepository.descriptionRes(-1))
     }
 }

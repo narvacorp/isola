@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.R
+import com.example.localizedContext
+
 import com.example.launcher.live.EyeMood
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -144,6 +147,7 @@ fun DynamicIslandOverlay(
     /** Durante la regolazione la pillola resta visibile e aperta quanto con un avviso. */
     tuning: Boolean = false,
 ) {
+    val textContext = localizedContext()
     val haptic = LocalHapticFeedback.current
     // La musica prende i colori della copertina.
     val artAccent = rememberArtAccent(nowPlaying?.art, IrisViolet)
@@ -282,8 +286,8 @@ fun DynamicIslandOverlay(
                         }
                         .border(width = if (isUrgent) 1.25.dp else 1.dp, brush = rimBrush, shape = shape)
                         .semantics {
-                            contentDescription = primary?.let { "Dynamic Island: ${it.title}" }
-                                ?: "Dynamic Island"
+                            contentDescription = primary?.let { textContext.getString(R.string.dynamic_island, it.title) }
+                                ?: textContext.getString(R.string.dynamic_island_2)
                         }
                         .testTag("dynamic_island_container")
                         .pointerInput(activities.size, isExpanded) {
@@ -318,7 +322,7 @@ fun DynamicIslandOverlay(
                         .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onLongClickLabel = "Comandi rapidi",
+                            onLongClickLabel = textContext.getString(R.string.quick_controls),
                             onLongClick = {
                                 if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onTools()
@@ -392,7 +396,7 @@ fun DynamicIslandOverlay(
                                 .background(IslandObsidian)
                                 .border(1.dp, secondary.accent.copy(alpha = 0.55f), CircleShape)
                                 .semantics {
-                                    contentDescription = "Seconda attività: ${secondary.title}"
+                                    contentDescription = textContext.getString(R.string.second_activity, secondary.title)
                                 }
                                 .testTag("dynamic_island_secondary_bubble")
                                 .clickable {
@@ -485,7 +489,7 @@ internal fun islandIcon(activity: IslandActivity) = when (activity.type) {
     IslandType.NAVIGATION -> Icons.Rounded.Navigation
     IslandType.PROGRESS -> Icons.Rounded.Downloading
     IslandType.BATTERY -> if (activity.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd
-    IslandType.HINT -> if (activity.badgeText == "Acqua") Icons.Rounded.WaterDrop else Icons.Rounded.SelfImprovement
+    IslandType.HINT -> if (activity.isWaterReminder) Icons.Rounded.WaterDrop else Icons.Rounded.SelfImprovement
     IslandType.REAL_NOTIFICATION -> Icons.Rounded.Notifications
 }
 
@@ -504,7 +508,7 @@ internal fun rememberChronometer(base: Long?, countDown: Boolean): String? {
         }
     }
     val seconds = (if (countDown) base - now else now - base).coerceAtLeast(0L) / 1_000L
-    return formatSeconds(seconds.toInt())
+    return formatSeconds(localizedContext(), seconds.toInt())
 }
 
 @Composable
@@ -575,10 +579,11 @@ fun MiniProgressRing(
     }
 }
 
-fun formatSeconds(totalSeconds: Int): String {
+internal fun formatSeconds(context: android.content.Context, totalSeconds: Int): String {
     val safe = totalSeconds.coerceAtLeast(0)
     val h = safe / 3600
     val m = safe % 3600 / 60
     val s = safe % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+    return if (h > 0) context.getString(R.string.duration_hours_minutes_seconds, h, m, s)
+    else context.getString(R.string.duration_minutes_seconds, m, s)
 }

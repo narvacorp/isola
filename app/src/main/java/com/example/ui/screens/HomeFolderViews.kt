@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import android.graphics.Rect
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -67,12 +70,13 @@ internal fun FolderTile(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val shape = RoundedCornerShape(percent = corner.coerceIn(6, 50))
     Column(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen, onLongClick = {})
-            .semantics { contentDescription = "Cartella ${folder.title}, ${apps.size} app" }
+            .semantics { contentDescription = textContext.resources.getQuantityString(R.plurals.folder_app_count, apps.size, folder.title, apps.size) }
             .padding(vertical = 4.dp, horizontal = 2.dp).testTag("home_${folder.id}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -113,6 +117,7 @@ internal fun FolderOverlay(
     onDissolve: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val focus = LocalFocusManager.current
     var title by remember(folder.id) { mutableStateOf(folder.title) }
@@ -124,7 +129,7 @@ internal fun FolderOverlay(
     BackHandler(onBack = onDismiss)
     Box(
         modifier.fillMaxSize().graphicsLayer { alpha = enter.value.coerceIn(0f, 1f) }.background(Color.Black.copy(alpha = 0.6f))
-            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Chiudi cartella", onClick = onDismiss)
+            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = textContext.getString(R.string.close_folder), onClick = onDismiss)
             .safeDrawingPadding().padding(24.dp).testTag("folder_overlay"),
         contentAlignment = Alignment.Center,
     ) {
@@ -143,9 +148,9 @@ internal fun FolderOverlay(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                     modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp)
-                        .semantics { contentDescription = "Nome della cartella" }.testTag("folder_title"),
+                        .semantics { contentDescription = textContext.getString(R.string.folder_name) }.testTag("folder_title"),
                 )
-                IconButton(onClick = onDissolve) { Icon(Icons.Rounded.FolderOff, "Sciogli cartella", tint = glass.subContent) }
+                IconButton(onClick = onDissolve) { Icon(Icons.Rounded.FolderOff, textContext.getString(R.string.dissolve_folder), tint = glass.subContent) }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
                 for (row in apps.chunked(4)) Row(Modifier.fillMaxWidth()) {

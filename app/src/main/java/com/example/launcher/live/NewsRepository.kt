@@ -1,5 +1,7 @@
 package com.example.launcher.live
 
+import com.example.R
+
 import android.content.Context
 import android.util.Xml
 import java.io.File
@@ -14,16 +16,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 
-enum class NewsTopic(val label: String, internal val path: String) {
-    TOP("In primo piano", ""),
-    NATION("Italia", "/headlines/section/topic/NATION"),
-    WORLD("Mondo", "/headlines/section/topic/WORLD"),
-    TECHNOLOGY("Tecnologia", "/headlines/section/topic/TECHNOLOGY"),
-    BUSINESS("Economia", "/headlines/section/topic/BUSINESS"),
-    SCIENCE("Scienza", "/headlines/section/topic/SCIENCE"),
-    SPORTS("Sport", "/headlines/section/topic/SPORTS"),
-    HEALTH("Salute", "/headlines/section/topic/HEALTH"),
-    ENTERTAINMENT("Spettacolo", "/headlines/section/topic/ENTERTAINMENT"),
+enum class NewsTopic(@androidx.annotation.StringRes val labelRes: Int, internal val path: String) {
+    TOP(R.string.top_stories, ""),
+    NATION(R.string.italy, "/headlines/section/topic/NATION"),
+    WORLD(R.string.world, "/headlines/section/topic/WORLD"),
+    TECHNOLOGY(R.string.technology, "/headlines/section/topic/TECHNOLOGY"),
+    BUSINESS(R.string.business, "/headlines/section/topic/BUSINESS"),
+    SCIENCE(R.string.science, "/headlines/section/topic/SCIENCE"),
+    SPORTS(R.string.sports, "/headlines/section/topic/SPORTS"),
+    HEALTH(R.string.health, "/headlines/section/topic/HEALTH"),
+    ENTERTAINMENT(R.string.entertainment, "/headlines/section/topic/ENTERTAINMENT"),
 }
 
 data class NewsItem(val title: String, val source: String, val link: String, val publishedAt: Long?)

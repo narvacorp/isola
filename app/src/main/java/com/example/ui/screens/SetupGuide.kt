@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -64,26 +67,27 @@ import com.example.ui.theme.IsolaTheme
 import kotlinx.coroutines.delay
 
 internal enum class SetupStep(
-    val icon: ImageVector, val title: String, val why: String, val without: String, val action: String,
+    val icon: ImageVector, @androidx.annotation.StringRes val titleRes: Int, @androidx.annotation.StringRes val whyRes: Int,
+    @androidx.annotation.StringRes val withoutRes: Int?, @androidx.annotation.StringRes val actionRes: Int,
 ) {
-    WELCOME(Icons.Rounded.AutoAwesome, "Benvenuto in Isola",
-        "Sistemiamo tutto in un minuto, una cosa alla volta. Ogni passo si può saltare e rifare più tardi.", "", "Iniziamo"),
-    HOME(Icons.Rounded.Home, "Usa Isola come schermata Home",
-        "Così il tasto Home apre sempre Isola. Le tue app e i tuoi dati non cambiano.",
-        "Se salti, Isola resta un'app da aprire a mano.", "Scegli Isola"),
-    NOTIFICATIONS(Icons.Rounded.Notifications, "Mostra le notifiche nella Island",
-        "Messaggi, chiamate, timer e musica compaiono nella pillola in alto, con i numeri sulle icone. Isola li legge solo sul telefono e non li invia a nessuno.",
-        "Se salti, la pillola mostra solo batteria e strumenti.", "Apri il consenso"),
-    USAGE(Icons.Rounded.Apps, "Metti in Home le app che usi di più",
-        "Android tiene il conto di quanto usi le app. Isola lo legge per riempire la Home al posto tuo.",
-        "Se salti, scegli tu le app una per una.", "Apri il consenso"),
-    WEATHER(Icons.Rounded.WbSunny, "Il meteo della tua città",
-        "Scrivi il nome della città. Isola non chiede mai la tua posizione.",
-        "Se salti, il riquadro del meteo resta vuoto.", "Scegli la città"),
-    ISLAND(Icons.Rounded.Tune, "Guarda la pillola in alto",
-        "Deve stare attorno alla fotocamera, oppure al centro se il tuo telefono non ha il foro. Se è storta la sistemi con quattro cursori.",
-        "", "La sistemo"),
-    DONE(Icons.Rounded.TaskAlt, "Tutto pronto", "Quattro gesti da ricordare:", "", "Vai alla Home"),
+    WELCOME(Icons.Rounded.AutoAwesome, R.string.welcome_to_isola,
+        R.string.setup_takes_about_a_minute_you_can, null, R.string.get_started),
+    HOME(Icons.Rounded.Home, R.string.use_isola_as_your_home_screen,
+        R.string.the_home_button_will_always_open_isola,
+        R.string.if_you_skip_this_you_can_still, R.string.choose_isola),
+    NOTIFICATIONS(Icons.Rounded.Notifications, R.string.show_notifications_in_the_island,
+        R.string.messages_calls_timers_and_music_appear_in,
+        R.string.if_you_skip_this_the_pill_only, R.string.open_permissions),
+    USAGE(Icons.Rounded.Apps, R.string.put_your_most_used_apps_on_home,
+        R.string.android_tracks_how_often_you_use_apps,
+        R.string.if_you_skip_this_you_choose_apps, R.string.open_permissions),
+    WEATHER(Icons.Rounded.WbSunny, R.string.weather_for_your_city,
+        R.string.enter_a_city_name_isola_never_asks,
+        R.string.if_you_skip_this_the_weather_tile, R.string.choose_city),
+    ISLAND(Icons.Rounded.Tune, R.string.check_the_pill_at_the_top,
+        R.string.it_should_sit_around_the_camera_or,
+        null, R.string.adjust_it),
+    DONE(Icons.Rounded.TaskAlt, R.string.all_set, R.string.four_gestures_to_remember, null, R.string.go_to_home),
 }
 
 private fun SetupStep.isDone(state: LauncherUiState) = when (this) {
@@ -112,6 +116,7 @@ fun SetupGuide(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     var index by rememberSaveable { mutableIntStateOf(firstStep.coerceIn(SetupStep.entries.indices)) }
     LaunchedEffect(index) { onStep(index) }
@@ -134,7 +139,7 @@ fun SetupGuide(
     ) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(top = topSpace).navigationBarsPadding().padding(horizontal = 28.dp)) {
             if (!single) Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = "Passo ${index + 1} di ${SetupStep.entries.size}" },
+                Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = textContext.getString(R.string.setup_step_progress, index + 1, SetupStep.entries.size) },
                 Arrangement.spacedBy(6.dp),
             ) {
                 for (i in SetupStep.entries.indices) Box(
@@ -145,18 +150,18 @@ fun SetupGuide(
                 Box(Modifier.size(84.dp).clip(RoundedCornerShape(28.dp)).background(glass.accentCyan.copy(alpha = 0.16f)), Alignment.Center) {
                     Icon(if (done) Icons.Rounded.CheckCircle else step.icon, null, Modifier.size(42.dp), if (done) EmeraldMint else glass.accentCyan)
                 }
-                Text(step.title, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFontFamily)
-                Text(step.why, color = Color.White.copy(alpha = 0.86f), fontSize = 17.sp, lineHeight = 25.sp)
+                Text(textContext.getString(step.titleRes), color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, fontFamily = DisplayFontFamily)
+                Text(textContext.getString(step.whyRes), color = Color.White.copy(alpha = 0.86f), fontSize = 17.sp, lineHeight = 25.sp)
                 if (step == SetupStep.DONE) {
-                    Tip("Scorri in su", "tutte le app e la ricerca")
-                    Tip("Scorri in giù", "le notifiche")
-                    Tip("Tieni premuto su un punto vuoto", "cambi widget, sfondo e opzioni")
-                    Tip("Due tocchi su un punto vuoto", "i comandi rapidi della Island")
+                    Tip(textContext.getString(R.string.swipe_up), textContext.getString(R.string.all_apps_and_search))
+                    Tip(textContext.getString(R.string.swipe_down), textContext.getString(R.string.notifications_2))
+                    Tip(textContext.getString(R.string.touch_and_hold_an_empty_spot), textContext.getString(R.string.change_widgets_wallpaper_and_settings))
+                    Tip(textContext.getString(R.string.double_tap_an_empty_spot), textContext.getString(R.string.island_quick_controls))
                 }
                 if (done) Text(
-                    if (step == SetupStep.WEATHER) "Fatto: ${state.prefs.weatherCity?.name.orEmpty()}" else "Fatto, è attivo.",
+                    if (step == SetupStep.WEATHER) textContext.getString(R.string.set, state.prefs.weatherCity?.name.orEmpty()) else textContext.getString(R.string.done_it_enabled),
                     color = EmeraldMint, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
-                ) else if (step.without.isNotEmpty()) Text(step.without, color = glass.subContent, fontSize = 14.sp, lineHeight = 20.sp)
+                ) else if (step.withoutRes != null) Text(textContext.getString(step.withoutRes), color = glass.subContent, fontSize = 14.sp, lineHeight = 20.sp)
                 if (stuck && !done) Help(step, onAppInfo)
             }
             Button(
@@ -177,13 +182,13 @@ fun SetupGuide(
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp), shape = RoundedCornerShape(22.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = glass.accentCyan, contentColor = Color(0xFF041C2B)),
-            ) { Text(if (done) "Avanti" else if (stuck) "Riprova" else step.action, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text(if (done) textContext.getString(R.string.next_2) else if (stuck) textContext.getString(R.string.retry) else textContext.getString(step.actionRes), fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
             Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = 6.dp), Alignment.Center) {
                 val skip = when {
-                    step == SetupStep.ISLAND -> "È già a posto"
-                    step == SetupStep.WELCOME -> "Faccio da solo"
+                    step == SetupStep.ISLAND -> textContext.getString(R.string.looks_right)
+                    step == SetupStep.WELCOME -> textContext.getString(R.string.set_up_manually)
                     step == SetupStep.DONE || done -> null
-                    else -> "Non ora"
+                    else -> textContext.getString(R.string.not_now)
                 }
                 if (skip != null) TextButton({ if (step == SetupStep.WELCOME) onFinish() else next() }, Modifier.heightIn(min = 48.dp)) {
                     Text(skip, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
@@ -206,29 +211,30 @@ private fun Tip(gesture: String, result: String) = Column(
 private fun Help(step: SetupStep, onAppInfo: () -> Unit) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.08f)).padding(16.dp), Arrangement.spacedBy(8.dp),
 ) {
-    Text("Non è ancora attivo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    val textContext = localizedContext()
+    Text(textContext.getString(R.string.still_off), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     if (step == SetupStep.HOME) {
         if (Build.VERSION.SDK_INT >= 29) {
-            Line("1", "Tocca Riprova e scegli Isola nell'elenco.")
-            Line("2", "Conferma con «Imposta come predefinita».")
+            Line(1, textContext.getString(R.string.tap_retry_and_choose_isola_from_the))
+            Line(2, textContext.getString(R.string.confirm_with_set_as_default))
         } else {
-            Line("1", "Tocca Riprova e apri la voce «App Home».")
-            Line("2", "Scegli Isola e torna qui con il tasto Indietro.")
+            Line(1, textContext.getString(R.string.tap_retry_and_open_home_app))
+            Line(2, textContext.getString(R.string.choose_isola_and_return_here_with_the))
         }
     } else {
-        Line("1", "Tocca Riprova e accendi l'interruttore di Isola.")
+        Line(1, textContext.getString(R.string.tap_retry_and_turn_on_the_isola))
         // Il blocco per le app installate a mano esiste da Android 13.
         if (Build.VERSION.SDK_INT >= 33) {
-            Line("2", "Se Android parla di «impostazione con limitazioni», apri la scheda di Isola qui sotto.")
-            Line("3", "Tocca i tre puntini in alto a destra, poi «Consenti impostazioni con limitazioni».")
-            Line("4", "Torna qui e tocca Riprova.")
-            TextButton(onAppInfo, Modifier.heightIn(min = 48.dp)) { Text("Apri la scheda di Isola", color = IsolaTheme.glass.accentCyan, fontSize = 15.sp) }
+            Line(2, textContext.getString(R.string.if_android_says_restricted_setting_open_isola))
+            Line(3, textContext.getString(R.string.tap_the_three_dots_at_the_top))
+            Line(4, textContext.getString(R.string.come_back_here_and_tap_retry))
+            TextButton(onAppInfo, Modifier.heightIn(min = 48.dp)) { Text(textContext.getString(R.string.open_isola_app_info), color = IsolaTheme.glass.accentCyan, fontSize = 15.sp) }
         }
     }
 }
 
 @Composable
-private fun Line(number: String, text: String) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-    Text(number, Modifier.width(14.dp), color = IsolaTheme.glass.accentCyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+private fun Line(number: Int, text: String) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+    Text(localizedContext().getString(R.string.integer, number), Modifier.width(14.dp), color = IsolaTheme.glass.accentCyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     Text(text, color = Color.White.copy(alpha = 0.86f), fontSize = 15.sp, lineHeight = 21.sp)
 }

@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.localizedContext
+
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.os.SystemClock
 import androidx.compose.foundation.Image
@@ -102,7 +104,6 @@ import com.example.ui.theme.IsolaTheme
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -197,6 +198,7 @@ private fun GlassWidgetShell(
     modifier: Modifier,
     content: @Composable () -> Unit,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val shape = RoundedCornerShape(26.dp)
     Column(
@@ -215,16 +217,16 @@ private fun GlassWidgetShell(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 if (canMoveUp) IconButton(onClick = onMoveUp) {
-                    Icon(Icons.Rounded.ArrowUpward, "Sposta prima", tint = glass.content)
+                    Icon(Icons.Rounded.ArrowUpward, textContext.getString(R.string.move_earlier), tint = glass.content)
                 }
                 if (canMoveDown) IconButton(onClick = onMoveDown) {
-                    Icon(Icons.Rounded.ArrowDownward, "Sposta dopo", tint = glass.content)
+                    Icon(Icons.Rounded.ArrowDownward, textContext.getString(R.string.move_later), tint = glass.content)
                 }
                 IconButton(onClick = onCycleSize, modifier = Modifier.testTag("widget_resize_${widget.id}")) {
-                    Icon(Icons.Rounded.AspectRatio, "Ridimensiona widget (${widget.size.label})", tint = glass.accentCyan)
+                    Icon(Icons.Rounded.AspectRatio, textContext.getString(R.string.resize_widget, textContext.getString(widget.size.labelRes)), tint = glass.accentCyan)
                 }
                 IconButton(onClick = onRemove, modifier = Modifier.testTag("widget_remove_${widget.id}")) {
-                    Icon(Icons.Rounded.Close, "Rimuovi widget", tint = glass.accentCoral)
+                    Icon(Icons.Rounded.Close, textContext.getString(R.string.remove_widget), tint = glass.accentCoral)
                 }
             }
         }
@@ -233,6 +235,7 @@ private fun GlassWidgetShell(
 
 @Composable
 private fun ClockDateWidget(size: WidgetSize, onOpenClock: () -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val owner = LocalLifecycleOwner.current
@@ -248,22 +251,30 @@ private fun ClockDateWidget(size: WidgetSize, onOpenClock: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onOpenClock),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(dateLabel(nowMs, "EEEE").replaceFirstChar { it.uppercase() }, color = glass.subContent, fontSize = 12.sp)
+        Text(dateLabel(textContext, nowMs, "EEEE").replaceFirstChar { it.uppercase() }, color = glass.subContent, fontSize = 12.sp)
         Text(
-            dateLabel(nowMs, "HH:mm"), color = glass.content,
+            clockLabel(textContext, nowMs), color = glass.content,
             fontFamily = DisplayFontFamily, fontWeight = FontWeight.Normal,
             fontSize = if (size == WidgetSize.COMPACT) 30.sp else 52.sp,
             letterSpacing = (-1.5).sp, maxLines = 1,
         )
-        Text(dateLabel(nowMs, "d MMMM"), color = glass.subContent, fontSize = 12.sp)
+        Text(dateLabel(textContext, nowMs, "MMMMd"), color = glass.subContent, fontSize = 12.sp)
     }
 }
 
-private fun dateLabel(epoch: Long, pattern: String) = SimpleDateFormat(pattern, Locale.ITALY).format(Date(epoch))
-private fun degrees(temp: Double) = "${temp.roundToInt()}°"
+private fun dateLabel(context: android.content.Context, epoch: Long, skeleton: String): String {
+    val locale = context.resources.configuration.locales[0]
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+    return SimpleDateFormat(pattern, locale).format(Date(epoch))
+}
+
+private fun clockLabel(context: android.content.Context, epoch: Long): String =
+    android.text.format.DateFormat.getTimeFormat(context).format(Date(epoch))
+private fun degrees(context: android.content.Context, temp: Double) = context.getString(R.string.temperature_degrees, temp.roundToInt())
 
 @Composable
 private fun WeatherWidget(size: WidgetSize, weather: Weather?, city: City?, onChooseCity: () -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val current = weather?.takeIf { it.city == city }
     Column(
@@ -272,19 +283,19 @@ private fun WeatherWidget(size: WidgetSize, weather: Weather?, city: City?, onCh
     ) {
         if (city == null) {
             Icon(Icons.Rounded.LocationOn, null, tint = glass.accentCyan)
-            Text("Scegli la tua città", color = glass.content, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(textContext.getString(R.string.choose_your_city), color = glass.content, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         } else {
             Text(city.name, color = glass.subContent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (current == null) {
-                Text("Meteo non disponibile", color = glass.content, fontSize = 14.sp)
+                Text(textContext.getString(R.string.weather_unavailable), color = glass.content, fontSize = 14.sp)
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(degrees(current.temperature), color = glass.content, fontFamily = DisplayFontFamily,
+                    Text(degrees(textContext, current.temperature), color = glass.content, fontFamily = DisplayFontFamily,
                         fontSize = if (size == WidgetSize.COMPACT) 30.sp else 44.sp, fontWeight = FontWeight.Normal)
                     WeatherIcon(current.code, current.isDay, Modifier.size(26.dp))
                 }
-                Text(WeatherRepository.describe(current.code), color = glass.content, fontSize = 12.sp)
-                Text("Min ${degrees(current.min)}  ·  Max ${degrees(current.max)}", color = glass.subContent, fontSize = 11.sp)
+                Text(textContext.getString(WeatherRepository.descriptionRes(current.code)), color = glass.content, fontSize = 12.sp)
+                Text(textContext.getString(R.string.low_high, degrees(textContext, current.min), degrees(textContext, current.max)), color = glass.subContent, fontSize = 11.sp)
 
                 val owner = LocalLifecycleOwner.current
                 var stale by remember(current.fetchedAt) { mutableStateOf(System.currentTimeMillis() - current.fetchedAt >= 3 * 60 * 60_000L) }
@@ -298,7 +309,7 @@ private fun WeatherWidget(size: WidgetSize, weather: Weather?, city: City?, onCh
                         }
                     }
                 }
-                if (stale) Text("Aggiornato alle ${dateLabel(current.fetchedAt, "HH:mm")}", color = glass.accentAmber, fontSize = 10.sp)
+                if (stale) Text(textContext.getString(R.string.updated_at, clockLabel(textContext, current.fetchedAt)), color = glass.accentAmber, fontSize = 10.sp)
 
                 if (size != WidgetSize.COMPACT) {
                     val now = System.currentTimeMillis()
@@ -308,9 +319,9 @@ private fun WeatherWidget(size: WidgetSize, weather: Weather?, city: City?, onCh
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             hours.forEach { hour ->
                                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(dateLabel(hour.epochMs, "HH:mm"), color = glass.subContent, fontSize = 10.sp)
+                                    Text(clockLabel(textContext, hour.epochMs), color = glass.subContent, fontSize = 10.sp)
                                     WeatherIcon(hour.code, hour.isDay, Modifier.size(20.dp))
-                                    Text(degrees(hour.temp), color = glass.content, fontSize = 12.sp)
+                                    Text(degrees(textContext, hour.temp), color = glass.content, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -319,29 +330,30 @@ private fun WeatherWidget(size: WidgetSize, weather: Weather?, city: City?, onCh
                 if (size == WidgetSize.LARGE) {
                     current.daily.take(5).forEach { day ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(dateLabel(day.epochMs, "EEEE").replaceFirstChar { it.uppercase() },
+                            Text(dateLabel(textContext, day.epochMs, "EEEE").replaceFirstChar { it.uppercase() },
                                 color = glass.content, fontSize = 12.sp, modifier = Modifier.weight(1f))
                             WeatherIcon(day.code, true, Modifier.size(20.dp))
-                            Text("${degrees(day.min)}   ${degrees(day.max)}", color = glass.subContent, fontSize = 12.sp,
+                            Text(textContext.getString(R.string.temperature_pair, degrees(textContext, day.min), degrees(textContext, day.max)), color = glass.subContent, fontSize = 12.sp,
                                 modifier = Modifier.padding(start = 16.dp))
                         }
                     }
                 }
             }
         }
-        if (size == WidgetSize.LARGE) Text("Open-Meteo", color = glass.subContent, fontSize = 10.sp)
+        if (size == WidgetSize.LARGE) Text(textContext.getString(R.string.open_meteo), color = glass.subContent, fontSize = 10.sp)
     }
 }
 
 @Composable
 private fun WeatherIcon(code: Int, isDay: Boolean, modifier: Modifier) {
+    val description = localizedContext().getString(WeatherRepository.descriptionRes(code))
     val glass = IsolaTheme.glass
     if (code == 2) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Icon(if (isDay) Icons.Rounded.WbSunny else Icons.Rounded.NightsStay, null,
                 tint = if (isDay) glass.accentAmber else glass.subContent,
                 modifier = Modifier.fillMaxSize(0.7f).align(Alignment.TopEnd))
-            Icon(Icons.Rounded.WbCloudy, WeatherRepository.describe(code), tint = glass.content,
+            Icon(Icons.Rounded.WbCloudy, description, tint = glass.content,
                 modifier = Modifier.fillMaxSize(0.8f).align(Alignment.BottomStart))
         }
         return
@@ -355,25 +367,26 @@ private fun WeatherIcon(code: Int, isDay: Boolean, modifier: Modifier) {
         51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> Icons.Rounded.Umbrella
         else -> Icons.Rounded.HelpOutline
     }
-    Icon(icon, WeatherRepository.describe(code), tint = if (code in 0..1 && isDay) glass.accentAmber else glass.subContent, modifier = modifier)
+    Icon(icon, description, tint = if (code in 0..1 && isDay) glass.accentAmber else glass.subContent, modifier = modifier)
 }
 
 @Composable
 private fun BatteryControlsWidget(battery: BatteryTelemetry, networkLabel: String, torchOn: Boolean, onToggleTorch: () -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Icon(if (battery.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
-                if (battery.isCharging) "In carica" else "Batteria", tint = glass.accentMint)
+                if (battery.isCharging) textContext.getString(R.string.battery_charging) else textContext.getString(R.string.battery_on_battery), tint = glass.accentMint)
             IconButton(onClick = onToggleTorch, modifier = Modifier.testTag("widget_torch_button")) {
                 Icon(if (torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff,
-                    if (torchOn) "Spegni torcia" else "Accendi torcia", tint = if (torchOn) glass.accentAmber else glass.content)
+                    if (torchOn) textContext.getString(R.string.turn_flashlight_off) else textContext.getString(R.string.turn_flashlight_on), tint = if (torchOn) glass.accentAmber else glass.content)
             }
         }
-        Text(battery.label, color = glass.content, fontFamily = DisplayFontFamily, fontSize = 28.sp)
+        Text(battery.label(textContext), color = glass.content, fontFamily = DisplayFontFamily, fontSize = 28.sp)
         LinearProgressIndicator(progress = { (battery.percent / 100f).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(), color = glass.accentMint, trackColor = glass.border)
-        Text(if (battery.isCharging) "In carica" else "Batteria", color = glass.subContent, fontSize = 12.sp)
+        Text(if (battery.isCharging) textContext.getString(R.string.battery_charging) else textContext.getString(R.string.battery_on_battery), color = glass.subContent, fontSize = 12.sp)
         if (networkLabel.isNotBlank()) Text(networkLabel, color = glass.subContent, fontSize = 11.sp)
     }
 }
@@ -384,18 +397,19 @@ private fun MusicWidget(
     size: WidgetSize, playing: NowPlaying?, onPlayPause: () -> Unit,
     onSkipNext: () -> Unit, onSkipPrev: () -> Unit, onOpenPlayer: () -> Unit,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (playing == null) {
             Icon(Icons.Rounded.MusicNote, null, tint = glass.subContent)
-            Text("Nessuna musica in riproduzione", color = glass.subContent, fontSize = 13.sp)
+            Text(textContext.getString(R.string.nothing_playing), color = glass.subContent, fontSize = 13.sp)
             return@Column
         }
         val cover: @Composable () -> Unit = {
             Box(Modifier.size(if (size == WidgetSize.COMPACT) 48.dp else 64.dp)
                 .clip(RoundedCornerShape(14.dp)).background(glass.fillStrong), contentAlignment = Alignment.Center) {
                 if (playing.art != null) {
-                    Image(playing.art, "Copertina", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    Image(playing.art, textContext.getString(R.string.cover_art), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 } else Icon(Icons.Rounded.MusicNote, null, tint = glass.accentViolet)
             }
         }
@@ -420,14 +434,14 @@ private fun MusicWidget(
         MusicPosition(playing)
         FlowRow(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
             if (playing.canSkipPrev) IconButton(onClick = onSkipPrev) {
-                Icon(Icons.Rounded.SkipPrevious, "Precedente", tint = glass.content)
+                Icon(Icons.Rounded.SkipPrevious, textContext.getString(R.string.previous), tint = glass.content)
             }
             IconButton(onClick = onPlayPause, modifier = Modifier.testTag("widget_music_play_pause")) {
                 Icon(if (playing.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    if (playing.isPlaying) "Pausa" else "Riproduci", tint = glass.accentViolet)
+                    if (playing.isPlaying) textContext.getString(R.string.pause) else textContext.getString(R.string.play), tint = glass.accentViolet)
             }
             if (playing.canSkipNext) IconButton(onClick = onSkipNext) {
-                Icon(Icons.Rounded.SkipNext, "Successivo", tint = glass.content)
+                Icon(Icons.Rounded.SkipNext, textContext.getString(R.string.next), tint = glass.content)
             }
         }
     }
@@ -451,21 +465,22 @@ private fun MusicPosition(playing: NowPlaying) {
         LinearProgressIndicator(progress = { (position.toFloat() / playing.durationMs).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(3.dp), color = glass.accentViolet, trackColor = glass.border)
     }
-    Text(playbackTime(position), color = glass.subContent, fontSize = 11.sp)
+    Text(playbackTime(localizedContext(), position), color = glass.subContent, fontSize = 11.sp)
 }
 
-private fun playbackTime(ms: Long): String {
+private fun playbackTime(context: android.content.Context, ms: Long): String {
     val seconds = ms / 1_000L
-    return String.format(Locale.ITALY, "%d:%02d", seconds / 60, seconds % 60)
+    return context.getString(R.string.duration_minutes_seconds, seconds / 60, seconds % 60)
 }
 
 @Composable
 private fun TimerQuickWidget(size: WidgetSize, onStartTimer: (Int) -> Unit, onOpenTimers: () -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Rounded.Timer, null, tint = glass.accentAmber, modifier = Modifier.size(20.dp))
-            Text("Timer", color = glass.content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(textContext.getString(R.string.timer), color = glass.content, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         listOf(1, 5, 10, 25).chunked(if (size == WidgetSize.COMPACT) 2 else 4).forEach { minutes ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -474,14 +489,14 @@ private fun TimerQuickWidget(size: WidgetSize, onStartTimer: (Int) -> Unit, onOp
                         color = glass.accentAmber.copy(alpha = 0.16f),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("widget_timer_${minute}m")) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("${minute} min", color = glass.accentAmber, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text(textContext.getString(R.string.min, minute), color = glass.accentAmber, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
             }
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onOpenTimers), contentAlignment = Alignment.Center) {
-            Text("I miei timer", color = glass.content, fontSize = 13.sp)
+            Text(textContext.getString(R.string.my_timers), color = glass.content, fontSize = 13.sp)
         }
     }
 }
@@ -494,6 +509,7 @@ private fun RemindersWidget(
     onToggle: (String) -> Unit,
     onDelete: (String) -> Unit,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     var draft by remember { mutableStateOf("") }
     val maxShown = if (size == WidgetSize.LARGE) 5 else 2
@@ -508,14 +524,14 @@ private fun RemindersWidget(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Promemoria (${reminders.count { !it.isDone }})",
+                text = textContext.getString(R.string.reminders_2, reminders.count { !it.isDone }),
                 color = glass.content,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             if (reminders.any { it.isDone }) {
                 Text(
-                    text = "${reminders.count { it.isDone }} fatti",
+                    text = textContext.resources.getQuantityString(R.plurals.done, reminders.count { it.isDone }, reminders.count { it.isDone }),
                     color = glass.accentMint,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
@@ -558,7 +574,7 @@ private fun RemindersWidget(
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .testTag("reminder_input")
-                            .semantics { contentDescription = "Nuovo promemoria" },
+                            .semantics { contentDescription = textContext.getString(R.string.new_reminder) },
                     )
                 }
                 IconButton(
@@ -572,7 +588,7 @@ private fun RemindersWidget(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
-                        contentDescription = "Aggiungi promemoria",
+                        contentDescription = textContext.getString(R.string.add_reminder),
                         tint = glass.accentCyan,
                         modifier = Modifier.size(18.dp),
                     )
@@ -599,7 +615,7 @@ private fun RemindersWidget(
                 ) {
                     Icon(
                         imageVector = if (item.isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                        contentDescription = if (item.isDone) "Completato" else "Da fare",
+                        contentDescription = if (item.isDone) textContext.getString(R.string.done_2) else textContext.getString(R.string.to_do),
                         tint = if (item.isDone) glass.accentMint else glass.subContent,
                         modifier = Modifier.size(18.dp),
                     )
@@ -617,7 +633,7 @@ private fun RemindersWidget(
                         IconButton(onClick = { onDelete(item.id) }) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "Elimina",
+                                contentDescription = textContext.getString(R.string.delete),
                                 tint = glass.subContent.copy(alpha = 0.65f),
                                 modifier = Modifier.size(16.dp),
                             )

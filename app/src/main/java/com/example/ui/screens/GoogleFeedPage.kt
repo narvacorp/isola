@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import com.example.ui.components.ShortcutPreset
 import com.example.ui.components.QuickLinksGrid
 import com.example.launcher.EditLinks
@@ -104,6 +107,7 @@ fun GoogleFeedPage(
     newsContent: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     var query by remember { mutableStateOf("") }
 
@@ -114,48 +118,54 @@ fun GoogleFeedPage(
     val shortcuts = remember {
         listOf(
             ShortcutPreset(
-                title = "Notizie",
-                subtitle = "Google News",
+                id = "Notizie",
+                titleRes = R.string.news,
+                subtitleRes = R.string.google_news,
                 icon = Icons.Rounded.Newspaper,
                 accent = GoogleBlue,
                 packageName = "com.google.android.apps.magazines",
                 fallbackUrl = "https://news.google.com/?hl=it&gl=IT",
             ),
             ShortcutPreset(
-                title = "Meteo",
-                subtitle = "Previsioni live",
+                id = "Meteo",
+                titleRes = R.string.weather,
+                subtitleRes = R.string.live_forecast,
                 icon = Icons.Rounded.WbSunny,
                 accent = GoogleYellow,
                 packageName = null,
                 fallbackUrl = "https://www.google.com/search?q=meteo",
             ),
             ShortcutPreset(
-                title = "Maps",
-                subtitle = "Traffico e percorsi",
+                id = "Maps",
+                titleRes = R.string.maps,
+                subtitleRes = R.string.traffic_and_directions,
                 icon = Icons.Rounded.Map,
                 accent = GoogleGreen,
                 packageName = "com.google.android.apps.maps",
                 fallbackUrl = "https://maps.google.com",
             ),
             ShortcutPreset(
-                title = "Traduttore",
-                subtitle = "Testo e voce",
+                id = "Traduttore",
+                titleRes = R.string.translate,
+                subtitleRes = R.string.text_and_voice,
                 icon = Icons.Rounded.Translate,
                 accent = GoogleBlue,
                 packageName = "com.google.android.apps.translate",
                 fallbackUrl = "https://translate.google.com",
             ),
             ShortcutPreset(
-                title = "YouTube",
-                subtitle = "Video e musica",
+                id = "YouTube",
+                titleRes = R.string.youtube,
+                subtitleRes = R.string.video_and_music,
                 icon = Icons.Rounded.PlayCircle,
                 accent = GoogleRed,
                 packageName = "com.google.android.youtube",
                 fallbackUrl = "https://m.youtube.com",
             ),
             ShortcutPreset(
-                title = "Foto",
-                subtitle = "Libreria cloud",
+                id = "Foto",
+                titleRes = R.string.photos,
+                subtitleRes = R.string.cloud_library,
                 icon = Icons.Rounded.PhotoLibrary,
                 accent = GoogleGreen,
                 packageName = "com.google.android.apps.photos",
@@ -199,7 +209,7 @@ fun GoogleFeedPage(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "G",
+                        text = textContext.getString(R.string.g),
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -208,14 +218,14 @@ fun GoogleFeedPage(
                 }
                 Column {
                     Text(
-                        text = "Google",
+                        text = textContext.getString(R.string.google),
                         color = Color.White,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = DisplayFontFamily,
                     )
                     Text(
-                        text = "Ricerca e notizie",
+                        text = textContext.getString(R.string.search_and_news),
                         color = Color.White.copy(alpha = 0.65f),
                         fontSize = 12.sp,
                     )
@@ -233,14 +243,14 @@ fun GoogleFeedPage(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        text = "Discover",
+                        text = textContext.getString(R.string.discover),
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Apri Google Discover",
+                        contentDescription = textContext.getString(R.string.open_google_discover),
                         tint = GoogleBlue,
                         modifier = Modifier.size(15.dp),
                     )
@@ -260,13 +270,13 @@ fun GoogleFeedPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onSearch(query) }) {
-                Icon(Icons.Rounded.Search, "Cerca su Google", tint = GoogleBlue, modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Search, textContext.getString(R.string.search_google), tint = GoogleBlue, modifier = Modifier.size(22.dp))
             }
             Spacer(modifier = Modifier.width(10.dp))
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Cerca su Google…",
+                        text = textContext.getString(R.string.search_google_2),
                         color = Color.White.copy(alpha = 0.56f),
                         fontSize = 15.sp,
                     )
@@ -290,7 +300,7 @@ fun GoogleFeedPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .semantics { contentDescription = "Cerca su Google" }
+                        .semantics { contentDescription = textContext.getString(R.string.search_google) }
                         .testTag("google_search_input"),
                 )
             }
@@ -298,7 +308,7 @@ fun GoogleFeedPage(
                 IconButton(onClick = { query = "" }) {
                     Icon(
                         imageVector = Icons.Rounded.Clear,
-                        contentDescription = "Cancella testo",
+                        contentDescription = textContext.getString(R.string.clear_text),
                         tint = Color.White.copy(alpha = 0.7f),
                         modifier = Modifier.size(19.dp),
                     )
@@ -310,7 +320,7 @@ fun GoogleFeedPage(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Mic,
-                        contentDescription = "Ricerca vocale Google",
+                        contentDescription = textContext.getString(R.string.google_voice_search),
                         tint = GoogleRed,
                         modifier = Modifier.size(21.dp),
                     )
@@ -321,7 +331,7 @@ fun GoogleFeedPage(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CenterFocusWeak,
-                        contentDescription = "Apri Google Lens",
+                        contentDescription = textContext.getString(R.string.open_google_lens),
                         tint = GoogleYellow,
                         modifier = Modifier.size(21.dp),
                     )
@@ -332,7 +342,7 @@ fun GoogleFeedPage(
         // Installed Google Apps strip
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = "App Google sul dispositivo",
+                text = textContext.getString(R.string.google_apps_on_this_device),
                 color = Color.White.copy(alpha = 0.85f),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -376,13 +386,13 @@ fun GoogleFeedPage(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Usa Google dal browser",
+                                text = textContext.getString(R.string.use_google_in_your_browser),
                                 color = Color.White,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "Nessuna app Google nativa rilevata qui",
+                                text = textContext.getString(R.string.no_native_google_apps_found_here),
                                 color = Color.White.copy(alpha = 0.65f),
                                 fontSize = 12.sp,
                             )
@@ -398,7 +408,7 @@ fun GoogleFeedPage(
 
         // Google Services & Discover shortcuts grid
         QuickLinksGrid(
-            title = "Esplora Google",
+            title = textContext.getString(R.string.explore_google),
             page = "GOOGLE",
             presets = shortcuts,
             saved = state.prefs.quickLinks["GOOGLE"],

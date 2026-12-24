@@ -23,6 +23,15 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class LayoutSafetyTest {
+    @Test fun riconoscimentoInInglese() {
+        assertEquals(EyeMood.LOVE, eyeMood("Love you", 9))
+        assertEquals(EyeMood.LAUGH, eyeMood("Haha", 9))
+        assertEquals(EyeMood.WOW, eyeMood("Congratulations!", 9))
+        assertEquals("Verification code: ••••••", maskSecrets("Verification code: 482913"))
+        assertEquals("Card payment: •••", maskSecrets("Card payment: USD 1,234.50"))
+        assertEquals("Order code: AB12CD", maskSecrets("Order code: AB12CD"))
+    }
+
     @Test fun codiciCoperti() {
         assertEquals("Il tuo codice è ••••••", maskSecrets("Il tuo codice è 482913"))
         assertEquals("G-•••••• è il codice di verifica", maskSecrets("G-482913 è il codice di verifica"))

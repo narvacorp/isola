@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,6 +54,7 @@ fun CollectionsPage(
     onOpenAppMenu: (AppEntry) -> Unit,
     onOpenCategory: (AppCategory) -> Unit,
 ) {
+    val textContext = localizedContext()
     val groups = remember(apps, usageRanking) {
         val rank = usageRanking.withIndex().associate { it.value to it.index }
         apps.groupBy { it.category }.toSortedMap()
@@ -68,13 +72,13 @@ fun CollectionsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Text("Raccolte", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            Text(textContext.getString(R.string.collections), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
         }
         if (recent.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             val glass = IsolaTheme.glass
             val shape = RoundedCornerShape(26.dp)
             Column(Modifier.clip(shape).background(glass.fillStrong).border(1.dp, glass.border, shape).padding(14.dp)) {
-                Text("Aggiunte di recente", color = glass.content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(textContext.getString(R.string.recently_added), color = glass.content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(12.dp)) {
                     for (index in 0 until RECENT) {
                         val app = recent.getOrNull(index)
@@ -99,6 +103,7 @@ private fun CollectionCard(
     onMenu: (AppEntry) -> Unit,
     onOpen: () -> Unit,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val shape = RoundedCornerShape(26.dp)
     // Tre app dirette; il quarto riquadro apre l'intera raccolta, se ce ne sono altre.
@@ -122,10 +127,10 @@ private fun CollectionCard(
             }
         }
         Text(
-            category.label, color = glass.content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            textContext.getString(category.labelRes), color = glass.content, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp, start = 2.dp),
         )
-        Text("${apps.size} app", color = glass.subContent, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp))
+        Text(textContext.resources.getQuantityString(R.plurals.apps_2, apps.size, apps.size), color = glass.subContent, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp))
     }
 }
 

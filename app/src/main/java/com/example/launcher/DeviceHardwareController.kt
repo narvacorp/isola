@@ -1,5 +1,7 @@
 package com.example.launcher
 
+import com.example.R
+
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -52,7 +54,7 @@ class DeviceHardwareController(private val context: Context) {
         override fun onCapabilitiesChanged(network: android.net.Network, capabilities: NetworkCapabilities) {
             _networkLabel.value = labelOf(capabilities)
         }
-        override fun onLost(network: android.net.Network) { _networkLabel.value = "Offline" }
+        override fun onLost(network: android.net.Network) { _networkLabel.value = context.getString(R.string.offline) }
     }
 
     private var batteryRegistered = false
@@ -205,9 +207,9 @@ class DeviceHardwareController(private val context: Context) {
     private fun readNetworkLabel(): String {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return "Offline"
-            val network = cm.activeNetwork ?: return "Offline"
-            val caps = cm.getNetworkCapabilities(network) ?: return "Offline"
+                ?: return context.getString(R.string.offline)
+            val network = cm.activeNetwork ?: return context.getString(R.string.offline)
+            val caps = cm.getNetworkCapabilities(network) ?: return context.getString(R.string.offline)
             labelOf(caps)
         } catch (_: Exception) {
             ""
@@ -215,10 +217,10 @@ class DeviceHardwareController(private val context: Context) {
     }
 
     private fun labelOf(caps: NetworkCapabilities): String = when {
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Rete mobile"
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Rete"
-        else -> "Connesso"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> context.getString(R.string.wi_fi)
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> context.getString(R.string.mobile_network)
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> context.getString(R.string.wifi_label)
+        else -> context.getString(R.string.connected)
     }
 
     private fun readVolumeFraction(): Float {

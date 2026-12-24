@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.launcher.apps.formatCalculation
+import com.example.localizedContext
+
 import com.example.launcher.apps.normalizedLabel
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Tune
@@ -111,6 +115,7 @@ fun SwipeAppDrawerOverlay(
     onQuickAction: (QuickAction) -> Unit = {},
     onStartTimer: (Int) -> Unit = {},
 ) {
+    val textContext = localizedContext()
     if (!visible) return
     BackHandler(onBack = onDismiss)
     val glass = IsolaTheme.glass
@@ -135,7 +140,7 @@ fun SwipeAppDrawerOverlay(
                 filtered.byUsage(usageRanking).chunked(columns).forEach { add(DrawerItem.Apps(it, "category", columns)) }
             } else if (query.isBlank()) {
                 if (mostUsed.isNotEmpty()) {
-                    add(DrawerItem.Header("Più usate"))
+                    add(DrawerItem.Header(textContext.getString(R.string.most_used)))
                     add(DrawerItem.Apps(mostUsed, "used", columns))
                 }
                 val grouped = filtered.sortedWith(compareBy<AppEntry> { normalizedLabel(it.label) }.thenBy { it.uniqueKey })
@@ -228,19 +233,19 @@ fun SwipeAppDrawerOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         if (category == null) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                            DrawerTab("App", !showNews) { showNews = false }
-                            DrawerTab("Notizie", showNews) { showNews = true }
+                            DrawerTab(textContext.getString(R.string.apps), !showNews) { showNews = false }
+                            DrawerTab(textContext.getString(R.string.news), showNews) { showNews = true }
                         } else {
-                            Text(category!!.label, fontFamily = DisplayFontFamily, fontSize = 24.sp,
+                            Text(textContext.getString(category!!.labelRes), fontFamily = DisplayFontFamily, fontSize = 24.sp,
                                 color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("${filtered.size} app", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                            Text(textContext.resources.getQuantityString(R.plurals.apps_2, filtered.size, filtered.size), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
                         }
                     }
                     if (category != null) TextButton(onClick = { category = null }) {
-                        Text("Mostra tutte", color = glass.accentCyan)
+                        Text(textContext.getString(R.string.show_all), color = glass.accentCyan)
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.testTag("drawer_close_button")) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "Chiudi elenco app", tint = Color.White)
+                        Icon(Icons.Rounded.KeyboardArrowDown, textContext.getString(R.string.close_app_list), tint = Color.White)
                     }
                 }
             }
@@ -253,12 +258,12 @@ fun SwipeAppDrawerOverlay(
                     verticalArrangement = Arrangement.Center) {
                     Icon(Icons.Rounded.Search, null, tint = glass.accentCyan, modifier = Modifier.size(36.dp))
                     Spacer(Modifier.height(12.dp))
-                    if (hints.isEmpty()) Text("Nessuna app trovata", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    if (hints.isEmpty()) Text(textContext.getString(R.string.no_apps_found), color = Color.White, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp))
                     Surface(onClick = { onSearchGoogle(query) }, shape = RoundedCornerShape(18.dp), color = glass.fillStrong,
                         modifier = Modifier.heightIn(min = 48.dp)) {
                         Box(Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                            Text("Cerca su Google", color = glass.accentCyan, fontWeight = FontWeight.SemiBold)
+                            Text(textContext.getString(R.string.search_google), color = glass.accentCyan, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -288,8 +293,8 @@ fun SwipeAppDrawerOverlay(
                     if (letters.isNotEmpty()) {
                         Column(Modifier.width(48.dp).fillMaxHeight(0.94f).clip(RoundedCornerShape(18.dp))
                             .semantics {
-                                contentDescription = "Indice alfabetico delle app"
-                                customActions = letters.map { letter -> CustomAccessibilityAction("Vai a $letter") {
+                                contentDescription = textContext.getString(R.string.alphabetical_app_index)
+                                customActions = letters.map { letter -> CustomAccessibilityAction(textContext.getString(R.string.jump_to, letter)) {
                                     listState.requestScrollToItem(letterIndex.getValue(letter)); true
                                 } }
                             }.pointerInput(letters, letterIndex) {
@@ -329,7 +334,7 @@ fun SwipeAppDrawerOverlay(
                     Icon(Icons.Rounded.Search, null, tint = glass.accentCyan)
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text("Cerca app, comandi o fai un calcolo…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+                        if (query.isEmpty()) Text(textContext.getString(R.string.search_apps_run_commands_or_calculate), color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
                         BasicTextField(query, { query = it }, singleLine = true,
                             textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(glass.accentCyan),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -347,10 +352,10 @@ fun SwipeAppDrawerOverlay(
                             decorationBox = { inner ->
                                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { inner() }
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(searchFocus).semantics { contentDescription = "Cerca app" }.testTag("drawer_search_input"))
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRequester(searchFocus).semantics { contentDescription = textContext.getString(R.string.search_apps) }.testTag("drawer_search_input"))
                     }
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                        Icon(Icons.Rounded.Clear, "Cancella ricerca", tint = Color.White)
+                        Icon(Icons.Rounded.Clear, textContext.getString(R.string.clear_search), tint = Color.White)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -371,13 +376,14 @@ private fun DrawerTab(label: String, active: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun HintRows(hints: List<SearchHint>, modifier: Modifier, onRun: (SearchHint) -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Column(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (hint in hints) {
             val (icon, text) = when (hint) {
-                is SearchHint.Command -> (if (hint.action == QuickAction.TORCH) Icons.Rounded.FlashlightOn else Icons.Rounded.Tune) to hint.action.title
-                is SearchHint.StartTimer -> Icons.Rounded.Timer to "Avvia un timer di ${hint.minutes} min"
-                is SearchHint.Result -> Icons.Rounded.Calculate to "= ${hint.value}"
+                is SearchHint.Command -> (if (hint.action == QuickAction.TORCH) Icons.Rounded.FlashlightOn else Icons.Rounded.Tune) to textContext.getString(hint.action.titleRes)
+                is SearchHint.StartTimer -> Icons.Rounded.Timer to textContext.getString(R.string.start_a_min_timer, hint.minutes)
+                is SearchHint.Result -> Icons.Rounded.Calculate to textContext.getString(R.string.calculator_result, formatCalculation(hint.value, textContext.resources.configuration.locales[0]))
             }
             Surface(onClick = { onRun(hint) }, enabled = hint !is SearchHint.Result, shape = RoundedCornerShape(18.dp), color = glass.fillStrong,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("search_hint")) {

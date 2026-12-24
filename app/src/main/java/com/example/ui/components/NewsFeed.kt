@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -53,6 +56,7 @@ fun NewsFeed(
     onOpen: (NewsItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val context = LocalContext.current
     val shape = RoundedCornerShape(26.dp)
@@ -60,19 +64,19 @@ fun NewsFeed(
     Column(modifier.fillMaxWidth().clip(shape).background(glass.fillStrong).border(1.dp, glass.border, shape).padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Google News", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(textContext.getString(R.string.google_news), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     when {
-                        news.loading -> "Aggiorno…"
-                        news.failed -> "Non raggiungibili, riprova"
-                        else -> news.updatedAt?.let { "Aggiornate alle ${DateFormat.getTimeFormat(context).format(Date(it))}" }.orEmpty()
+                        news.loading -> textContext.getString(R.string.updating)
+                        news.failed -> textContext.getString(R.string.unavailable_try_again)
+                        else -> news.updatedAt?.let { textContext.getString(R.string.updated_at_2, DateFormat.getTimeFormat(context).format(Date(it))) }.orEmpty()
                     },
                     color = glass.subContent, fontSize = 12.sp,
                 )
             }
             IconButton(onClick = onRefresh, enabled = !news.loading) {
                 if (news.loading) CircularProgressIndicator(Modifier.size(20.dp), color = glass.accentCyan, strokeWidth = 2.dp)
-                else Icon(Icons.Rounded.Refresh, "Aggiorna le notizie", tint = glass.accentCyan)
+                else Icon(Icons.Rounded.Refresh, textContext.getString(R.string.refresh_news), tint = glass.accentCyan)
             }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(4.dp)) {
@@ -84,7 +88,7 @@ fun NewsFeed(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        topic.label, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        textContext.getString(topic.labelRes), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         color = if (active) Color(0xFF0B1020) else Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.clip(CircleShape).background(if (active) glass.accentCyan else Color.Transparent)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -102,7 +106,8 @@ fun NewsFeed(
 @Composable
 private fun NewsRow(item: NewsItem, onClick: () -> Unit) {
     val glass = IsolaTheme.glass
-    val age = remember(item) { item.publishedAt?.let { ageLabel(System.currentTimeMillis() - it) } }
+    val context = localizedContext()
+    val age = item.publishedAt?.let { ageLabel(context, System.currentTimeMillis() - it) }
     Column(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -112,19 +117,23 @@ private fun NewsRow(item: NewsItem, onClick: () -> Unit) {
             fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
         Text(
-            listOfNotNull(item.source.ifBlank { null }, age).joinToString(" · "),
+            when {
+                age == null -> item.source
+                item.source.isBlank() -> age
+                else -> context.getString(R.string.widget_label_and_size, item.source, age)
+            },
             color = glass.accentCyan, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-internal fun ageLabel(elapsedMs: Long): String {
+internal fun ageLabel(context: android.content.Context, elapsedMs: Long): String {
     val minutes = (elapsedMs / 60_000).coerceAtLeast(0)
     return when {
-        minutes < 1 -> "adesso"
-        minutes < 60 -> "$minutes min fa"
-        minutes < 24 * 60 -> "${minutes / 60} h fa"
-        minutes < 48 * 60 -> "ieri"
-        else -> "${minutes / (24 * 60)} giorni fa"
+        minutes < 1 -> context.getString(R.string.now)
+        minutes < 60 -> context.getString(R.string.min_ago, minutes)
+        minutes < 24 * 60 -> context.getString(R.string.hr_ago, minutes / 60)
+        minutes < 48 * 60 -> context.getString(R.string.yesterday)
+        else -> context.resources.getQuantityString(R.plurals.days_ago, (minutes / (24 * 60)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), minutes / (24 * 60))
     }
 }

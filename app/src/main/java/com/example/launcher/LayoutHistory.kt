@@ -1,12 +1,32 @@
 package com.example.launcher
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.example.R
 import org.json.JSONArray
 import org.json.JSONObject
 
 /** Com'erano home, barra e pagine prima di una modifica. */
 @Immutable
-data class LayoutSnapshot(val at: Long, val label: String, val values: Map<String, String>)
+data class LayoutSnapshot(val at: Long, val label: String, val values: Map<String, String>) {
+    fun displayLabel(context: Context): String =
+        LayoutChange.entries.firstOrNull { it.storageId == label }?.let { context.getString(it.labelRes) } ?: label
+}
+
+// I valori storici sul disco restano identificativi, indipendenti dalla lingua dell'app.
+internal enum class LayoutChange(val storageId: String, @StringRes val labelRes: Int) {
+    RESTORE("Ripristino", R.string.restore),
+    PAGE_ORDER("Ordine delle pagine", R.string.page_order),
+    WIDGET_ORDER("Ordine dei widget", R.string.widget_order),
+    PAGES("Pagine", R.string.pages),
+    IMPORT("Configurazione da file", R.string.configuration_import),
+    SHORTCUTS("Strumenti rapidi", R.string.quick_shortcuts),
+    HOME("Home", R.string.page_home),
+    HOME_APPS("App in home", R.string.home_apps),
+    WIDGET("Widget", R.string.edit_mode_add_widget),
+    DOCK("Barra", R.string.dock),
+}
 
 /** Le ultime disposizioni, dalla piu recente. Restano su questo telefono. */
 internal object LayoutHistory {

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,6 +48,7 @@ fun CitySearchSheet(
     onPick: (City) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val textContext = localizedContext()
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     var previousState by remember { mutableStateOf<CitySearchState?>(null) }
@@ -59,7 +63,7 @@ fun CitySearchSheet(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Scegli la tua città", style = MaterialTheme.typography.headlineMedium)
+                Text(textContext.getString(R.string.choose_your_city), style = MaterialTheme.typography.headlineMedium)
                 OutlinedTextField(
                     value = query,
                     onValueChange = {
@@ -67,15 +71,15 @@ fun CitySearchSheet(
                         query = it
                         onQuery(it)
                     },
-                    label = { Text("Città") },
+                    label = { Text(textContext.getString(R.string.city)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 when {
-                    query.trim().length < 2 -> Text("Inserisci almeno due caratteri.", color = glass.subContent)
-                    state.loading || state === previousState -> Text("Ricerca in corso…", color = glass.subContent)
+                    query.trim().length < 2 -> Text(textContext.getString(R.string.enter_at_least_two_characters), color = glass.subContent)
+                    state.loading || state === previousState -> Text(textContext.getString(R.string.searching), color = glass.subContent)
                     state.message != null -> Text(state.message, color = glass.subContent)
                     else -> LazyColumn(
                         Modifier.fillMaxWidth().heightIn(max = 280.dp),
@@ -97,7 +101,7 @@ fun CitySearchSheet(
                         }
                     }
                 }
-                Text("Open-Meteo riceve solo la località scelta per le previsioni. Durante la ricerca riceve il nome digitato.",
+                Text(textContext.getString(R.string.open_meteo_receives_only_the_location_you),
                     style = MaterialTheme.typography.bodySmall, color = glass.subContent)
             }
         }

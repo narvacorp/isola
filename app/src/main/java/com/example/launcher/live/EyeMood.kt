@@ -19,9 +19,9 @@ fun eyeCue(last: Long, now: Long, hour: Int, look: Int, dice: Int): EyeCue? {
     return EyeCue(mood, look, now)
 }
 
-private val Love = Regex("❤|💕|💖|💗|💓|💞|💘|😍|🥰|😘|♥|\\bti amo\\b|\\bbaci\\b|\\btesoro\\b|\\bamore\\b", RegexOption.IGNORE_CASE)
+private val Love = Regex("❤|💕|💖|💗|💓|💞|💘|😍|🥰|😘|♥|\\bti amo\\b|\\bbaci\\b|\\btesoro\\b|\\bamore\\b|\\b(?:love you|love|kisses|sweetheart)\\b", RegexOption.IGNORE_CASE)
 private val Laugh = Regex("😂|🤣|😆|😹|\\b(?:ah|ha){2,}h?\\b|\\blol\\b", RegexOption.IGNORE_CASE)
-private val Wow = Regex("😱|😮|🤯|🎉|\\bauguri\\b|\\bwow\\b|!!", RegexOption.IGNORE_CASE)
+private val Wow = Regex("😱|😮|🤯|🎉|\\bauguri\\b|\\b(?:congrats|congratulations|surprise)\\b|\\bwow\\b|!!", RegexOption.IGNORE_CASE)
 
 /** Prima quello che dice il messaggio, poi l'ora: di notte gli occhi hanno sonno. */
 fun eyeMood(text: String, hour: Int): EyeMood = when {

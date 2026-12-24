@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,6 +95,7 @@ fun DynamicIslandExpandedCard(
     onOpen: () -> Unit,
     onAction: (LiveAction) -> Unit,
 ) {
+    val textContext = localizedContext()
     val actions = activity.notification?.actions.orEmpty().take(2)
     val card = minOf(356.dp, geometry.screenWidth - 16.dp)
     val ears = remember(geometry, card) { geometry.ears(card) }
@@ -114,12 +118,12 @@ fun DynamicIslandExpandedCard(
                         Modifier.size(24.dp).clip(CircleShape)
                             .background(if (current) other.accent.copy(alpha = 0.32f) else Color.Transparent)
                             .clickable(enabled = !current) { onShow(other.id) }
-                            .semantics { contentDescription = if (current) "In primo piano" else "Mostra ${other.badgeText.ifBlank { other.title }}" },
+                            .semantics { contentDescription = if (current) textContext.getString(R.string.in_foreground) else textContext.getString(R.string.show, other.badgeText.ifBlank { other.title }) },
                         contentAlignment = Alignment.Center,
                     ) { Box(Modifier.graphicsLayer { alpha = if (current) 1f else 0.55f }) { IslandMiniVisual(other, sizeDp = 15) } }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, "Togli dalla Island", tint = Soft, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Close, textContext.getString(R.string.remove_from_the_island), tint = Soft, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -137,7 +141,7 @@ fun DynamicIslandExpandedCard(
                 if (actions.isNotEmpty()) ActionRow(actions, activity.accent, onAction)
             }
             IslandType.BATTERY -> Header(activity, Modifier.weight(1f), onClick = null) {
-                BigValue("${activity.batteryPercent}%", activity.accent)
+                BigValue(textContext.getString(R.string.percentage, activity.batteryPercent), activity.accent)
             }
             IslandType.HINT -> Header(activity, Modifier.weight(1f), onClick = null)
             IslandType.PROGRESS, IslandType.NAVIGATION, IslandType.REAL_NOTIFICATION -> {
@@ -148,7 +152,7 @@ fun DynamicIslandExpandedCard(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp).height(5.dp).clip(CircleShape),
                     )
                 }
-                if (actions.isEmpty()) Row(Modifier.fillMaxWidth()) { Pill("Apri", activity.accent, onOpen) }
+                if (actions.isEmpty()) Row(Modifier.fillMaxWidth()) { Pill(textContext.getString(R.string.island_open), activity.accent, onOpen) }
                 else ActionRow(actions, activity.accent, onAction)
             }
         }
@@ -215,6 +219,7 @@ private fun RoundAction(icon: ImageVector, label: String, color: Color, tint: Co
 
 @Composable
 private fun CallCard(activity: IslandActivity, onAnswer: () -> Unit, onEnd: () -> Unit, onOpen: () -> Unit) {
+    val textContext = localizedContext()
     val call = activity.notification
     Header(activity, Modifier.height(64.dp), onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -225,10 +230,10 @@ private fun CallCard(activity: IslandActivity, onAnswer: () -> Unit, onEnd: () -
             }
             // Solo i comandi che l'app della chiamata offre davvero: senza, si tocca la scheda e si apre la chiamata.
             if (call?.declineAction != null || call?.hangUpAction != null) {
-                RoundAction(Icons.Rounded.CallEnd, "Chiudi chiamata", SignalRed, Color.White, onEnd)
+                RoundAction(Icons.Rounded.CallEnd, textContext.getString(R.string.end_call), SignalRed, Color.White, onEnd)
             }
             if (activity.type == IslandType.INCOMING_CALL && call?.answerAction != null) {
-                RoundAction(Icons.Rounded.Call, "Rispondi", EmeraldMint, Color(0xFF042214), onAnswer)
+                RoundAction(Icons.Rounded.Call, textContext.getString(R.string.island_answer), EmeraldMint, Color(0xFF042214), onAnswer)
             }
         }
     }
@@ -236,12 +241,13 @@ private fun CallCard(activity: IslandActivity, onAnswer: () -> Unit, onEnd: () -
 
 @Composable
 private fun MessageCard(activity: IslandActivity, onReply: (ReplyRecipient, String) -> Unit, onOpen: () -> Unit) {
+    val textContext = localizedContext()
     val recipient = activity.notification?.replyRecipient
     var text by remember(activity.id, recipient) { mutableStateOf("") }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
         Header(activity, onClick = onOpen)
         if (recipient == null) {
-            Row(Modifier.fillMaxWidth()) { Pill("Apri", activity.accent, onOpen) }
+            Row(Modifier.fillMaxWidth()) { Pill(textContext.getString(R.string.island_open), activity.accent, onOpen) }
             return@Column
         }
         // Due tocchi veloci su Invia non devono far partire due messaggi.
@@ -253,7 +259,7 @@ private fun MessageCard(activity: IslandActivity, onReply: (ReplyRecipient, Stri
             onReply(recipient, text.trim())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (preset in listOf("Ok, perfetto", "Arrivo!", "Ti chiamo dopo")) {
+            for (preset in listOf(textContext.getString(R.string.ok_perfect), textContext.getString(R.string.on_my_way), textContext.getString(R.string.i_ll_call_you_later))) {
                 // Compila il campo: l'invio resta un gesto separato, niente messaggi partiti per sbaglio.
                 Pill(preset, activity.accent) { text = preset }
             }
@@ -273,13 +279,13 @@ private fun MessageCard(activity: IslandActivity, onReply: (ReplyRecipient, Stri
                 keyboardActions = KeyboardActions(onSend = { send() }),
                 modifier = Modifier.weight(1f).testTag("island_reply_input"),
                 decorationBox = { field ->
-                    if (text.isEmpty()) Text("Rispondi…", color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+                    if (text.isEmpty()) Text(textContext.getString(R.string.reply_2), color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
                     field()
                 },
             )
             IconButton(onClick = ::send, enabled = text.isNotBlank()) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.Send, "Invia", modifier = Modifier.size(20.dp),
+                    Icons.AutoMirrored.Rounded.Send, textContext.getString(R.string.island_send), modifier = Modifier.size(20.dp),
                     tint = activity.accent.copy(alpha = if (text.isBlank()) 0.35f else 1f),
                 )
             }
@@ -297,6 +303,7 @@ private fun MusicCard(
     onSeek: (Long) -> Unit,
     onOpen: () -> Unit,
 ) {
+    val textContext = localizedContext()
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     val owner = LocalLifecycleOwner.current
@@ -315,7 +322,7 @@ private fun MusicCard(
         Header(activity, onClick = onOpen) { EqualizerBars(playing.isPlaying, activity.accent, barHeight = 22.dp) }
         if (duration > 0) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(formatSeconds((position / 1000).toInt()), color = Soft, fontSize = 11.sp)
+                Text(formatSeconds(textContext, (position / 1000).toInt()), color = Soft, fontSize = 11.sp)
                 Slider(
                     value = (position.toFloat() / duration).coerceIn(0f, 1f),
                     onValueChange = { dragging = it },
@@ -334,7 +341,7 @@ private fun MusicCard(
                     ),
                     modifier = Modifier.weight(1f).height(28.dp),
                 )
-                Text("-" + formatSeconds(((duration - position) / 1000).toInt()), color = Soft, fontSize = 11.sp)
+                Text(textContext.getString(R.string.remaining_playback, formatSeconds(textContext, ((duration - position) / 1000).toInt())), color = Soft, fontSize = 11.sp)
             }
         }
         Row(
@@ -343,17 +350,17 @@ private fun MusicCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onSkipPrev, enabled = playing.canSkipPrev) {
-                Icon(Icons.Rounded.SkipPrevious, "Brano precedente", tint = Color.White.copy(alpha = if (playing.canSkipPrev) 1f else 0.3f), modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.SkipPrevious, textContext.getString(R.string.previous_track), tint = Color.White.copy(alpha = if (playing.canSkipPrev) 1f else 0.3f), modifier = Modifier.size(30.dp))
             }
             Spacer(Modifier.width(22.dp))
             RoundAction(
                 if (playing.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                if (playing.isPlaying) "Pausa" else "Riproduci",
+                if (playing.isPlaying) textContext.getString(R.string.pause) else textContext.getString(R.string.play),
                 activity.accent, Color(0xFF0A0D14), onPlayPause,
             )
             Spacer(Modifier.width(22.dp))
             IconButton(onSkipNext, enabled = playing.canSkipNext) {
-                Icon(Icons.Rounded.SkipNext, "Brano successivo", tint = Color.White.copy(alpha = if (playing.canSkipNext) 1f else 0.3f), modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.SkipNext, textContext.getString(R.string.next_track), tint = Color.White.copy(alpha = if (playing.canSkipNext) 1f else 0.3f), modifier = Modifier.size(30.dp))
             }
         }
     }

@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +50,7 @@ fun IslandTuner(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     var tune by remember { mutableStateOf(saved) }
     fun change(next: IslandTune) { tune = next; onPreview(next) }
     BackHandler(onBack = onCancel)
@@ -59,16 +63,16 @@ fun IslandTuner(
                 .background(MaterialTheme.colorScheme.surface).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             Arrangement.spacedBy(4.dp),
         ) {
-            Text("Posizione della Island", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text("Guarda la pillola in alto mentre sposti i cursori.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(textContext.getString(R.string.island_position), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(textContext.getString(R.string.watch_the_pill_at_the_top_as), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val reach = ((geometry.screenWidth.value - 124f) / 2 - 8f).coerceAtLeast(1f)
-            Control("Sinistra e destra", tune.dx.toFloat().coerceIn(-reach, reach), -reach..reach) { change(tune.copy(dx = it)) }
-            Control("Su e giù", tune.dy.toFloat(), IslandTune.MIN_DY.toFloat()..IslandTune.MAX_DY.toFloat()) { change(tune.copy(dy = it)) }
-            Control("Altezza", geometry.height.value, IslandTune.MIN_HEIGHT.toFloat()..IslandTune.MAX_HEIGHT.toFloat()) { change(tune.copy(height = it)) }
-            Control("Larghezza", tune.width.toFloat(), 0f..IslandTune.MAX_WIDTH.toFloat()) { change(tune.copy(width = it)) }
+            Control(textContext.getString(R.string.left_and_right), tune.dx.toFloat().coerceIn(-reach, reach), -reach..reach) { change(tune.copy(dx = it)) }
+            Control(textContext.getString(R.string.up_and_down), tune.dy.toFloat(), IslandTune.MIN_DY.toFloat()..IslandTune.MAX_DY.toFloat()) { change(tune.copy(dy = it)) }
+            Control(textContext.getString(R.string.height), geometry.height.value, IslandTune.MIN_HEIGHT.toFloat()..IslandTune.MAX_HEIGHT.toFloat()) { change(tune.copy(height = it)) }
+            Control(textContext.getString(R.string.width), tune.width.toFloat(), 0f..IslandTune.MAX_WIDTH.toFloat()) { change(tune.copy(width = it)) }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
-                OutlinedButton({ change(IslandTune()) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Automatica") }
-                Button({ onSave(tune) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text("Va bene così") }
+                OutlinedButton({ change(IslandTune()) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(textContext.getString(R.string.automatic)) }
+                Button({ onSave(tune) }, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(textContext.getString(R.string.looks_good)) }
             }
         }
     }

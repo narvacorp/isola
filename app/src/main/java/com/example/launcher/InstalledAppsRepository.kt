@@ -183,7 +183,7 @@ class InstalledAppsRepository(context: Context) {
                     emptyList()
                 }
             }.distinctBy { it.entry.uniqueKey }
-            val collator = Collator.getInstance(Locale.ITALIAN)
+            val collator = Collator.getInstance(Locale.getDefault())
             val order = compareBy<AppEntry, String>(collator) { it.label }.thenBy { it.uniqueKey }
             val list = (kept + pending.map { it.entry }).sortedWith(order)
             val missing = pending.filter { it.entry.icon == null }

@@ -1,5 +1,8 @@
 package com.example.ui.island
 
+import com.example.R
+import com.example.localizedContext
+
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -48,6 +51,7 @@ fun IslandStatusStrip(
     notificationCount: Int,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val owner = LocalLifecycleOwner.current
@@ -75,7 +79,7 @@ fun IslandStatusStrip(
             Text(remember(now) { DateFormat.getTimeFormat(context).format(Date(now)) }, style = style)
             if (notificationCount > 0 && !tight) {
                 Icon(
-                    Icons.Rounded.Notifications, "$notificationCount notifiche",
+                    Icons.Rounded.Notifications, textContext.resources.getQuantityString(R.plurals.notifications, notificationCount, notificationCount),
                     tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(14.dp),
                 )
             }
@@ -83,14 +87,14 @@ fun IslandStatusStrip(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!tight) Icon(
                 when (networkLabel) {
-                    "Wi-Fi" -> Icons.Rounded.Wifi
-                    "Offline", "" -> Icons.Rounded.CloudOff
+                    textContext.getString(R.string.wi_fi) -> Icons.Rounded.Wifi
+                    textContext.getString(R.string.offline), "" -> Icons.Rounded.CloudOff
                     else -> Icons.Rounded.SignalCellularAlt
                 },
                 networkLabel, tint = Color.White, modifier = Modifier.size(16.dp),
             )
             Text(
-                battery.label,
+                battery.label(textContext),
                 style = style.copy(
                     color = when {
                         battery.isCharging -> EmeraldMint
@@ -100,7 +104,7 @@ fun IslandStatusStrip(
                 ),
             )
             if (battery.isCharging) {
-                Icon(Icons.Rounded.Bolt, "In carica", tint = EmeraldMint, modifier = Modifier.size(14.dp))
+                Icon(Icons.Rounded.Bolt, textContext.getString(R.string.battery_charging), tint = EmeraldMint, modifier = Modifier.size(14.dp))
             }
         }
     }

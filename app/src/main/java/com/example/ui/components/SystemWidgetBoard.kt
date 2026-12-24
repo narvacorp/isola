@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import com.example.R
+import com.example.localizedContext
+
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.style.TextAlign
@@ -71,15 +74,16 @@ fun SystemWidgetBoard(
     isFirst: Boolean = true,
     isLast: Boolean = true,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     var removing by remember { mutableStateOf<Int?>(null) }
     removing?.let { id ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Togliere il widget?", fontSize = 19.sp) },
-            text = { Text("L'app resta installata. Per rivederlo dovrai aggiungerlo di nuovo.") },
-            confirmButton = { TextButton({ removing = null; onRemove(id) }) { Text("Togli", color = Color(0xFFFF7A85)) } },
-            dismissButton = { TextButton({ removing = null }) { Text("Annulla") } },
+            title = { Text(textContext.getString(R.string.remove_widget_2), fontSize = 19.sp) },
+            text = { Text(textContext.getString(R.string.the_app_stays_installed_add_the_widget)) },
+            confirmButton = { TextButton({ removing = null; onRemove(id) }) { Text(textContext.getString(R.string.remove_2), color = Color(0xFFFF7A85)) } },
+            dismissButton = { TextButton({ removing = null }) { Text(textContext.getString(R.string.cancel)) } },
         )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,7 +93,7 @@ fun SystemWidgetBoard(
                 val view = host.view(widget.id)
                 if (view == null) {
                     Text(
-                        "Widget non disponibile ora. Tocca per gestirlo.", color = glass.subContent, textAlign = TextAlign.Center,
+                        textContext.getString(R.string.widget_unavailable_now_tap_to_manage_it), color = glass.subContent, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).background(glass.fill)
                             .clickable(onClick = onEnterEditMode).wrapContentHeight().padding(16.dp),
                     )
@@ -110,13 +114,13 @@ fun SystemWidgetBoard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (widgets.size > 1 || !isFirst || !isLast) {
-                            IconButton({ onMove(widget.id, -1) }) { Icon(Icons.Rounded.KeyboardArrowUp, "Sposta su", tint = Color.White) }
-                            IconButton({ onMove(widget.id, 1) }) { Icon(Icons.Rounded.KeyboardArrowDown, "Sposta giù", tint = Color.White) }
+                            IconButton({ onMove(widget.id, -1) }) { Icon(Icons.Rounded.KeyboardArrowUp, textContext.getString(R.string.move_up), tint = Color.White) }
+                            IconButton({ onMove(widget.id, 1) }) { Icon(Icons.Rounded.KeyboardArrowDown, textContext.getString(R.string.move_down), tint = Color.White) }
                         }
-                        IconButton({ onResize(widget.id, widget.heightDp - 30) }) { Icon(Icons.Rounded.Remove, "Riduci altezza", tint = Color.White) }
-                        Text("${widget.heightDp} dp", color = Color.White, fontSize = 12.sp)
-                        IconButton({ onResize(widget.id, widget.heightDp + 30) }) { Icon(Icons.Rounded.Add, "Aumenta altezza", tint = Color.White) }
-                        IconButton({ removing = widget.id }) { Icon(Icons.Rounded.Close, "Rimuovi widget", tint = glass.accentCoral) }
+                        IconButton({ onResize(widget.id, widget.heightDp - 30) }) { Icon(Icons.Rounded.Remove, textContext.getString(R.string.reduce_height), tint = Color.White) }
+                        Text(textContext.getString(R.string.dimension_dp, widget.heightDp), color = Color.White, fontSize = 12.sp)
+                        IconButton({ onResize(widget.id, widget.heightDp + 30) }) { Icon(Icons.Rounded.Add, textContext.getString(R.string.increase_height), tint = Color.White) }
+                        IconButton({ removing = widget.id }) { Icon(Icons.Rounded.Close, textContext.getString(R.string.remove_widget), tint = glass.accentCoral) }
                     }
                 }
             }
@@ -127,6 +131,7 @@ fun SystemWidgetBoard(
 /** I widget delle app in una pagina a tema, con i comandi per aggiungerli e sistemarli. */
 @Composable
 fun PageWidgetControls(hasWidgets: Boolean, isEditMode: Boolean, onAdd: () -> Unit, onToggleEdit: () -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         @Composable
@@ -135,17 +140,18 @@ fun PageWidgetControls(hasWidgets: Boolean, isEditMode: Boolean, onAdd: () -> Un
                 .background(if (strong) glass.accentCyan else glass.fillStrong).clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Text(text, color = if (strong) Color(0xFF041C2B) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
-        pill("Aggiungi widget", false, onAdd)
-        if (hasWidgets || isEditMode) pill(if (isEditMode) "Fine" else "Modifica", isEditMode, onToggleEdit)
+        pill(textContext.getString(R.string.add_widget), false, onAdd)
+        if (hasWidgets || isEditMode) pill(if (isEditMode) textContext.getString(R.string.edit_mode_done) else textContext.getString(R.string.edit_2), isEditMode, onToggleEdit)
     }
 }
 
 /** Dopo un avvio di emergenza i widget restano spenti finche l'utente non li riaccende. */
 @Composable
 fun SuspendedWidgets(onResume: () -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     Text(
-        "Widget sospesi dopo un errore. Tocca per riattivarli.", color = Color.White, fontSize = 14.sp,
+        textContext.getString(R.string.widgets_paused_after_an_error_tap_to), color = Color.White, fontSize = 14.sp,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(glass.fillStrong)
             .clickable(onClick = onResume).padding(20.dp),
     )
@@ -156,6 +162,7 @@ private class WidgetChoice(val info: AppWidgetProviderInfo, val app: String, val
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SystemWidgetPicker(host: SystemWidgets, onDismiss: () -> Unit, onPick: (AppWidgetProviderInfo) -> Unit) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val context = LocalContext.current
     val choices by produceState<List<WidgetChoice>?>(null) {
@@ -165,26 +172,26 @@ fun SystemWidgetPicker(host: SystemWidgets, onDismiss: () -> Unit, onPick: (AppW
             host.providers().mapNotNull { info ->
                 runCatching {
                     val app = pm.getApplicationLabel(pm.getApplicationInfo(info.provider.packageName, 0)).toString()
-                    WidgetChoice(info, app, host.label(info), "${(info.minWidth / density).toInt()} × ${(info.minHeight / density).toInt()} dp")
+                    WidgetChoice(info, app, host.label(info), textContext.getString(R.string.widget_dimensions, (info.minWidth / density).toInt(), (info.minHeight / density).toInt()))
                 }.getOrNull()
             }.sortedWith(compareBy({ it.app.lowercase() }, { it.label }))
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF101628)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Text("Widget delle app", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(textContext.getString(R.string.app_widgets), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             var query by remember { mutableStateOf("") }
             val shown = remember(choices, query) {
                 val wanted = normalizedLabel(query).trim()
                 choices.orEmpty().filter { wanted in normalizedLabel(it.app) || wanted in normalizedLabel(it.label) }
             }
             OutlinedTextField(
-                query, { query = it }, singleLine = true, placeholder = { Text("Cerca per app") },
+                query, { query = it }, singleLine = true, placeholder = { Text(textContext.getString(R.string.find_by_app)) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) }, shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             )
-            if (choices != null && shown.isEmpty()) Text("Nessun widget trovato", color = glass.subContent, modifier = Modifier.padding(vertical = 20.dp))
-            if (choices == null) Text("Carico i widget…", color = glass.subContent, modifier = Modifier.padding(vertical = 20.dp))
+            if (choices != null && shown.isEmpty()) Text(textContext.getString(R.string.no_widgets_found), color = glass.subContent, modifier = Modifier.padding(vertical = 20.dp))
+            if (choices == null) Text(textContext.getString(R.string.loading_widgets), color = glass.subContent, modifier = Modifier.padding(vertical = 20.dp))
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(top = 10.dp)) {
                 items(shown, key = { it.info.provider.flattenToString() + it.info.profile.hashCode() }) { choice ->
                     Column(
@@ -192,7 +199,7 @@ fun SystemWidgetPicker(host: SystemWidgets, onDismiss: () -> Unit, onPick: (AppW
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(choice.app, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text("${choice.label} · ${choice.size}", color = glass.subContent, fontSize = 12.sp)
+                        Text(textContext.getString(R.string.widget_label_and_size, choice.label, choice.size), color = glass.subContent, fontSize = 12.sp)
                     }
                 }
             }

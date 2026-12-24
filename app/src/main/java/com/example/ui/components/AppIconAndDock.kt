@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.localizedContext
+
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.tween
 import android.graphics.Rect
@@ -126,6 +128,7 @@ fun AppIconTile(
     modifier: Modifier = Modifier,
     onBoundsChanged: ((Rect) -> Unit)? = null,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -170,7 +173,7 @@ fun AppIconTile(
             if (app.isWorkProfile) {
                 Box(Modifier.align(Alignment.BottomEnd).size(18.dp).background(Color(0xFF172235), CircleShape),
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Work, "Profilo di lavoro", Modifier.size(11.dp), tint = Color.White)
+                    Icon(Icons.Rounded.Work, textContext.getString(R.string.work_profile), Modifier.size(11.dp), tint = Color.White)
                 }
             }
             if (badgeCount > 0) CountBadge(badgeCount, Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp))
@@ -187,6 +190,7 @@ fun AppIconTile(
 /** Contatore delle notifiche: un piccolo rimbalzo quando il numero cambia, poi resta fermo. */
 @Composable
 internal fun CountBadge(count: Int, modifier: Modifier) {
+    val textContext = localizedContext()
     val scale = remember { Animatable(1f) }
     val shown = remember { intArrayOf(count) }
     LaunchedEffect(count) {
@@ -201,7 +205,7 @@ internal fun CountBadge(count: Int, modifier: Modifier) {
             .background(Color.White, CircleShape).padding(1.5.dp)
             .background(BadgeBrush, CircleShape)
             .sizeIn(minWidth = 19.dp, minHeight = 19.dp).padding(horizontal = 5.dp)
-            .semantics { contentDescription = "$count notifiche" },
+            .semantics { contentDescription = textContext.resources.getQuantityString(R.plurals.notifications, count, count) },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -212,7 +216,7 @@ internal fun CountBadge(count: Int, modifier: Modifier) {
 }
 
 /** Forme rapide delle icone: arrotondamento in percentuale e nome. */
-val ICON_SHAPES = listOf(8 to "Squadrata", 28 to "Morbida", 50 to "Tonda")
+val ICON_SHAPES = listOf(8 to R.string.square, 28 to R.string.rounded, 50 to R.string.round)
 
 private val BadgeRed = Color(0xFFE11D48)
 private val BadgeBrush = Brush.linearGradient(listOf(Color(0xFFFF7A59), Color(0xFFF43F5E), BadgeRed))
@@ -235,6 +239,7 @@ fun FloatingGlassDock(
     onChangeBottomOffset: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textContext = localizedContext()
     val glass = IsolaTheme.glass
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
@@ -261,7 +266,7 @@ fun FloatingGlassDock(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { onChangeHeight((dockHeightDp - 6).coerceIn(60, 104)) },
                         modifier = Modifier.testTag("dock_height_minus")) {
-                        Icon(Icons.Rounded.Remove, "Riduci altezza barra", tint = Color.White)
+                        Icon(Icons.Rounded.Remove, textContext.getString(R.string.reduce_dock_height), tint = Color.White)
                     }
                     Box(Modifier.size(48.dp).pointerInput(density) {
                         var start = 0
@@ -272,12 +277,12 @@ fun FloatingGlassDock(
                                 changeBottom((start + with(density) { delta.toDp().value }.roundToInt()).coerceIn(0, 120))
                             })
                     }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.DragHandle, "Sposta la barra", tint = glass.accentCyan)
+                        Icon(Icons.Rounded.DragHandle, textContext.getString(R.string.move_the_dock), tint = glass.accentCyan)
                     }
-                    Text("${dockHeightDp} dp", color = Color.White, fontSize = 12.sp)
+                    Text(textContext.getString(R.string.dimension_dp, dockHeightDp), color = Color.White, fontSize = 12.sp)
                     IconButton(onClick = { onChangeHeight((dockHeightDp + 6).coerceIn(60, 104)) },
                         modifier = Modifier.testTag("dock_height_plus")) {
-                        Icon(Icons.Rounded.Add, "Aumenta altezza barra", tint = Color.White)
+                        Icon(Icons.Rounded.Add, textContext.getString(R.string.increase_dock_height), tint = Color.White)
                     }
                 }
             }
@@ -329,7 +334,7 @@ fun FloatingGlassDock(
                                     Box(Modifier.size(maxOf(48.dp, iconSize)).clip(RoundedCornerShape(16.dp))
                                         .background(glass.fill).combinedClickable(onClick = { onEditSlot(slot) }, onLongClick = { onEditSlot(slot) }),
                                         contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Add, "Aggiungi app alla barra", tint = Color.White)
+                                        Icon(Icons.Rounded.Add, textContext.getString(R.string.add_app_to_dock), tint = Color.White)
                                     }
                                 }
                             }

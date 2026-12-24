@@ -25,6 +25,13 @@ class QuickActionsTest {
         assertTrue(searchHints("timer 0").isEmpty())
     }
 
+    @Test fun comandiInInglese() {
+        assertEquals(SearchHint.Command(QuickAction.TORCH), searchHints("flashlight").first())
+        assertEquals(SearchHint.Command(QuickAction.BATTERY), searchHints("battery").first())
+        assertEquals(listOf(SearchHint.StartTimer(5)), searchHints("timer 5 minutes"))
+        assertEquals("0.3", calculate("0.1+0.2", java.util.Locale.ENGLISH))
+    }
+
     @Test fun calcoli() {
         assertEquals("96", calculate("12*8"))
         assertEquals("0,3", calculate("0,1+0,2"))

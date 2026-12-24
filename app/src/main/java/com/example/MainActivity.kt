@@ -1,5 +1,7 @@
 package com.example
 
+import com.example.localizedContext
+
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalWindowInfo
 import android.os.Build
@@ -274,6 +276,7 @@ private fun IsolaLauncherRoot(
     onResumeWidgets: () -> Unit,
     onRequestDefaultLauncher: () -> Unit,
 ) {
+    val textContext = localizedContext()
     val customPages = state.prefs.customPages
     val activePages = remember(state.prefs.pageOrder, state.prefs.enabledThematicPages, customPages) { state.prefs.activePages() }
     val homePageIndex = remember(activePages) {
@@ -380,7 +383,7 @@ private fun IsolaLauncherRoot(
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(viewModel::setWallpaperPhoto) }
     val pickPhoto: () -> Unit = {
         runCatching { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-            .onFailure { viewModel.showFeedback("Galleria non disponibile") }
+            .onFailure { viewModel.showFeedback(textContext.getString(R.string.gallery_unavailable)) }
     }
     val appWidgets: @Composable (String, List<Int>, Boolean, Boolean) -> Unit = { page, ids, first, last ->
         if (widgetsSuspended) SuspendedWidgets(onResumeWidgets) else SystemWidgetBoard(
@@ -407,7 +410,7 @@ private fun IsolaLauncherRoot(
     }
     val newsContent: @Composable () -> Unit = {
         val news by viewModel.news.collectAsStateWithLifecycle()
-        NewsFeed(news, viewModel::showNews, viewModel::refreshNews, onOpen = { viewModel.openGoogleService(null, it.link, "Notizie") })
+        NewsFeed(news, viewModel::showNews, viewModel::refreshNews, onOpen = { viewModel.openGoogleService(null, it.link, textContext.getString(R.string.news)) })
     }
     val homeActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HOME) }
     val hubActions = remember(viewModel) { widgetActions(WidgetBoardTarget.HUB) }
@@ -641,7 +644,7 @@ private fun IsolaLauncherRoot(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Tune,
-                            contentDescription = "Apri Centro Controllo",
+                            contentDescription = textContext.getString(R.string.open_control_center),
                             tint = Color.White.copy(alpha = 0.78f),
                             modifier = Modifier.size(17.dp),
                         )
@@ -668,7 +671,7 @@ private fun IsolaLauncherRoot(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "G",
+                                    text = textContext.getString(R.string.g),
                                     color = tint,
                                     fontSize = 11.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
@@ -680,7 +683,7 @@ private fun IsolaLauncherRoot(
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.AutoAwesome, "Tool AI", tint = tint, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Rounded.AutoAwesome, textContext.getString(R.string.ai_tools), tint = tint, modifier = Modifier.size(13.dp))
                             }
                             LauncherPage.COLLECTIONS -> Box(
                                 modifier = Modifier
@@ -688,7 +691,7 @@ private fun IsolaLauncherRoot(
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.GridView, "Raccolte", tint = tint, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Rounded.GridView, textContext.getString(R.string.collections), tint = tint, modifier = Modifier.size(13.dp))
                             }
                             LauncherPage.NEWS -> Box(
                                 modifier = Modifier
@@ -696,7 +699,7 @@ private fun IsolaLauncherRoot(
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.Newspaper, "Notizie", tint = tint, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Rounded.Newspaper, textContext.getString(R.string.news), tint = tint, modifier = Modifier.size(13.dp))
                             }
                             LauncherPage.MEDIA -> Box(
                                 modifier = Modifier
@@ -704,7 +707,7 @@ private fun IsolaLauncherRoot(
                                     .clickable { scope.launch { pagerState.animateScrollToPage(index) } },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.PlayCircle, "Media", tint = tint, modifier = Modifier.size(13.dp))
+                                Icon(Icons.Rounded.PlayCircle, textContext.getString(R.string.media), tint = tint, modifier = Modifier.size(13.dp))
                             }
                             else -> {
                                 val dotWidth by animateDpAsState(if (selected) minOf(18.dp, slot - 4.dp) else 6.dp, spring(), label = "dotW")
@@ -732,7 +735,7 @@ private fun IsolaLauncherRoot(
                             .minimumInteractiveComponentSize()
                             .clip(CircleShape)
                             .clickable { viewModel.setAppDrawerOpen(true) }
-                            .semantics { contentDescription = "Scorri o tocca per aprire tutte le app" }
+                            .semantics { contentDescription = textContext.getString(R.string.swipe_or_tap_to_open_all_apps) }
                             .testTag("open_app_drawer_button"),
                         contentAlignment = Alignment.Center,
                     ) {

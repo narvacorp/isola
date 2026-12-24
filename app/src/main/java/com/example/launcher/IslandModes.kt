@@ -1,9 +1,11 @@
 package com.example.launcher
 
+import com.example.R
+
 import com.example.launcher.LiveNotification.Kind
 
 /** Quanto spazio dare nella Island ai messaggi e agli avvisi di un'app. Chiamate, timer e consegne passano sempre. */
-enum class IslandMode(val label: String) { NORMAL("Normale"), COMPACT("Solo pillola"), OFF("Mai") }
+enum class IslandMode(@androidx.annotation.StringRes val labelRes: Int) { NORMAL(R.string.normal), COMPACT(R.string.pill_only), OFF(R.string.never) }
 
 internal fun encodeModes(modes: Map<String, IslandMode>): String =
     modes.filterValues { it != IslandMode.NORMAL }.entries.joinToString("|") { "${it.key}:${it.value.name}" }

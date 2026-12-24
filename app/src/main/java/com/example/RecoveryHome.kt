@@ -30,19 +30,19 @@ internal fun recoveryHome(activity: Activity, onRetry: () -> Unit, onRetryWithou
         setBackgroundColor(Color.rgb(10, 14, 28))
         setPadding(dp(20), dp(56), dp(20), dp(32))
         addView(TextView(activity).apply {
-            text = "Isola si è fermata più volte. Il telefono funziona: qui sotto trovi tutte le tue app."
+            setText(R.string.isola_stopped_several_times_your_phone_is)
             textSize = 18f
             setTextColor(Color.WHITE)
             setPadding(0, 0, 0, dp(12))
         })
-        fun action(label: String, run: () -> Unit) = addView(Button(activity).apply {
-            text = label
+        fun action(@androidx.annotation.StringRes label: Int, run: () -> Unit) = addView(Button(activity).apply {
+            setText(label)
             isAllCaps = false
             setOnClickListener { run() }
         })
-        action("Riprova", onRetry)
-        action("Riprova senza widget", onRetryWithoutWidgets)
-        action("Scegli un altro launcher") { open(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        action(R.string.retry, onRetry)
+        action(R.string.retry_without_widgets, onRetryWithoutWidgets)
+        action(R.string.choose_another_launcher) { open(Intent(Settings.ACTION_HOME_SETTINGS)) }
         addView(ListView(activity).apply {
             adapter = object : ArrayAdapter<String>(activity, android.R.layout.simple_list_item_1, apps.map { it.first }) {
                 override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =

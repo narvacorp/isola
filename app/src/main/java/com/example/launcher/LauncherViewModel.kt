@@ -1,5 +1,7 @@
 package com.example.launcher
 
+import com.example.R
+
 import com.example.launcher.live.skyFor
 import com.example.launcher.live.careDue
 import com.example.launcher.live.alarmSoon
@@ -104,6 +106,7 @@ data class LauncherUiState(
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val appsRepo = InstalledAppsRepository(application)
     private val usage = AppUsage(application)
+    private val applicationContext = application
     private val shortcuts = AppShortcuts(application)
     private val prefsRepo = LauncherPreferencesRepository(application, ::showFeedback)
     private val hardware = DeviceHardwareController(application)
@@ -423,9 +426,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         flash(IslandActivity(
             id = BATTERY_ID,
             type = IslandType.BATTERY,
-            title = if (battery.isCharging) "In carica" else "Batteria",
+            title = if (battery.isCharging) applicationContext.getString(R.string.battery_charging) else applicationContext.getString(R.string.battery_on_battery),
             subtitle = listOf(hardware.networkLabel.value).filter { it.isNotBlank() }.joinToString(),
-            badgeText = battery.label,
+            badgeText = battery.label(getApplication<Application>()),
             accent = if (battery.isCharging) EmeraldMint else if (battery.isLow) SolarAmber else AuroraCyan,
             batteryPercent = battery.percent,
             isCharging = battery.isCharging,
@@ -474,20 +477,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         careStore.edit().putLong("last", now).putBoolean("water", water).apply()
         flash(IslandActivity(
             id = BATTERY_ID, type = IslandType.HINT, accent = AuroraCyan,
-            title = if (water) "Un bicchiere d'acqua?" else "Spalle giù, schiena dritta",
-            subtitle = "Promemoria ogni due ore, si spegne dalle impostazioni",
-            badgeText = if (water) "Acqua" else "Postura",
+            title = if (water) applicationContext.getString(R.string.time_for_a_glass_of_water) else applicationContext.getString(R.string.relax_your_shoulders_and_sit_up_straight),
+            subtitle = applicationContext.getString(R.string.reminder_every_two_hours_turn_it_off),
+            isWaterReminder = water,
+            badgeText = if (water) applicationContext.getString(R.string.water) else applicationContext.getString(R.string.posture),
         ))
     }
 
     fun toggleQuiet() {
         if (LiveNotifications.setQuiet(!LiveNotifications.quiet.value)) return
-        showFeedback("Serve l'accesso alle notifiche")
+        showFeedback(applicationContext.getString(R.string.notification_access_required))
         openNotificationAccessSettings()
     }
 
     fun startFocus(minutes: Int) {
-        showFeedback(if (FocusSession.start(getApplication(), minutes)) "Focus per $minutes minuti" else "Serve l'accesso alle notifiche")
+        showFeedback(if (FocusSession.start(getApplication(), minutes)) applicationContext.resources.getQuantityString(R.plurals.focus_for_minutes, minutes, minutes) else applicationContext.getString(R.string.notification_access_required))
     }
 
     fun stopFocus() = FocusSession.stop(getApplication())
@@ -533,11 +537,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleMusicPlayPause() {
         _dismissed.update { it - MUSIC_ID }
-        if (!media.playPause()) showFeedback("Nessun lettore attivo")
+        if (!media.playPause()) showFeedback(applicationContext.getString(R.string.no_active_media_player))
     }
 
     fun skipTrack(delta: Int) {
-        if (!(if (delta > 0) media.next() else media.previous())) showFeedback("Comando non disponibile in questa app")
+        if (!(if (delta > 0) media.next() else media.previous())) showFeedback(applicationContext.getString(R.string.action_unavailable_in_this_app))
     }
 
     fun seekMusic(positionMs: Long) {
@@ -546,22 +550,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openPlayer() {
         val pkg = media.nowPlaying.value?.packageName
-        if (!media.openApp() && (pkg == null || !appsRepo.launchByPackage(pkg))) showFeedback("Nessun lettore attivo")
+        if (!media.openApp() && (pkg == null || !appsRepo.launchByPackage(pkg))) showFeedback(applicationContext.getString(R.string.no_active_media_player))
         _isIslandExpanded.value = false
     }
 
     fun replyToMessage(recipient: ReplyRecipient, text: String) {
         val item = LiveNotifications.items.value.firstOrNull { it.key == recipient.key && it.replyRecipient == recipient }
         if (item == null) {
-            showFeedback("Risposta non inviata: destinatario cambiato o non disponibile")
+            showFeedback(applicationContext.getString(R.string.reply_not_sent_recipient_changed_or_is))
             return
         }
         if (LiveNotifications.reply(getApplication(), recipient, text)) {
-            showFeedback("Risposta passata a ${item.appLabel}")
+            showFeedback(applicationContext.getString(R.string.reply_handed_to, item.appLabel))
             _isIslandExpanded.value = false
             _fresh.update { it - item.key }
         } else {
-            showFeedback("Risposta non inviata: destinatario cambiato o non disponibile")
+            showFeedback(applicationContext.getString(R.string.reply_not_sent_recipient_changed_or_is))
         }
     }
 
@@ -577,7 +581,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun runLiveAction(action: LiveAction) {
-        if (!LiveNotifications.send(getApplication(), action.target)) showFeedback("Comando non più disponibile")
+        if (!LiveNotifications.send(getApplication(), action.target)) showFeedback(applicationContext.getString(R.string.action_no_longer_available))
     }
 
     fun openIslandActivity(activity: IslandActivity) {
@@ -589,7 +593,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val opened = if (notification != null) {
             notification.user?.let { appsRepo.launchByPackage(pkg, it) } == true
         } else appsRepo.launchByPackage(pkg)
-        if (!opened) showFeedback("Impossibile aprire ${activity.badgeText}")
+        if (!opened) showFeedback(applicationContext.getString(R.string.couldn_t_open, activity.badgeText))
     }
 
     /** Timer vero, affidato all'app Orologio: suona anche se la home viene chiusa. */
@@ -599,15 +603,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
         )
-        showFeedback(if (started) "Timer di ${seconds / 60} min inviato all'Orologio" else "App Orologio non disponibile")
+        showFeedback(if (started) applicationContext.getString(R.string.min_timer_sent_to_clock, seconds / 60) else applicationContext.getString(R.string.clock_app_unavailable))
     }
 
     fun openTimers() {
-        if (!startSystem(Intent(AlarmClock.ACTION_SHOW_TIMERS))) showFeedback("App Orologio non disponibile")
+        if (!startSystem(Intent(AlarmClock.ACTION_SHOW_TIMERS))) showFeedback(applicationContext.getString(R.string.clock_app_unavailable))
     }
 
     fun openSystemScreen(action: String) {
-        if (!startSystem(Intent(action))) showFeedback("Schermata non disponibile su questo telefono")
+        if (!startSystem(Intent(action))) showFeedback(applicationContext.getString(R.string.screen_unavailable_on_this_phone))
     }
 
     /** Apre la tendina di sistema: gesto standard dei launcher, senza API pubblica. */
@@ -616,7 +620,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         runCatching {
             val service = getApplication<Application>().getSystemService("statusbar")
             Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(service)
-        }.onFailure { showFeedback("Scorri dal bordo superiore per le notifiche") }
+        }.onFailure { showFeedback(applicationContext.getString(R.string.swipe_down_from_the_top_for_notifications)) }
     }
 
     private fun startSystem(intent: Intent): Boolean = runCatching {
@@ -689,8 +693,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             delay(350L)
             _citySearch.value = CitySearchState(loading = true)
             _citySearch.value = weatherRepo.searchCity(query).fold(
-                { CitySearchState(results = it, message = "Nessuna località trovata".takeIf { _ -> it.isEmpty() }) },
-                { CitySearchState(message = "Ricerca non riuscita: controlla la connessione") },
+                { CitySearchState(results = it, message = applicationContext.getString(R.string.no_locations_found).takeIf { _ -> it.isEmpty() }) },
+                { CitySearchState(message = applicationContext.getString(R.string.search_failed_check_your_connection)) },
             )
         }
     }
@@ -703,7 +707,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // ---- App ----
 
     fun launchApp(app: AppEntry, bounds: Rect? = null) {
-        if (!appsRepo.launchApp(app, bounds)) showFeedback("Impossibile aprire ${app.label}")
+        if (!appsRepo.launchApp(app, bounds)) showFeedback(applicationContext.getString(R.string.couldn_t_open, app.label))
     }
 
     fun openAppMenu(app: AppEntry) {
@@ -728,17 +732,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun launchShortcut(shortcut: AppShortcut) {
         closeAppMenu()
-        if (!shortcuts.start(shortcut, null)) showFeedback("Scorciatoia non disponibile")
+        if (!shortcuts.start(shortcut, null)) showFeedback(applicationContext.getString(R.string.shortcut_unavailable))
     }
 
     fun openAppInfo(app: AppEntry) {
         closeAppMenu()
-        if (!appsRepo.openAppInfo(app)) showFeedback("Informazioni non disponibili")
+        if (!appsRepo.openAppInfo(app)) showFeedback(applicationContext.getString(R.string.app_info_unavailable))
     }
 
     fun uninstall(app: AppEntry) {
         closeAppMenu()
-        if (!appsRepo.requestUninstall(app)) showFeedback("${app.label} non si può disinstallare")
+        if (!appsRepo.requestUninstall(app)) showFeedback(applicationContext.getString(R.string.can_t_be_uninstalled, app.label))
     }
 
     fun toggleHomeApp(app: AppEntry) {
@@ -752,7 +756,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (adding) grid.add(key, capacity) else grid.takeOut(key, toHome = false).let { it.copy(home = it.home - key) }
             }) return@launch
             refillHome()
-            showFeedback(if (adding) "${app.label} aggiunta alla home" else "${app.label} tolta dalla home")
+            showFeedback(if (adding) applicationContext.getString(R.string.added_to_home, app.label) else applicationContext.getString(R.string.removed_from_home, app.label))
         }
     }
 
@@ -764,7 +768,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun mergeHomeApps(from: String, onto: String) {
         val categories = uiState.value.apps.filter { it.uniqueKey == from || it.uniqueKey == onto }.map { it.category }.distinct()
-        val title = categories.singleOrNull()?.takeIf { it != AppCategory.OTHER }?.label ?: "Cartella"
+        val title = categories.singleOrNull()?.takeIf { it != AppCategory.OTHER }?.let { applicationContext.getString(it.labelRes) } ?: applicationContext.getString(R.string.folder)
         viewModelScope.launch { if (prefsRepo.editHome { it.merge(from, onto, title) }) refillHome() }
     }
 
@@ -785,7 +789,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         closeAppMenu()
         val key = app.uniqueKey
         val current = _prefs.value.dockPackages.orEmpty()
-        if (key !in current && current.size >= DOCK_SLOTS) return showFeedback("Dock pieno: togli prima un'app")
+        if (key !in current && current.size >= DOCK_SLOTS) return showFeedback(applicationContext.getString(R.string.dock_full_remove_an_app_first))
         editDock { if (key in it) it - key else it + key }
     }
 
@@ -824,7 +828,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             if (appsRepo.launchByPackage("com.google.android.googlequicksearchbox")) return
-            openWebUrl("https://www.google.com", "Google")
+            openWebUrl("https://www.google.com", applicationContext.getString(R.string.google))
             return
         }
         try {
@@ -835,7 +839,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             ctx.startActivity(intent)
         } catch (_: Exception) {
             val encoded = android.net.Uri.encode(trimmed)
-            openWebUrl("https://www.google.com/search?q=$encoded", "Ricerca Google")
+            openWebUrl("https://www.google.com/search?q=$encoded", applicationContext.getString(R.string.google_search))
         }
     }
 
@@ -852,7 +856,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             ctx.startActivity(intent)
         } catch (_: Exception) {
             if (!appsRepo.launchByPackage("com.google.android.googlequicksearchbox")) {
-                showFeedback("Ricerca vocale non disponibile")
+                showFeedback(applicationContext.getString(R.string.voice_search_unavailable))
             }
         }
     }
@@ -866,13 +870,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             ctx.startActivity(intent)
         } catch (_: Exception) {
-            openWebUrl("https://lens.google.com", "Google Lens")
+            openWebUrl("https://lens.google.com", applicationContext.getString(R.string.google_lens))
         }
     }
 
     fun openGoogleDiscover() {
         if (appsRepo.launchByPackage("com.google.android.googlequicksearchbox")) return
-        openWebUrl("https://www.google.com", "Google Discover")
+        openWebUrl("https://www.google.com", applicationContext.getString(R.string.google_discover))
     }
 
     fun openGoogleService(packageName: String?, fallbackUrl: String, label: String) {
@@ -898,7 +902,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         } else {
             "https://news.google.com/search?q=${android.net.Uri.encode(trimmed)}&hl=it&gl=IT"
         }
-        openWebUrl(url, "Google News")
+        openWebUrl(url, applicationContext.getString(R.string.google_news))
     }
 
     private fun openWebUrl(url: String, label: String) {
@@ -909,20 +913,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             ctx.startActivity(intent)
         } catch (_: Exception) {
-            showFeedback("Impossibile aprire $label")
+            showFeedback(applicationContext.getString(R.string.couldn_t_open, label))
         }
     }
 
     // ---- Dispositivo ----
 
     fun toggleTorch() {
-        if (!hardware.toggleTorch()) showFeedback("Torcia non disponibile in questo momento")
+        if (!hardware.toggleTorch()) showFeedback(applicationContext.getString(R.string.flashlight_currently_unavailable))
     }
 
     fun setVolume(fraction: Float) = hardware.setVolume(fraction)
 
     fun openNotificationAccessSettings() {
-        if (!IsolaNotificationListener.openAccessSettings(getApplication())) showFeedback("Impostazione non disponibile")
+        if (!IsolaNotificationListener.openAccessSettings(getApplication())) showFeedback(applicationContext.getString(R.string.setting_unavailable))
     }
 
     fun homeRoleRequest() = hardware.homeRoleRequest()
@@ -984,7 +988,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setWallpaperPhoto(source: android.net.Uri) {
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) { wallpapers.import(source) }
-            if (saved == null) return@launch showFeedback("Questa foto non si lascia leggere")
+            if (saved == null) return@launch showFeedback(applicationContext.getString(R.string.couldn_t_read_this_photo))
             if (!prefsRepo.setWallpaper(WallpaperPreset.CUSTOM, saved)) return@launch
             withContext(Dispatchers.IO) { wallpapers.keepOnly(saved) }
         }
@@ -1039,7 +1043,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         closeAppMenu()
         val opened = startSystem(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, app.packageName))
-        if (!opened) showFeedback("Impostazioni non disponibili")
+        if (!opened) showFeedback(applicationContext.getString(R.string.settings_unavailable))
     }
 
     fun setIslandMask(enabled: Boolean) {
@@ -1059,14 +1063,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun deletePage(id: String) {
         viewModelScope.launch {
             if (!prefsRepo.editPages { pages -> pages.filterNot { it.id == id } }) return@launch
-            showFeedback("Pagina eliminata")
+            showFeedback(applicationContext.getString(R.string.page_deleted))
         }
     }
 
     suspend fun layoutHistory(): List<LayoutSnapshot> = prefsRepo.layoutHistory()
 
     fun restoreLayout(snapshot: LayoutSnapshot) {
-        viewModelScope.launch { if (prefsRepo.restoreLayout(snapshot)) showFeedback("Disposizione ripristinata") }
+        viewModelScope.launch { if (prefsRepo.restoreLayout(snapshot)) showFeedback(applicationContext.getString(R.string.layout_restored)) }
     }
 
     fun editQuickLinks(page: String, change: (List<QuickLink>?) -> List<QuickLink>?) {
@@ -1089,7 +1093,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setAppCategory(app: AppEntry, category: AppCategory) {
         closeAppMenu()
         viewModelScope.launch {
-            if (prefsRepo.setCategory(app.packageName, category)) showFeedback("${app.label} ora è in ${category.label}")
+            if (prefsRepo.setCategory(app.packageName, category)) showFeedback(applicationContext.getString(R.string.moved_to, app.label, applicationContext.getString(category.labelRes)))
         }
     }
 
@@ -1106,7 +1110,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         .use { it.write(text.encodeToByteArray()) }
                 }.isSuccess
             }
-            showFeedback(if (saved) "Configurazione salvata" else "Copia non riuscita")
+            showFeedback(if (saved) applicationContext.getString(R.string.configuration_saved) else applicationContext.getString(R.string.backup_failed))
         }
     }
 
@@ -1123,7 +1127,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }.getOrNull()
                 text != null && prefsRepo.importConfig(text)
             }
-            showFeedback(if (done) "Configurazione ripristinata" else "Il file non è una copia valida di Isola")
+            showFeedback(if (done) applicationContext.getString(R.string.configuration_restored) else applicationContext.getString(R.string.this_file_isn_t_a_valid_isola))
         }
     }
 
@@ -1177,7 +1181,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             )
             if (!editWidgets(target) { it + newItem }) return@launch
             _widgetPickerTarget.value = null
-            showFeedback("Widget aggiunto")
+            showFeedback(applicationContext.getString(R.string.widget_added))
         }
     }
 
@@ -1205,7 +1209,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setIslandTune(tune: IslandTune) {
-        viewModelScope.launch { if (prefsRepo.setIslandTune(tune)) showFeedback("Posizione della Island salvata") }
+        viewModelScope.launch { if (prefsRepo.setIslandTune(tune)) showFeedback(applicationContext.getString(R.string.island_position_saved)) }
     }
 
     // ---- Prima configurazione ----
@@ -1269,7 +1273,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun openOwnAppInfo() {
         val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             android.net.Uri.fromParts("package", getApplication<Application>().packageName, null))
-        if (!startSystem(intent)) showFeedback("Schermata non disponibile su questo telefono")
+        if (!startSystem(intent)) showFeedback(applicationContext.getString(R.string.screen_unavailable_on_this_phone))
     }
 
     fun addReminder(text: String) {
@@ -1284,7 +1288,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun addNote(text: String) {
         viewModelScope.launch {
             val item = ReminderItem(id = "rem_${UUID.randomUUID().toString().take(6)}", text = text, isDone = false)
-            if (prefsRepo.editReminders { listOf(item) + it }) showFeedback("Appunto salvato")
+            if (prefsRepo.editReminders { listOf(item) + it }) showFeedback(applicationContext.getString(R.string.note_saved))
         }
     }
 
