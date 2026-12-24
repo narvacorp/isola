@@ -897,10 +897,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openNewsSearch(query: String) {
         val trimmed = query.trim()
+        val edition = com.example.launcher.live.NewsEdition.of(applicationContext)
         val url = if (trimmed.isEmpty()) {
-            "https://news.google.com/?hl=it&gl=IT"
+            edition.homeUrl
         } else {
-            "https://news.google.com/search?q=${android.net.Uri.encode(trimmed)}&hl=it&gl=IT"
+            "https://news.google.com/search?q=${android.net.Uri.encode(trimmed)}&${edition.query}"
         }
         openWebUrl(url, applicationContext.getString(R.string.google_news))
     }

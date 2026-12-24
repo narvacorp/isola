@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.launcher.live.NewsEdition
 import com.example.launcher.live.NewsItem
 import com.example.launcher.live.NewsState
 import com.example.launcher.live.NewsTopic
@@ -60,6 +61,7 @@ fun NewsFeed(
     val glass = IsolaTheme.glass
     val context = LocalContext.current
     val shape = RoundedCornerShape(26.dp)
+    val nation = remember(textContext) { NewsEdition.of(textContext).countryName(textContext.resources.configuration.locales[0]) }
     LaunchedEffect(Unit) { onSelectTopic(news.topic) }
     Column(modifier.fillMaxWidth().clip(shape).background(glass.fillStrong).border(1.dp, glass.border, shape).padding(vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +90,7 @@ fun NewsFeed(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        textContext.getString(topic.labelRes), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        if (topic == NewsTopic.NATION) nation else textContext.getString(topic.labelRes), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                         color = if (active) Color(0xFF0B1020) else Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.clip(CircleShape).background(if (active) glass.accentCyan else Color.Transparent)
                             .padding(horizontal = 12.dp, vertical = 7.dp),

@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import com.example.localizedContext
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.key
 import com.example.launcher.tileOf
 import com.example.launcher.tileRuns
@@ -282,19 +284,21 @@ fun HomeMainPage(
                 if (state.isEditMode) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        EditActionPill(textContext.getString(R.string.edit_mode_add_widget), Icons.Rounded.Widgets, onOpenWidgetPicker)
-                        EditActionPill(textContext.getString(R.string.edit_mode_settings), Icons.Rounded.Tune, onOpenSettings)
-                        EditActionPill(textContext.getString(R.string.island), Icons.Rounded.Bolt) { onExitEditMode(); onIslandTools() }
-                        Spacer(Modifier.weight(1f))
+                        // Con i nomi lunghi di alcune lingue i comandi scorrono: Fine resta sempre intero.
+                        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                            EditActionPill(textContext.getString(R.string.edit_mode_add_widget), Icons.Rounded.Widgets, onOpenWidgetPicker)
+                            EditActionPill(textContext.getString(R.string.edit_mode_settings), Icons.Rounded.Tune, onOpenSettings)
+                            EditActionPill(textContext.getString(R.string.island), Icons.Rounded.Bolt) { onExitEditMode(); onIslandTools() }
+                        }
                         Surface(onClick = onExitEditMode, color = glass.accentCyan, shape = RoundedCornerShape(18.dp),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("home_edit_done_button")) {
                             Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                Text(textContext.getString(R.string.edit_mode_done), color = Color(0xFF041C2B), fontWeight = FontWeight.Bold)
+                                Text(textContext.getString(R.string.edit_mode_done), color = Color(0xFF041C2B), fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     }
                 }
-                if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                if (state.isEditMode) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Text(textContext.getString(R.string.edit_mode_wallpaper), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
                     for ((preset, image) in WALLPAPERS) {
                         val active = state.prefs.wallpaperPreset == preset
@@ -307,7 +311,7 @@ fun HomeMainPage(
                     }
                     val photo = state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM
                     Surface(onClick = onPickPhoto, shape = RoundedCornerShape(18.dp), color = if (photo) glass.accentCyan else glass.fillStrong,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wallpaper_photo")) {
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("wallpaper_photo")) {
                         val ink = if (photo) Color(0xFF041C2B) else Color.White
                         Row(Modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PhotoLibrary, null, tint = ink, modifier = Modifier.size(18.dp))
@@ -316,13 +320,13 @@ fun HomeMainPage(
                         }
                     }
                 }
-                if (state.isEditMode) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                if (state.isEditMode) FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     Text(textContext.getString(R.string.icons), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 2.dp))
                     for ((percent, name) in ICON_SHAPES) {
                         val active = kotlin.math.abs(state.prefs.iconCornerPercent - percent) <= 5
                         Surface(onClick = { onSetIconCorner(percent) }, shape = RoundedCornerShape(18.dp),
                             color = if (active) glass.accentCyan else glass.fillStrong,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("icon_shape_$percent")) {
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("icon_shape_$percent")) {
                             val ink = if (active) Color(0xFF041C2B) else Color.White
                             Row(Modifier.padding(horizontal = 8.dp), Arrangement.Center, Alignment.CenterVertically) {
                                 Box(Modifier.size(15.dp).background(ink, RoundedCornerShape(percent)))

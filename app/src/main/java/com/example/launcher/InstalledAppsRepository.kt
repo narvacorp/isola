@@ -1,5 +1,7 @@
 package com.example.launcher
 
+import android.content.ComponentCallbacks
+import android.content.res.Configuration
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -88,6 +90,7 @@ class InstalledAppsRepository(context: Context) {
             } else {
                 context.registerReceiver(current.receiver, filter)
             }
+            context.registerComponentCallbacks(current.language)
             busy.value = true
             current.job = CoroutineScope(Dispatchers.IO).launch {
                 refresh(current, null)
@@ -114,6 +117,7 @@ class InstalledAppsRepository(context: Context) {
         session = null
         current.job?.cancel()
         current.events.close()
+        context.unregisterComponentCallbacks(current.language)
         try {
             launcher.unregisterCallback(current)
         } catch (e: RuntimeException) {
@@ -130,7 +134,18 @@ class InstalledAppsRepository(context: Context) {
     // packages == null indica un evento del profilo intero.
     private data class Change(val user: UserHandle, val packages: Set<String>?, val remove: Boolean)
 
-    private class Session : LauncherApps.Callback() {
+    private inner class Session : LauncherApps.Callback() {
+        /** I nomi delle app dipendono dalla lingua: al cambio si rileggono. */
+        val language = object : ComponentCallbacks {
+            private var current = context.resources.configuration.locales
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                if (newConfig.locales == current) return
+                current = newConfig.locales
+                launcher.profiles.forEach { events.trySend(Change(it, null, false)) }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = Unit
+        }
         var job: Job? = null
         val events = Channel<Change>(Channel.UNLIMITED)
         private fun send(user: UserHandle, packages: Array<out String>, remove: Boolean = false) {

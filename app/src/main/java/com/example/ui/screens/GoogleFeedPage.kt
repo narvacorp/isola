@@ -115,7 +115,8 @@ fun GoogleFeedPage(
         state.apps.filter { AppCatalog.isGoogle(it.packageName) }.byUsage(state.usageRanking).take(24)
     }
 
-    val shortcuts = remember {
+    val edition = com.example.launcher.live.NewsEdition.of(localizedContext())
+    val shortcuts = remember(edition) {
         listOf(
             ShortcutPreset(
                 id = "Notizie",
@@ -124,7 +125,7 @@ fun GoogleFeedPage(
                 icon = Icons.Rounded.Newspaper,
                 accent = GoogleBlue,
                 packageName = "com.google.android.apps.magazines",
-                fallbackUrl = "https://news.google.com/?hl=it&gl=IT",
+                fallbackUrl = edition.homeUrl,
             ),
             ShortcutPreset(
                 id = "Meteo",

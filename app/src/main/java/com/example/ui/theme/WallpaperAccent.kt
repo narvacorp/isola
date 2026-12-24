@@ -34,7 +34,7 @@ internal fun vividAccent(pixels: IntArray): Color? {
 }
 
 fun Bitmap.vividAccent(): Color? {
-    val software = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) ?: return null else this
+    val software = if (android.os.Build.VERSION.SDK_INT >= 26 && config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) ?: return null else this
     val small = Bitmap.createScaledBitmap(software, 48, 48, true)
     val pixels = IntArray(48 * 48)
     small.getPixels(pixels, 0, 48, 0, 0, 48, 48)

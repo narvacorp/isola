@@ -411,7 +411,7 @@ class IsolaNotificationListener : NotificationListenerService() {
         fun action(key: String): PendingIntent? =
             if (kind == Kind.CALL_INCOMING || kind == Kind.CALL_ONGOING) extras.getParcelable(key) else null
         val shortcutId = if (Build.VERSION.SDK_INT >= 26) n.shortcutId else null
-        val conversationId = shortcutId ?: if (Build.VERSION.SDK_INT >= 30) {
+        val conversationId = shortcutId ?: if (Build.VERSION.SDK_INT >= 31) {
             val rank = Ranking()
             if (ranking.getRanking(sbn.key, rank)) rank.conversationShortcutInfo?.id else null
         } else null

@@ -154,8 +154,8 @@
     <string name="done_4">Done (%1$d)</string>
     <string name="done_it_enabled">Done, it\'s enabled.</string>
     <string name="double_tap_an_empty_spot">Double tap an empty spot</string>
-    <string name="dynamic_island">Dynamic Island: %1$s</string>
-    <string name="dynamic_island_2">Dynamic Island</string>
+    <string name="dynamic_island">Island: %1$s</string>
+    <string name="dynamic_island_2">Island</string>
     <string name="edge">Edge</string>
     <string name="edit">Edit %1$s</string>
     <string name="edit_2">Edit</string>
@@ -258,7 +258,7 @@
     <string name="island_answer">Answer</string>
     <string name="island_decline">Decline</string>
     <string name="island_end_call">End</string>
-    <string name="island_idle_desc">Dynamic Island idle</string>
+    <string name="island_idle_desc">Island idle</string>
     <string name="island_lab_title">Simulate Live notifications</string>
     <string name="island_mark_read">Read</string>
     <string name="island_open">Open</string>
@@ -276,7 +276,7 @@
     <string name="isola_stopped_several_times_your_phone_is">Isola stopped several times. Your phone is working and all your apps are below.</string>
     <string name="it_should_sit_around_the_camera_or">It should sit around the camera, or in the center if there\'s no cutout. Use the four sliders to adjust it.</string>
     <string name="italian_news">Italian news</string>
-    <string name="italian_outlets_tech_news_and_search">Italian outlets, tech news and search</string>
+    <string name="italian_outlets_tech_news_and_search">News, technology and search</string>
     <string name="italy">Italy</string>
     <string name="jot_something_down">Jot something down…</string>
     <string name="jump_to">Jump to %1$s</string>
@@ -366,7 +366,7 @@
     <string name="nothing_playing">Nothing playing</string>
     <string name="notification_access">Notification access</string>
     <string name="notification_access_required">Notification access required</string>
-    <string name="notification_listener_label">Isola — Dynamic Island</string>
+    <string name="notification_listener_label">Isola</string>
     <plurals name="notifications">
         <item quantity="one">%1$d notification</item>
         <item quantity="other">%1$d notifications</item>
@@ -404,7 +404,7 @@
     <string name="pause">Pause</string>
     <string name="percentage">%1$d%%</string>
     <string name="permission_notif_action">Enable</string>
-    <string name="permission_notif_desc">Allow notification access to show real alerts and messages directly in the Dynamic Island.</string>
+    <string name="permission_notif_desc">Allow notification access to show real alerts and messages directly in the Island.</string>
     <string name="permission_notif_granted">Notification access enabled</string>
     <string name="permission_notif_title">Live notifications in the Island</string>
     <string name="perplexity">Perplexity</string>
@@ -522,7 +522,7 @@
     <string name="square">Square</string>
     <string name="star">Star</string>
     <string name="start">Start</string>
-    <string name="start_a_countdown_in_the_dynamic_island">Start a countdown in the Dynamic Island</string>
+    <string name="start_a_countdown_in_the_dynamic_island">Start a countdown in the Island</string>
     <string name="start_a_min_timer">Start a %1$d min timer</string>
     <string name="still_off">Still off</string>
     <string name="stop">Stop</string>
@@ -622,4 +622,5 @@
     <string name="in_foreground">In foreground</string>
     <string name="duration_minutes_seconds">%1$d:%2$02d</string>
     <string name="duration_hours_minutes_seconds">%1$d:%2$02d:%3$02d</string>
+    <string name="content_language">en</string>
 </resources>

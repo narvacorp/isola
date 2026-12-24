@@ -28,6 +28,32 @@ enum class NewsTopic(@androidx.annotation.StringRes val labelRes: Int, internal 
     ENTERTAINMENT(R.string.entertainment, "/headlines/section/topic/ENTERTAINMENT"),
 }
 
+/** Edizione di Google News per la lingua dell'app. Dove Google non ne ha una si usa quella inglese. */
+data class NewsEdition(val hl: String, val gl: String, val ceid: String) {
+    val query get() = "hl=$hl&gl=$gl&ceid=$ceid"
+    val homeUrl get() = "https://news.google.com/?$query"
+    fun countryName(locale: Locale): String = Locale.Builder().setRegion(gl).build().getDisplayCountry(locale)
+
+    companion object {
+        private val English = NewsEdition("en-US", "US", "US:en")
+        private val ByLanguage = listOf(
+            NewsEdition("it", "IT", "IT:it"), NewsEdition("es", "ES", "ES:es"), NewsEdition("fr", "FR", "FR:fr"),
+            NewsEdition("de", "DE", "DE:de"), NewsEdition("nl", "NL", "NL:nl"), NewsEdition("pl", "PL", "PL:pl"),
+            NewsEdition("cs", "CZ", "CZ:cs"), NewsEdition("sk", "SK", "SK:sk"), NewsEdition("sl", "SI", "SI:sl"),
+            NewsEdition("hu", "HU", "HU:hu"), NewsEdition("ro", "RO", "RO:ro"), NewsEdition("bg", "BG", "BG:bg"),
+            NewsEdition("el", "GR", "GR:el"), NewsEdition("sv", "SE", "SE:sv"), NewsEdition("lv", "LV", "LV:lv"),
+            NewsEdition("lt", "LT", "LT:lt"), NewsEdition("uk", "UA", "UA:uk"),
+        ).associateBy { it.hl } + mapOf(
+            "pt" to NewsEdition("pt-PT", "PT", "PT:pt-150"),
+            "nb" to NewsEdition("no", "NO", "NO:no"),
+        )
+
+        fun of(language: String): NewsEdition = ByLanguage[language] ?: English
+        /** La lingua dei testi mostrati, non quella del telefono: se manca la traduzione le due possono differire. */
+        fun of(context: Context): NewsEdition = of(context.getString(R.string.content_language))
+    }
+}
+
 data class NewsItem(val title: String, val source: String, val link: String, val publishedAt: Long?)
 
 data class NewsState(
@@ -39,8 +65,9 @@ data class NewsState(
 )
 
 /** Feed pubblico di Google News, per uso personale come da sua licenza. Nessun account e nessun dato inviato. */
-class NewsRepository(context: Context) {
+class NewsRepository(private val context: Context) {
     private val folder = File(context.applicationContext.cacheDir, "news")
+    private val edition get() = NewsEdition.of(context)
 
     suspend fun cached(topic: NewsTopic): List<NewsItem> = withContext(Dispatchers.IO) {
         runCatching { file(topic).inputStream().use(::parseNews) }.getOrDefault(emptyList())
@@ -53,7 +80,7 @@ class NewsRepository(context: Context) {
 
     suspend fun fetch(topic: NewsTopic): Result<List<NewsItem>> = withContext(Dispatchers.IO) {
         try {
-            val bytes = get("https://news.google.com/rss${topic.path}?hl=it&gl=IT&ceid=IT:it")
+            val bytes = get("https://news.google.com/rss${topic.path}?${edition.query}")
             val items = parseNews(bytes.inputStream())
             if (items.isEmpty()) throw IOException("Nessuna notizia ricevuta")
             folder.mkdirs()
@@ -66,7 +93,7 @@ class NewsRepository(context: Context) {
         }
     }
 
-    private fun file(topic: NewsTopic) = File(folder, "${topic.ordinal}.xml")
+    private fun file(topic: NewsTopic) = File(folder, "${edition.gl}-${topic.ordinal}.xml")
 
     private fun get(address: String): ByteArray {
         var url = URL(address)

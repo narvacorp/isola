@@ -1,111 +1,109 @@
-<p align="center"><img src="docs/img/banner.jpg" alt="Isola, la Home Android con una pillola che prende vita"></p>
+<p align="center"><img src="docs/img/banner.jpg" alt="Isola, the Android Home with a pill that comes alive"></p>
 
 <p align="center">
-  <b>Una Home per Android bella da guardare e semplice da usare.</b><br>
-  Android 7 o successivo · Nessuna pubblicità · Nessun account · I tuoi dati restano sul telefono
+  <b>An Android Home that is nice to look at and easy to use.</b><br>
+  Android 10 or later · No ads · No account · Your data stays on your phone
 </p>
 
-<p align="center"><img src="docs/img/pillola.gif" width="560" alt="Arriva un messaggio: la pillola apre gli occhi, mostra due cuori e si apre con un tocco"></p>
+<p align="center"><img src="docs/img/pillola.gif" width="560" alt="A message arrives: the pill opens its eyes, shows two hearts and opens with a tap"></p>
 
-Arriva un messaggio e lo spazio attorno alla fotocamera si sveglia: due occhi, un cuore se te lo meriti, e con un tocco leggi tutto.
+A message arrives and the space around the camera wakes up: two eyes, a heart if you deserve it, and with one tap you read it all.
 
-<sub>*In English: Isola is an Android launcher with a living island around the camera cutout. No ads, no account, nothing leaves the phone except weather and news requests. The interface is in Italian only, for now.*</sub>
+<sub>[Leggi in italiano](README.it.md)</sub>
 
-## Cosa fa
+## What it does
 
-- **La pillola** mostra messaggi, chiamate, musica e timer mentre sei sulla Home. Un tocco la apre. Ha due occhi che reagiscono a quello che arriva. Si adatta a fori, notch e schermi interi, e puoi spostarla e ridimensionarla.
-- **La Home si riempie da sola** con le app che usi di più. Se preferisci, scegli tu: icone, cartelle, barra in basso e pagine.
-- **Widget** di Isola e delle altre app nella stessa pagina, nell'ordine che vuoi.
-- **La ricerca** trova app, apre le impostazioni ("wifi"), avvia timer ("timer 10") e fa i conti.
-- **Comandi rapidi**: torcia, silenzio, timer, appunti, concentrazione, respiro.
-- **Leggera**: quando la Home è ferma non disegna e non calcola nulla.
+- **The pill** shows messages, calls, music and timers while you are on the Home screen. One tap opens it. Its two eyes react to what comes in. It adapts to punch holes, notches and full screens, and you can move and resize it.
+- **The Home fills itself** with the apps you use most. If you prefer, you choose: icons, folders, dock and pages.
+- **Widgets** from Isola and from other apps on the same page, in the order you want.
+- **Search** finds apps, opens settings ("wifi"), starts timers ("timer 10") and does sums.
+- **Quick controls**: flashlight, silent, timer, notes, focus, breathing.
+- **Light**: when the Home is still, it draws nothing and computes nothing.
 
-## Uno sguardo
+## A look
 
 <p align="center">
-  <img src="docs/img/home.jpg" width="200" alt="La Home con meteo, orologio e app">
-  <img src="docs/img/messaggio.jpg" width="200" alt="Un messaggio aperto nella pillola">
-  <img src="docs/img/comandi.jpg" width="200" alt="I comandi rapidi">
-  <img src="docs/img/guida.jpg" width="200" alt="La configurazione guidata">
+  <img src="docs/img/home.jpg" width="200" alt="The Home with weather, clock and apps">
+  <img src="docs/img/messaggio.jpg" width="200" alt="A message open in the pill">
+  <img src="docs/img/comandi.jpg" width="200" alt="Quick controls">
+  <img src="docs/img/guida.jpg" width="200" alt="The setup guide">
 </p>
 
-<p align="center"><sub>Immagini da un telefono di prova, con dati inventati.</sub></p>
+<p align="center"><sub>Pictures from a test phone set to Italian, with made-up data.</sub></p>
 
-## I quattro gesti
+## The four gestures
 
-| Gesto | Cosa succede |
+| Gesture | What happens |
 |---|---|
-| Scorri in su | Tutte le app e la ricerca |
-| Scorri in giù | Le notifiche |
-| Tieni premuto su un punto vuoto | Cambi widget, sfondo e opzioni |
-| Due tocchi su un punto vuoto | I comandi rapidi |
+| Swipe up | All apps and search |
+| Swipe down | Notifications |
+| Hold an empty spot | Change widgets, wallpaper and options |
+| Double tap an empty spot | Quick controls |
 
-## Installazione
+## Install
 
-Serve un telefono o un tablet con Android 7 o successivo.
+You need a phone or tablet with Android 10 or later.
 
-1. Scarica il file `.apk` dalla pagina [Versioni](https://github.com/narvacorp/isola/releases).
-2. Aprilo sul telefono e, se Android lo chiede, consenti l'installazione da quella app.
-3. Apri Isola e segui la guida.
+1. Download the `.apk` file from [Releases](https://github.com/narvacorp/isola/releases).
+2. Open it on your phone and, if Android asks, allow installs from that app.
+3. Open Isola and follow the guide.
 
-È una **beta**, firmata con una chiave di prova. Quando arriverà la firma definitiva bisognerà disinstallarla e rimetterla: prima salva la disposizione da **Opzioni > Salva la configurazione**. Se preferisci, puoi [compilarla dal codice](#per-chi-sviluppa).
+This is a **beta**, signed with a test key. When the final key arrives you will have to uninstall it and install it again, so save your layout first from the options. If you prefer, you can [build it from source](#for-developers).
 
-Al primo avvio una guida ti accompagna, un passo alla volta. Puoi saltare tutto e riprendere da **Opzioni > Configurazione guidata**.
+**To go back to your previous Home:** change the default launcher from Isola's options, or just uninstall Isola like any other app.
 
-**Per tornare alla Home di prima:** Opzioni > Launcher predefinito > Cambia, oppure disinstalla Isola come una qualunque app.
+**If Android says "restricted setting":** open Settings > Apps > Isola, tap the three dots at the top and choose "Allow restricted settings". This happens with apps not installed from a store.
 
-**Se Android dice «impostazione con limitazioni»:** apri Impostazioni > App > Isola, tocca i tre puntini in alto e scegli «Consenti impostazioni con limitazioni». Capita con le app non installate da un negozio.
+## What it asks for, and why
 
-## Cosa ti chiede, e perché
+None of these permissions is required.
 
-Nessuno di questi consensi è obbligatorio.
-
-| Consenso | A cosa serve | Se dici di no |
+| Permission | What it is for | If you say no |
 |---|---|---|
-| App Home predefinita | Il tasto Home apre Isola | La apri come una normale app |
-| Accesso alle notifiche | Messaggi, chiamate e musica nella pillola, numeri sulle icone | La pillola mostra batteria e comandi |
-| Accesso ai dati di utilizzo | Mettere in Home le app che usi di più | Le scegli tu |
-| Città | Il meteo | Il riquadro resta vuoto |
+| Default Home app | The Home button opens Isola | You open it like a normal app |
+| Notification access | Messages, calls and music in the pill, badges on icons | The pill shows battery and controls |
+| Usage access | Put the apps you use most on the Home | You choose them |
+| City | Weather | The card stays empty |
 
-Isola non chiede posizione, contatti, fotocamera, microfono né accesso ai file.
+Isola does not ask for location, contacts, camera, microphone or file access.
 
-## I tuoi dati
+## Your data
 
-- Notifiche, abitudini d'uso e disposizione **restano sul telefono**. Non ci sono account, pubblicità o statistiche.
-- Isola contatta Internet solo per il meteo (Open-Meteo riceve la città che cerchi) e per le notizie (Google News riceve l'argomento o la ricerca).
-- Codici usa e getta e importi vengono coperti nella pillola. Il riconoscimento è automatico e può sbagliare: non è una garanzia.
+- Notifications, usage habits and layout **stay on the phone**. There are no accounts, ads or analytics.
+- Isola goes online only for weather (Open-Meteo receives the city you search for) and news (Google News receives the topic or the search).
+- One-time codes and amounts are hidden in the pill. Detection is automatic and can be wrong: it is not a guarantee.
 
-## Limiti noti
+## Known limits
 
-- La pillola si vede solo sulla Home, non sopra le altre app.
-- Il flusso Discover di Google non si può inserire in una Home di terze parti. Al suo posto ci sono Google News e un gesto che apre l'app Google.
-- I widget delle altre app non rientrano nel salvataggio della configurazione: su un telefono nuovo vanno aggiunti di nuovo.
-- Provata a fondo su un Motorola edge 60 con Android 17. Android 7, Android 15 e vari tipi di foro e notch sono stati provati solo su emulatore.
-- I testi sono solo in italiano.
+- The pill is visible only on the Home screen, not over other apps.
+- Google's Discover feed cannot be embedded in a third-party Home. In its place there are Google News and a gesture that opens the Google app.
+- Widgets from other apps are not part of the saved configuration: on a new phone you have to add them again.
+- Thoroughly tested on a Motorola edge 60 with Android 17. Android 15 and various kinds of punch holes and notches were tested on an emulator only.
+- Isola speaks 26 European languages and follows your phone's. The original texts are in Italian. The others were translated with AI and have not been reviewed by native speakers yet: corrections are welcome.
+- Typed commands in search ("timer 10") and the detection of codes and amounts work in Italian and English.
+- News comes from the Google News edition for your language. Where there is none (Croatian, Danish, Estonian, Finnish, Irish, Maltese) it is in English.
 
-## Per chi sviluppa
+## For developers
 
-Kotlin e Jetpack Compose. La strada più semplice è aprire la cartella con Android Studio. Da riga di comando servono JDK 17 o successivo e l'SDK di Android, indicato dalla variabile `ANDROID_HOME`.
+Kotlin and Jetpack Compose. The easiest way is to open the folder in Android Studio. From the command line you need JDK 17 or later and the Android SDK, pointed to by `ANDROID_HOME`.
 
 ```sh
-# Una volta sola: la chiave di prova con cui si firma, che non sta nel repository
+# Once: the test signing key, which is not in the repository
 keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
   -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
 
-sh gradlew :app:assemblePersonal        # versione ottimizzata per l'uso quotidiano
-sh gradlew :app:testDebugUnitTest       # controlli automatici
+sh gradlew :app:assemblePersonal        # optimized build for everyday use
+sh gradlew :app:testDebugUnitTest       # automated checks
 ```
 
-L'app pronta è in `app/build/outputs/apk/personal/`.
+The app ends up in `app/build/outputs/apk/personal/`. Texts are in `app/src/main/res/values*/strings.xml`.
 
-- [Decisioni](docs/decisioni.md): perché certe cose sono fatte così.
-- [Lista delle attività](docs/BACKLOG.md) e [diario di lavoro](docs/LOGBOOK.md).
-- [Analisi dei guasti](docs/FMECA.md).
+Working notes are in Italian: [decisions](docs/decisioni.md), [backlog](docs/BACKLOG.md), [logbook](docs/LOGBOOK.md), [failure analysis](docs/FMECA.md).
 
-## Licenza
+## License
 
-Isola è software libero, distribuito con licenza [GPL-3.0](LICENSE): puoi usarla, studiarla e modificarla; se la ridistribuisci, il codice deve restare aperto. Nessuna garanzia.
+Isola is free software under [GPL-3.0](LICENSE): you can use, study and change it; if you redistribute it, the code must stay open. No warranty.
 
-I caratteri Inter, Plus Jakarta Sans e JetBrains Mono appartengono ai rispettivi autori e seguono la SIL Open Font License.
+The Inter, Plus Jakarta Sans and JetBrains Mono fonts belong to their authors and follow the SIL Open Font License.
 
-Isola è un progetto indipendente, non legato a Google, Apple o Motorola.
+Isola is an independent project, not affiliated with Google, Apple or Motorola.

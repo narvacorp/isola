@@ -33,3 +33,11 @@
 - **Provati sul Motorola:** aggiornamento senza perdere nulla e senza rivedere la guida, regolazione dal vivo, 0 fotogrammi e 0 processore in 10 secondi a riposo.
 - **Cronologia controllata:** nessuna chiave, password o dato personale nei file.
 - **Ancora da provare:** altri telefoni veri, persona che non conosce l'app, chiamata vera dopo la correzione, memoria dopo piu giorni (l'aggiornamento di stasera ha azzerato il conteggio), pioggia e neve, promemoria acqua, fine del focus con Isola chiusa.
+
+## 2026-12-24: Isola multilingua e prima beta pubblica
+
+- **Testi in risorse:** inglese predefinito, italiano originale, altre 24 lingue europee tradotte con l'AI. Un controllo automatico verifica chiavi, segnaposto e plurali; nessun madrelingua le ha ancora rilette.
+- **Compatibilità:** gli identificativi salvati non cambiano. Configurazioni e file esportati prima di oggi si leggono ancora (coperto dai test).
+- **Notizie:** edizione di Google News della lingua scelta, inglese dove non esiste. Le testate italiane sono proposte solo in italiano.
+- **Nomi:** nei testi «Dynamic Island» è diventato «Island», perché il primo è un marchio di Apple.
+- **Android 10 minimo:** Isola non si installa piu su Android 7, 8 e 9 (decisione dell'utente). Tre chiamate non protette sui sistemi vecchi corrette durante il controllo.

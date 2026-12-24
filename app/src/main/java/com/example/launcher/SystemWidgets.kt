@@ -106,7 +106,7 @@ class SystemWidgets(private val activity: ComponentActivity, private val onAdded
     fun reconcile(saved: List<SystemWidget>) {
         if (saved.isEmpty()) return
         val known = saved.mapTo(mutableSetOf(pending)) { it.id }
-        runCatching { host.appWidgetIds.filterNot(known::contains).forEach(host::deleteAppWidgetId) }
+        if (Build.VERSION.SDK_INT >= 26) runCatching { host.appWidgetIds.filterNot(known::contains).forEach(host::deleteAppWidgetId) }
     }
 
     fun providers(): List<AppWidgetProviderInfo> = manager.installedProviders

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.launcher.live.NewsEdition
 import com.example.R
 import com.example.localizedContext
 
@@ -293,15 +294,16 @@ fun NewsHubPage(
         state.apps.filter { it.category == AppCategory.NEWS }.byUsage(state.usageRanking)
     }
 
-    val shortcuts = remember {
+    val edition = NewsEdition.of(textContext)
+    val shortcuts = remember(edition) {
         listOf(
-            ShortcutPreset("Google News", R.string.google_news, R.string.all_sources, Icons.Rounded.Newspaper, AuroraCyan, "com.google.android.apps.magazines", "https://news.google.com/?hl=it&gl=IT"),
+            ShortcutPreset("Google News", R.string.google_news, R.string.all_sources, Icons.Rounded.Newspaper, AuroraCyan, "com.google.android.apps.magazines", edition.homeUrl),
             ShortcutPreset("ANSA", R.string.ansa, R.string.latest_news, Icons.Rounded.Public, EmeraldMint, null, "https://www.ansa.it"),
             ShortcutPreset("Corriere", R.string.corriere, R.string.italian_news, Icons.Rounded.AutoStories, Color(0xFF90CAF9), null, "https://www.corriere.it"),
             ShortcutPreset("Repubblica", R.string.repubblica, R.string.current_affairs, Icons.Rounded.Newspaper, DuskCoral, null, "https://www.repubblica.it"),
             ShortcutPreset("Sole 24 Ore", R.string.sole_24_ore, R.string.finance_and_markets, Icons.Rounded.ShowChart, SolarAmber, null, "https://www.ilsole24ore.com"),
             ShortcutPreset("The Verge", R.string.the_verge, R.string.global_tech, Icons.Rounded.TravelExplore, IrisViolet, null, "https://www.theverge.com"),
-        )
+        ).filter { edition.gl == "IT" || it.id !in ItalianPapers }
     }
 
     val dynamicBottomPad = 18.dp
@@ -547,3 +549,6 @@ private fun InstalledAppsStrip(
         }
     }
 }
+
+/** Testate italiane: proposte solo a chi usa Isola in italiano. */
+private val ItalianPapers = setOf("ANSA", "Corriere", "Repubblica", "Sole 24 Ore")

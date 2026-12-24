@@ -158,8 +158,8 @@
     <string name="done_4">Fatto (%1$d)</string>
     <string name="done_it_enabled">Fatto, è attivo.</string>
     <string name="double_tap_an_empty_spot">Due tocchi su un punto vuoto</string>
-    <string name="dynamic_island">Dynamic Island: %1$s</string>
-    <string name="dynamic_island_2">Dynamic Island</string>
+    <string name="dynamic_island">Island: %1$s</string>
+    <string name="dynamic_island_2">Island</string>
     <string name="edge">Edge</string>
     <string name="edit">Modifica %1$s</string>
     <string name="edit_2">Modifica</string>
@@ -264,7 +264,7 @@
     <string name="island_answer">Rispondi</string>
     <string name="island_decline">Rifiuta</string>
     <string name="island_end_call">Termina</string>
-    <string name="island_idle_desc">Dynamic Island in attesa</string>
+    <string name="island_idle_desc">Island in attesa</string>
     <string name="island_lab_title">Simula notifiche Live</string>
     <string name="island_mark_read">Letto</string>
     <string name="island_open">Apri</string>
@@ -372,7 +372,7 @@
     <string name="nothing_playing">Nessuna musica in riproduzione</string>
     <string name="notification_access">Accesso alle notifiche</string>
     <string name="notification_access_required">Serve l\'accesso alle notifiche</string>
-    <string name="notification_listener_label">Isola — Dynamic Island</string>
+    <string name="notification_listener_label">Isola</string>
     <plurals name="notifications">
         <item quantity="one">%1$d notifiche</item>
         <item quantity="many">%1$d notifiche</item>
@@ -411,7 +411,7 @@
     <string name="pause">Pausa</string>
     <string name="percentage">%1$d%%</string>
     <string name="permission_notif_action">Attiva</string>
-    <string name="permission_notif_desc">Attiva l\'accesso alle notifiche per mostrare avvisi e messaggi reali direttamente nella Dynamic Island.</string>
+    <string name="permission_notif_desc">Attiva l\'accesso alle notifiche per mostrare avvisi e messaggi reali direttamente nella Island.</string>
     <string name="permission_notif_granted">Accesso notifiche attivo</string>
     <string name="permission_notif_title">Notifiche reali nella Island</string>
     <string name="perplexity">Perplexity</string>
@@ -529,7 +529,7 @@
     <string name="square">Squadrata</string>
     <string name="star">Stella</string>
     <string name="start">Via</string>
-    <string name="start_a_countdown_in_the_dynamic_island">Avvia conto alla rovescia nella Dynamic Island</string>
+    <string name="start_a_countdown_in_the_dynamic_island">Avvia conto alla rovescia nella Island</string>
     <string name="start_a_min_timer">Avvia un timer di %1$d min</string>
     <string name="still_off">Non è ancora attivo</string>
     <string name="stop">Stop</string>
@@ -629,4 +629,5 @@
     <string name="in_foreground">In primo piano</string>
     <string name="duration_minutes_seconds">%1$d:%2$02d</string>
     <string name="duration_hours_minutes_seconds">%1$d:%2$02d:%3$02d</string>
+    <string name="content_language">it</string>
 </resources>

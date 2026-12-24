@@ -72,15 +72,13 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-70 | **Prima di uscire:** app a prova di errore (poka yoke), con richiesta dei permessi molto guidata | utente 22/12 | L | P1 | fatto; manca la prova con una persona che non conosce l'app |
 | I-71 | **Prima di uscire:** tutto su `main` e README comprensibile | utente 22/12 | S | P1 | fatto: README, controllo della cronologia, ramo unico; pubblicazione rinviata, licenza GPL-3.0 scelta |
 | I-72 | Pieghevoli: una regolazione della Island per ogni schermo (oggi e unica) | utente 22/12 | S | P3 | dopo la 1.0 |
+| I-73 | App multilingua: 26 lingue europee, notizie e testate secondo la lingua | utente 24/12 | L | P1 | fatto; manca la rilettura di madrelingua |
+| I-74 | Comandi della ricerca e riconoscimento di codici in altre lingue oltre a italiano e inglese | 24/12 | M | P3 | da fare |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Verso la 1.0
 
-**Il repository resta privato** (decisione dell'utente, 22/12/2026): prima nasce il sito «Tecno tempo»; diventera pubblico insieme all'articolo su Isola. Gia deciso per quando si pubblichera:
-
-- licenza GPL-3.0;
-- APK allegato come beta, firmato con la chiave di prova;
-- email dell'autore nascosta: riscrivere la cronologia con l'indirizzo anonimo di GitHub e pubblicarla in un repository nuovo, tenendo questo come archivio privato, perche il registro attivita mostrerebbe i vecchi commit.
+**Prima versione pubblica: 1.0 beta, 24/12/2026.** Licenza GPL-3.0, APK firmato con la chiave di prova.
 
 Prima della 1.0 definitiva:
 

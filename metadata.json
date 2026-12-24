@@ -1,6 +1,6 @@
 {
   "name": "Isola",
-  "description": "Launcher moderno ottimizzato per schermi 20:9 con bordi curvi, widget flessibili, app drawer a scorrimento dal basso e Dynamic Island interattiva.",
+  "description": "Launcher moderno ottimizzato per schermi 20:9 con bordi curvi, widget flessibili, app drawer a scorrimento dal basso e Island interattiva.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
