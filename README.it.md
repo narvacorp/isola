@@ -9,6 +9,8 @@
 
 Arriva un messaggio e lo spazio attorno alla fotocamera si sveglia: due occhi, un cuore se te lo meriti, e con un tocco leggi tutto.
 
+**[Sito](https://narvacorp.org/it/isola/)** · **[La storia di come è nata](https://narvacorp.org/it/narvalog/isola/)** · **[Scarica la beta](https://github.com/narvacorp/isola/releases)**
+
 <sub>[Read this in English](README.md)</sub>
 
 ## Cosa fa

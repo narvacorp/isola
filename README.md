@@ -9,6 +9,8 @@
 
 A message arrives and the space around the camera wakes up: two eyes, a heart if you deserve it, and with one tap you read it all.
 
+**[Website](https://narvacorp.org/isola/)** · **[The story behind it](https://narvacorp.org/narvalog/isola/)** · **[Download the beta](https://github.com/narvacorp/isola/releases)**
+
 <sub>[Leggi in italiano](README.it.md)</sub>
 
 ## What it does
