@@ -529,7 +529,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun dismissActivity(id: String) {
         if (uiState.value.activities.none { it.id == id }) return
-        if (id == BATTERY_ID) _batteryFlash.value = null
+        // La batteria si mostra a richiesta: chiuderla non deve nasconderla la volta dopo.
+        if (id == BATTERY_ID) {
+            _batteryFlash.value = null
+            if (uiState.value.activities.size <= 1) _isIslandExpanded.value = false
+            return
+        }
         // Solo dalla Island: l'avviso originale resta nella tendina di Android.
         _dismissed.update { it + id }
         if (uiState.value.activities.size <= 1) _isIslandExpanded.value = false

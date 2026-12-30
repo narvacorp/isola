@@ -47,6 +47,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import com.example.launcher.live.EyeProp
 import com.example.launcher.live.EyeWhim
 import com.example.launcher.live.eyeWhim
 import androidx.compose.runtime.mutableStateOf
@@ -164,6 +165,7 @@ internal fun LivingEyes(
             }
         }
     }
+    val stage = LocalEyeStage.current
     val touched = remember { tickle }
     LaunchedEffect(tickle) {
         // Mentre si riempiono restano un indicatore: il solletico aspetta.
@@ -178,23 +180,54 @@ internal fun LivingEyes(
         face = resting
         lid.animateTo(1f, tween(100))
     }
-    val act = LocalEyeStage.current.act
+    // Un accessorio per volta: quello del momento vince su quello che portano gia.
+    var borrowed by remember { mutableStateOf<EyeProp?>(null) }
+    var worn by remember { mutableStateOf<EyeProp?>(null) }
+    val wear = remember { Animatable(0f) }
+    // Dove sta la lente, -1 sull'occhio sinistro e 1 sul destro.
+    val lens = remember { Animatable(-1f) }
+    val wanted = if (pulse != null || fill != null || stage.discreet) null else borrowed ?: stage.steady
+    LaunchedEffect(wanted) {
+        val next = wanted.takeIf { ValueAnimator.areAnimatorsEnabled() }
+        if (worn != next && worn != null) wear.animateTo(0f, tween(150))
+        worn = next
+        if (next != null) wear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+    }
+    val act = stage.act
     LaunchedEffect(act) {
         try {
             if (act == null || !act.fresh() || busy || !ValueAnimator.areAnimatorsEnabled()) return@LaunchedEffect
             when (act.scene) {
                 EyeScene.MORNING -> wakeUp(shut, stretch)
                 EyeScene.DAZZLED -> dazzle(shut)
-                EyeScene.NOT_FOUND -> yielding {
-                    // Di qua no, di la nemmeno.
-                    look.animateTo(Offset(-0.9f, 0f), tween(170))
+                EyeScene.SEARCH -> {
+                    lens.snapTo(-1f)
+                    borrowed = EyeProp.MAGNIFIER
+                    delay(650)
+                    lens.animateTo(1f, tween(700))
+                    delay(500)
+                }
+                EyeScene.DISGUISE -> {
+                    borrowed = EyeProp.DISGUISE
+                    delay(DISGUISED)
+                }
+                EyeScene.NOT_FOUND -> {
+                    lens.snapTo(1f)
+                    borrowed = EyeProp.DETECTIVE
+                    delay(500)
+                    yielding {
+                    // Di qua no, di la nemmeno. Poco, perche la lente resti dentro la pillola.
+                    look.animateTo(Offset(-0.5f, 0f), tween(170))
                     delay(140)
-                    look.animateTo(Offset(0.9f, 0f), tween(240))
+                    look.animateTo(Offset(0.4f, 0f), tween(240))
                     delay(140)
                     look.animateTo(Offset.Zero, soft())
+                    }
+                    delay(700)
                 }
             }
         } finally {
+            borrowed = null
             // Interrotti a meta non devono restare chiusi.
             withContext(NonCancellable) { shut.forEach { it.snapTo(0f) } }
         }
@@ -301,21 +334,38 @@ internal fun LivingEyes(
     Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
         val middle = size.height / 2
         val water = if (fill == null) null else Water(level.value, slosh.value, drop.value)
-        for (side in intArrayOf(-1, 1)) {
-            val hop = hops[if (side < 0) 0 else 1].value * 5.dp.toPx()
+        val hat = if (worn == EyeProp.DETECTIVE) 2.5.dp.toPx() * scale * wear.value else 0f
+        fun place(side: Int): Offset {
             val away = holeWidth.toPx() / 2 + (if (scale < 0.75f) 12.dp else 17.dp).toPx()
             val gone = if (fill == null) look.value else Offset.Zero
-            val centre = Offset(
+            return Offset(
                 size.width / 2 + side * away + gone.x * 6.dp.toPx() * scale,
-                middle - hop + gone.y * 3.dp.toPx() * scale + side * tilt.value * 3.dp.toPx() * scale,
+                middle + hat - hops[if (side < 0) 0 else 1].value * 5.dp.toPx() + gone.y * 3.dp.toPx() * scale + side * tilt.value * 3.dp.toPx() * scale,
             )
-            // Chi guarda di lato ha l'occhio lontano un poco piu piccolo, chi salta si allunga.
-            val tall = stretch.value + hop / 20.dp.toPx()
-            val near = 1f + side * gone.x * 0.10f
-            // Piega la testa: tutti e due gli occhi ruotano insieme.
-            rotate(tilt.value * 13f + side * LEAN, centre) {
-                scale(scale * near * (1f - tall * 0.5f), scale * near * (1f + tall), centre) { eye(centre, side, face, tint, (lid.value * (1f - shut[if (side < 0) 0 else 1].value)).coerceAtLeast(0.06f), feel.value, water) }
+        }
+        val both: DrawScope.() -> Unit = {
+            for (side in intArrayOf(-1, 1)) {
+                val centre = place(side)
+                // Chi guarda di lato ha l'occhio lontano un poco piu piccolo, chi salta si allunga.
+                val tall = stretch.value + hops[if (side < 0) 0 else 1].value / 4
+                val near = 1f + (if (fill == null) side * look.value.x else 0f) * 0.10f
+                // Piega la testa: tutti e due gli occhi ruotano insieme.
+                rotate(tilt.value * 13f + side * LEAN, centre) {
+                    scale(scale * near * (1f - tall * 0.5f), scale * near * (1f + tall), centre) { eye(centre, side, face, tint, (lid.value * (1f - shut[if (side < 0) 0 else 1].value)).coerceAtLeast(0.06f), feel.value, water) }
+                }
             }
+        }
+        both()
+        val prop = worn ?: return@Canvas
+        val left = place(-1)
+        val right = place(1)
+        wearBetween(prop, left, right, holeWidth.toPx(), scale, wear.value)
+        for (side in intArrayOf(-1, 1)) (if (side < 0) left else right).let { centre ->
+            rotate(tilt.value * 13f, centre) { scale(scale, scale, centre) { wearOn(prop, centre, side, wear.value) } }
+        }
+        if (prop == EyeProp.MAGNIFIER || prop == EyeProp.DETECTIVE) {
+            val centre = left + (right - left) * ((lens.value + 1) / 2)
+            magnifier(centre, scale, wear.value.coerceIn(0f, 1.1f)) { scale(1.35f, 1.35f, centre, both) }
         }
     }
 }

@@ -78,6 +78,8 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-76 | Musica: tempo che manca a destra della copertina | utente 30/12 | S | P1 | fatto; da confermare con un lettore vero |
 | I-77 | Impostazioni divise in cinque sezioni | utente 30/12 | M | P1 | fatto |
 | I-78 | Altre scenette: app appena installata, sveglia spenta, rimbalzo al ritorno in Home, elastico al bordo | proposte 30/12 | S | P3 | da valutare, una per volta |
+| I-80 | Accessori degli occhi legati a quello che si fa: lente, berretto da investigatore, occhiali da sole e da vista, travestimento | utente 30/12 | M | P1 | fatto |
+| I-81 | Berretto da notte con il silenzio, fascia sportiva con la concentrazione | revisione 30/12 | S | P3 | da valutare |
 | I-79 | Un interruttore solo per i giochi degli occhi | revisione 30/12 | S | P3 | solo se qualcuno lo chiede |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 

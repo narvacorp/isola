@@ -120,6 +120,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.animation.ValueAnimator
 
 @Composable
 fun DynamicIslandOverlay(
@@ -202,6 +203,7 @@ fun DynamicIslandOverlay(
         )
     }
     val carried = LocalCarriedIcon.current
+    val stage = LocalEyeStage.current
     val density = LocalDensity.current
     val play = rememberIslandPlay(
         homeFree && !carried.eyesOut && mood.lively && primary == null && alwaysVisible && !tuning && !mood.quiet && mood.focusEndsAt == null && !mood.hasSides && !smiling, gaze,
@@ -381,7 +383,11 @@ fun DynamicIslandOverlay(
                             if (hapticsEnabled) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            onToggleExpand()
+                            // A chi insiste sulla pillola a riposo rispondono di non essere loro.
+                            val resting = primary == null || primary.type == IslandType.BATTERY
+                            if (resting && mood.lively && alwaysVisible && !tuning && ValueAnimator.areAnimatorsEnabled() && stage.answers()) {
+                                if (primary != null) { onCollapse(); onDismiss(primary.id) }
+                            } else onToggleExpand()
                         },
                     contentAlignment = Alignment.Center,
                 ) {

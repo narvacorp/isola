@@ -339,7 +339,7 @@ private fun IsolaLauncherRoot(
         val hello = scope.launch { delay(450); peek(0) }
         onStopOrDispose { hello.cancel() }
     }
-    WatchScenes(LocalEyeStage.current, state.torchOn)
+    WatchScenes(LocalEyeStage.current, state.torchOn, reading = activePages.getOrNull(pagerState.settledPage) == LauncherPage.NEWS.name)
     // Dove guardano gli occhi: la pagina che arriva oppure il dito, ovunque sia sulla home.
     var finger by remember { mutableStateOf<Offset?>(null) }
     val gaze = remember(pagerState) { {

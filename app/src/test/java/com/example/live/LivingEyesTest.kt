@@ -1,7 +1,10 @@
 package com.example.live
 
 import com.example.launcher.live.EyeMood
+import com.example.launcher.live.EyeProp
 import com.example.launcher.live.EyeWhim
+import com.example.launcher.live.insisting
+import com.example.launcher.live.steadyProp
 import com.example.launcher.live.Pulse
 import com.example.launcher.live.eyeWhim
 import com.example.launcher.live.isNewMorning
@@ -10,6 +13,7 @@ import com.example.launcher.live.pulseOf
 import com.example.launcher.live.restingMood
 import com.example.launcher.live.yoyo
 import androidx.compose.ui.geometry.Offset
+import com.example.ui.island.EyeStage
 import com.example.ui.island.beside
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,5 +83,25 @@ class LivingEyesTest {
         assertFalse(isNewMorning(lastDay = 10, today = 10, hour = 7))
         assertFalse(isNewMorning(lastDay = 9, today = 10, hour = 11))
         assertFalse(isNewMorning(lastDay = 9, today = 10, hour = 4))
+    }
+
+    @Test fun `gli accessori raccontano quello che succede`() {
+        assertEquals(EyeProp.SUNGLASSES, steadyProp(torchOn = true, reading = true))
+        assertEquals(EyeProp.READING, steadyProp(torchOn = false, reading = true))
+        assertEquals(null, steadyProp(torchOn = false, reading = false))
+    }
+
+    @Test fun `il travestimento arriva solo a chi insiste`() {
+        assertFalse(insisting(listOf(0L, 100L, 200L)))
+        assertFalse(insisting(listOf(0L, 1_000L, 2_000L, 3_000L)))
+        assertTrue(insisting(listOf(0L, 5_000L, 5_300L, 5_600L, 5_900L)))
+    }
+
+    @Test fun `durante lo scherzo i tocchi non aprono altro, durante una chiamata non si scherza`() {
+        val stage = EyeStage()
+        assertEquals(listOf(false, false, false, true, true), listOf(10_000L, 10_300L, 10_600L, 10_900L, 11_500L).map(stage::answers))
+        assertFalse(stage.answers(14_000L))
+        stage.discreet = true
+        assertTrue((1..6).none { stage.answers(20_000L + it * 200L) })
     }
 }

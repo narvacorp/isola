@@ -58,6 +58,19 @@ fun restingMood(quiet: Boolean, charging: Boolean, hour: Int, tired: Boolean = f
 /** Una volta al giorno, solo fra le 5 e le 11: chi si sveglia piu tardi non ha voglia di scherzi. */
 fun isNewMorning(lastDay: Long, today: Long, hour: Int): Boolean = lastDay != today && hour in 5..10
 
+/** Quello che ogni tanto si mettono addosso. */
+enum class EyeProp { MAGNIFIER, DETECTIVE, SUNGLASSES, READING, DISGUISE }
+
+/** Che cosa portano finche dura quello che stai facendo. La torcia accesa vince: e quella che conviene non scordare. */
+fun steadyProp(torchOn: Boolean, reading: Boolean): EyeProp? = when {
+    torchOn -> EyeProp.SUNGLASSES
+    reading -> EyeProp.READING
+    else -> null
+}
+
+/** Quattro tocchi in due secondi e mezzo non capitano per caso. [taps] sono gli ultimi istanti, dal piu vecchio. */
+fun insisting(taps: List<Long>): Boolean = taps.size >= 4 && taps.last() - taps[taps.size - 4] <= 2_500L
+
 /** Con che cosa giocano quando la Home e ferma da un po'. */
 enum class Toy(val millis: Int) { YOYO(7_000), PLANE(5_200) }
 

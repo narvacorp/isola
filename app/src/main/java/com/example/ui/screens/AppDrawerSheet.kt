@@ -172,6 +172,11 @@ fun SwipeAppDrawerOverlay(
     val stage = LocalEyeStage.current
     val nothing = query.isNotBlank() && filtered.isEmpty() && hints.isEmpty()
     LaunchedEffect(nothing) { if (nothing) { delay(500); stage.play(EyeScene.NOT_FOUND) } }
+    // Chi cerca ancora dopo un secondo si merita un aiuto. Chi trova subito non vede nulla.
+    val searching = query.isNotBlank()
+    DisposableEffect(searching) { onDispose { stage.stopSearching() } }
+    val inVain by rememberUpdatedState(nothing)
+    LaunchedEffect(searching) { if (searching) { delay(1_000); if (!inVain) stage.play(EyeScene.SEARCH) } }
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {

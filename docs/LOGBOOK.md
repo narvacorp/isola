@@ -45,9 +45,11 @@
 ## 2026-12-30: versione 1.1, gli occhi prendono vita
 
 - **Occhi:** si riempiono d'acqua con un avanzamento, saltano a tempo, scendono ad accompagnare l'icona trascinata, giocano quando la Home è ferma, si svegliano al mattino, si abbagliano con la torcia, cercano anche loro quando la ricerca è a vuoto. Tolte le palpebre inclinate, sembravano cattivi. Sorriso ridisegnato, senza guance.
+- **Accessori:** lente quando si cerca, berretto da investigatore quando non si trova, occhiali da sole con la torcia, da vista con le notizie, naso finto e baffi a chi insiste a toccarli. Mai con musica, avanzamenti, chiamate o registrazioni.
+- **Batteria:** chi chiudeva la scheda della batteria non la vedeva più fino al riavvio. Corretto.
 - **Musica, timer e batteria:** la pillola è tutta per loro. A destra della copertina c'è il tempo che manca.
 - **Impostazioni** divise in cinque sezioni. Colori di grafite e comandi neutri, carattere Space Grotesk.
 - **App riconosciute dal loro nome di categoria**, scorciatoie delle app nel menu della pressione lunga.
 - **Trovati in revisione e corretti:** un'animazione interrotta fermava gli occhi per sempre; il sorriso arrivava anche se l'avviso veniva tolto a mano; scritture da destra a sinistra.
-- **Prove:** 123 su 123, lint pulito. Visti su emulatore Android: acqua, giochi, trascinamento, cartella, ricerca, mattino, torcia, musica.
+- **Prove:** 126 su 126, lint pulito. Visti su emulatore Android: accessori, acqua, giochi, trascinamento, cartella, ricerca, mattino, torcia, musica.
 - **Ancora da provare:** consumo di una giornata con gli occhi nuovi, lettore musicale vero, trascinamento nella barra in basso.

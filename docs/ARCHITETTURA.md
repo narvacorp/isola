@@ -26,12 +26,19 @@ Prima il contenuto: con musica, timer, batteria e messaggi la pillola mostra que
 
 | Che cosa succede | Che cosa fanno | Dove |
 |---|---|---|
-| Nulla | Palpebre, sguardo che segue il dito. Dopo circa 80 secondi dormono e non si disegna più nulla | `IslandEyes.kt` |
+| Nulla | Palpebre, sguardo che segue il dito. Dopo un paio di minuti dormono e non si disegna più nulla | `IslandEyes.kt` |
 | Un avanzamento | Stanno fermi e si riempiono come bicchieri, una goccia a ogni passo | `IslandEyes.kt`, `Water` |
 | Un metronomo | Saltano a tempo | `Pulse` in `EyeMood.kt` |
 | La Home resta ferma | Un aeroplanino dopo 10 secondi, uno yo-yo dopo 60, poi basta | `IslandPlay.kt` |
 | Un'icona trascinata | Scendono in una pillola piccola e la accompagnano. Se nasce una cartella si avvicinano fra loro | `IslandTrip.kt` |
-| Primo sguardo del mattino, torcia accesa, ricerca a vuoto | Una reazione sola, meno di un secondo e mezzo | `IslandScenes.kt` |
+| Primo sguardo del mattino | Si svegliano un occhio per volta | `IslandScenes.kt` |
+| Torcia accesa | Strizzano gli occhi, poi occhiali da sole finché resta accesa | `EyeStage.steady` |
+| Pagina delle notizie | Occhiali da vista finché ci resti | `EyeStage.steady` |
+| Ricerca che dura più di un secondo | Una lente passa da un occhio all'altro, una volta | `EyeScene.SEARCH` |
+| Ricerca a vuoto | Berretto da investigatore e lente, poi via | `EyeScene.NOT_FOUND` |
+| Quattro tocchi di fila sulla pillola a riposo | Occhiali, baffi e naso finto. Il naso è la fotocamera | `EyeStage.answers` |
+
+Un accessorio per volta (`IslandProps.kt`): quello del momento passa davanti a quello che dura. Da fermi non costano nulla. Durante una chiamata o una registrazione non compaiono.
 
 Regole: niente permessi per farli muovere, niente reazioni a ogni tocco, mai palpebre verso il naso. Non ricevono tocchi. Con le animazioni di sistema spente restano aperti e fermi, con il risparmio energetico non giocano.
 
