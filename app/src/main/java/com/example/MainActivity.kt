@@ -1,5 +1,12 @@
 package com.example
 
+import com.example.ui.island.EyeStage
+import com.example.ui.island.LocalCarriedIcon
+import com.example.ui.island.LocalEyeStage
+import com.example.ui.island.WatchScenes
+import com.example.ui.island.CarriedIcon
+import androidx.compose.runtime.CompositionLocalProvider
+import kotlin.math.abs
 import com.example.localizedContext
 
 import androidx.compose.runtime.DisposableEffect
@@ -218,7 +225,7 @@ class MainActivity : ComponentActivity() {
                 customUri = uiState.prefs.customWallpaperUri,
             )
             IsolaLauncherTheme(accent = accent) {
-                IsolaLauncherRoot(
+                CompositionLocalProvider(LocalCarriedIcon provides remember { CarriedIcon() }, LocalEyeStage provides remember { EyeStage() }) { IsolaLauncherRoot(
                     state = uiState,
                     viewModel = viewModel,
                     homePresses = homePresses.intValue,
@@ -230,7 +237,7 @@ class MainActivity : ComponentActivity() {
                         systemWidgets.start()
                     },
                     onRequestDefaultLauncher = ::requestDefaultLauncher,
-                )
+                ) }
             }
         }
     }
@@ -332,6 +339,13 @@ private fun IsolaLauncherRoot(
         val hello = scope.launch { delay(450); peek(0) }
         onStopOrDispose { hello.cancel() }
     }
+    WatchScenes(LocalEyeStage.current, state.torchOn)
+    // Dove guardano gli occhi: la pagina che arriva oppure il dito, ovunque sia sulla home.
+    var finger by remember { mutableStateOf<Offset?>(null) }
+    val gaze = remember(pagerState) { {
+        val turn = pagerState.currentPage + pagerState.currentPageOffsetFraction - pagerState.settledPage
+        if (abs(turn) > 0.02f) Offset(turn * 1.3f, 0f) else finger ?: if (openFolder != null) Offset(0f, 0.8f) else Offset.Zero
+    } }
     LaunchedEffect(pagerState) {
         var before = pagerState.settledPage
         snapshotFlow { pagerState.targetPage }.collect { page ->
@@ -446,7 +460,15 @@ private fun IsolaLauncherRoot(
     }
     var dockSwipeDragY by remember { mutableFloatStateOf(0f) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+        // Solo uno sguardo: il tocco prosegue intatto verso chi lo aspetta.
+        awaitPointerEventScope {
+            while (true) {
+                val touch = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.pressed }
+                finger = touch?.let { Offset(it.position.x / size.width * 2 - 1, it.position.y / size.height) }
+            }
+        }
+    }) {
         WallpaperBackdrop(
             preset = state.prefs.wallpaperPreset,
             customUri = state.prefs.customWallpaperUri,
@@ -881,6 +903,11 @@ private fun IsolaLauncherRoot(
             nowPlaying = state.nowPlaying,
             mood = mood,
             cue = eyes,
+            gaze = gaze,
+            homeFree = pagerState.settledPage == homePageIndex && !state.isAppDrawerOpen && !state.isControlCenterOpen && !state.isEditMode &&
+                !state.isIslandExpanded && islandTool == null && openFolder == null && !state.isSettingsOpen && !setupOpen &&
+                state.appMenu == null && state.citySearch == null && state.editingDockSlot == null && state.widgetPickerTarget == null &&
+                pickingAppWidget == null && editingPage == null && LocalWindowInfo.current.isWindowFocused,
             onTools = { viewModel.collapseIsland(); islandTool = IslandTool.MENU },
             onTouched = viewModel::onIslandTouched,
             onToggleExpand = viewModel::toggleIslandExpanded,

@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Offset
+import com.example.ui.island.LocalCarriedIcon
 import com.example.localizedContext
 
 import androidx.compose.ui.draw.drawWithContent
@@ -253,6 +257,9 @@ fun FloatingGlassDock(
     val changeBottom by rememberUpdatedState(onChangeBottomOffset)
     val currentBottom by rememberUpdatedState(dockBottomOffsetDp)
     var draggingKey by remember { mutableStateOf<String?>(null) }
+    val carried = LocalCarriedIcon.current
+    DisposableEffect(isEditMode) { onDispose { if (draggingKey != null) { draggingKey = null; carried.drop() } } }
+    val rootCenters = remember { mutableMapOf<String, Offset>() }
     var dragX by remember { mutableFloatStateOf(0f) }
     val centers = remember { mutableMapOf<String, Float>() }
     val shape = RoundedCornerShape((dockHeightDp * 0.42f).coerceIn(24f, 38f).dp)
@@ -301,7 +308,10 @@ fun FloatingGlassDock(
                             val dragging = app != null && draggingKey == app.uniqueKey
                             Box(Modifier.weight(1f).zIndex(if (dragging) 1f else 0f)
                                 .then(if (app != null && isEditMode) Modifier
-                                    .onGloballyPositioned { centers[app.uniqueKey] = it.positionInParent().x + it.size.width / 2f }
+                                    .onGloballyPositioned {
+                                        centers[app.uniqueKey] = it.positionInParent().x + it.size.width / 2f
+                                        rootCenters[app.uniqueKey] = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f)
+                                    }
                                     .pointerInput(app.uniqueKey) {
                                         var origin = 0f
                                         detectHorizontalDragGestures(
@@ -311,16 +321,16 @@ fun FloatingGlassDock(
                                                 dragX = 0f
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             },
-                                            onHorizontalDrag = { change, amount -> change.consume(); dragX += amount },
+                                            onHorizontalDrag = { change, amount -> change.consume(); dragX += amount; carried.at = rootCenters[app.uniqueKey]?.plus(Offset(dragX, 0f)) },
                                             onDragEnd = {
                                                 val x = origin + dragX
                                                 val target = currentApps.filterNotNull().minByOrNull { kotlin.math.abs((centers[it.uniqueKey] ?: x) - x) }
                                                 val from = currentApps.indexOfFirst { it?.uniqueKey == app.uniqueKey }
                                                 val to = currentApps.indexOfFirst { it?.uniqueKey == target?.uniqueKey }
                                                 if (from >= 0 && to >= 0 && from != to) swap(from, to)
-                                                draggingKey = null; dragX = 0f
+                                                draggingKey = null; dragX = 0f; carried.drop()
                                             },
-                                            onDragCancel = { draggingKey = null; dragX = 0f },
+                                            onDragCancel = { draggingKey = null; dragX = 0f; carried.drop() },
                                         )
                                     } else Modifier)
                                 .graphicsLayer { translationX = if (dragging) dragX else 0f },

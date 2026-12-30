@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.island.LocalCarriedIcon
+import androidx.compose.runtime.DisposableEffect
 import com.example.localizedContext
 
 import androidx.compose.foundation.horizontalScroll
@@ -363,13 +365,15 @@ fun HomeMainPage(
                     CircularProgressIndicator(color = glass.accentCyan, modifier = Modifier.size(24.dp))
                 }
             } else if (homeApps.isNotEmpty()) {
+                val carried = LocalCarriedIcon.current
+                DisposableEffect(carried) { onDispose { if (dragKey != null) carried.drop() } }
                 Column(Modifier.fillMaxWidth().onGloballyPositioned {
                     gridPosition[0] = it.positionInRoot()
                 }
                     .pointerInput(Unit) {
                         var candidate: String? = null
                         var origin = Offset.Zero
-                        fun reset() { candidate = null; dragKey = null; mergeKey = null; dragDelta = Offset.Zero }
+                        fun reset() { candidate = null; dragKey = null; mergeKey = null; dragDelta = Offset.Zero; carried.drop() }
                         // Al centro di un'altra icona si crea la cartella; appena di lato si cambia solo posto.
                         fun nearest(point: Offset) = activeApps.minByOrNull { (centers[it.key]?.minus(point) ?: Offset(10000f, 10000f)).getDistance() }
                         detectHoldAndDrag(
@@ -386,12 +390,14 @@ fun HomeMainPage(
                                 if (dragKey != null) {
                                     dragDelta = delta
                                     val point = origin + delta
+                                    carried.at = gridPosition[0] + point
                                     val over = nearest(point)?.key?.takeIf { key ->
                                         key != from && activeApps.none { it.key == from && it.folder != null } &&
                                             centers[key]?.let { (it - point).getDistance() < 26.dp.toPx() } == true
                                     }
                                     if (over != mergeKey) {
                                         mergeKey = over
+                                        carried.merging = over != null
                                         if (over != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
                                 }
@@ -404,7 +410,7 @@ fun HomeMainPage(
                                 when {
                                     // Rilasciata senza spostarla: menu dell'app.
                                     from == null -> if (held != null && held.folder == null) openMenu(held.apps.first())
-                                    over != null -> mergeApps(from, over)
+                                    over != null -> { carried.join(); mergeApps(from, over) }
                                     target != null && target != from -> moveApp(from, target)
                                 }
                                 reset()

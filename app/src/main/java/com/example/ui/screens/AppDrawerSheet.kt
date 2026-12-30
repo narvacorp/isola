@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.island.EyeScene
+import com.example.ui.island.LocalEyeStage
+import kotlinx.coroutines.delay
 import com.example.R
 import com.example.launcher.apps.formatCalculation
 import com.example.localizedContext
@@ -165,6 +168,10 @@ fun SwipeAppDrawerOverlay(
     val firstRow = remember(rows) { rows.filterIsInstance<DrawerItem.Apps>().firstOrNull() }
     LaunchedEffect(query) { listState.scrollToItem(0) }
     val hints = remember(query) { searchHints(query) }
+    // Una ricerca a vuoto: gli occhi cercano anche loro, una volta, quando chi scrive si ferma.
+    val stage = LocalEyeStage.current
+    val nothing = query.isNotBlank() && filtered.isEmpty() && hints.isEmpty()
+    LaunchedEffect(nothing) { if (nothing) { delay(500); stage.play(EyeScene.NOT_FOUND) } }
     val searchFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {

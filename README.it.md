@@ -15,7 +15,7 @@ Arriva un messaggio e lo spazio attorno alla fotocamera si sveglia: due occhi, u
 
 ## Cosa fa
 
-- **La pillola** mostra messaggi, chiamate, musica e timer mentre sei sulla Home. Un tocco la apre. Ha due occhi che reagiscono a quello che arriva. Si adatta a fori, notch e schermi interi, e puoi spostarla e ridimensionarla.
+- **La pillola** mostra messaggi, chiamate, musica e timer mentre sei sulla Home. Un tocco la apre. Ha due occhi che reagiscono a quello che succede: si riempiono mentre scarichi un file, ti accompagnano quando sposti un'icona e lasciano il posto a copertina e tempo quando ascolti musica. Si adatta a fori, notch e schermi interi, e puoi spostarla e ridimensionarla.
 - **La Home si riempie da sola** con le app che usi di più. Se preferisci, scegli tu: icone, cartelle, barra in basso e pagine.
 - **Widget** di Isola e delle altre app nella stessa pagina, nell'ordine che vuoi.
 - **La ricerca** trova app, apre le impostazioni ("wifi"), avvia timer ("timer 10") e fa i conti.
@@ -111,6 +111,6 @@ L'app pronta è in `app/build/outputs/apk/personal/`.
 
 Isola è software libero, distribuito con licenza [GPL-3.0](LICENSE): puoi usarla, studiarla e modificarla; se la ridistribuisci, il codice deve restare aperto. Nessuna garanzia.
 
-I caratteri Inter, Plus Jakarta Sans e JetBrains Mono appartengono ai rispettivi autori e seguono la SIL Open Font License.
+I caratteri Inter, Space Grotesk e JetBrains Mono appartengono ai rispettivi autori e seguono la SIL Open Font License.
 
 Isola è un progetto indipendente, non legato a Google, Apple o Motorola.

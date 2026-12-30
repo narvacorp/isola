@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.launcher.live.EyeMood
 import com.example.launcher.live.IslandMood
 import com.example.launcher.live.Sky
 import com.example.ui.theme.EmeraldMint
@@ -51,22 +52,26 @@ import java.util.Date
 
 private val Moonlight = Color(0xFFC9D4FF)
 
-/** La Island a riposo: ferma, ma dice come sta il telefono. Nessun fotogramma finche non cambia qualcosa. */
+/** Ai lati c'e qualcosa da leggere: gli occhi si fanno piccoli e la pillola si allarga. */
+internal val IslandMood.hasSides: Boolean get() = lively && (focusEndsAt != null || quiet || sky == Sky.RAIN || sky == Sky.SNOW)
+
+/** La Island a riposo: gli occhi e come sta il telefono. Nessun fotogramma finche non succede qualcosa. */
 @Composable
-internal fun IdleIslandPill(mood: IslandMood, holeWidth: Dp) {
+internal fun IdleIslandPill(mood: IslandMood, holeWidth: Dp, eyes: EyeMood, gaze: () -> Offset, tickle: Int) {
     val textContext = localizedContext()
     if (!mood.lively) return
     Box(Modifier.fillMaxSize()) {
         if (mood.charge != null) ChargeOutline(mood.charge)
         else if (mood.sky == Sky.HORIZON && !mood.quiet) HorizonGlow()
-        Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LivingEyes(holeWidth, eyes, if (mood.hasSides) EYES_SMALL else EYES_ALONE, gaze, tickle)
+        if (mood.hasSides) Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 when {
                     mood.focusEndsAt != null -> Icon(Icons.Rounded.CenterFocusStrong, textContext.getString(R.string.focus_on), Modifier.size(15.dp), SolarAmber)
                     mood.quiet -> Icon(Icons.Rounded.Bedtime, textContext.getString(R.string.do_not_disturb_on), Modifier.size(15.dp), Moonlight)
                 }
             }
-            Spacer(Modifier.width(holeWidth))
+            Spacer(Modifier.width(holeWidth + EYES_ROOM * 2))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 when {
                     mood.focusEndsAt != null -> SideText(textContext.getString(R.string.minutes_prime, rememberMinutesLeft(mood.focusEndsAt)), SolarAmber)

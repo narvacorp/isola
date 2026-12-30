@@ -74,6 +74,11 @@ P1 = prossima iterazione. Stati: fatto, in corso, da fare, da decidere.
 | I-72 | Pieghevoli: una regolazione della Island per ogni schermo (oggi e unica) | utente 22/12 | S | P3 | dopo la 1.0 |
 | I-73 | App multilingua: 26 lingue europee, notizie e testate secondo la lingua | utente 24/12 | L | P1 | fatto; manca la rilettura di madrelingua |
 | I-74 | Comandi della ricerca e riconoscimento di codici in altre lingue oltre a italiano e inglese | 24/12 | M | P3 | da fare |
+| I-75 | Occhi con più vita: si riempiono con un avanzamento, accompagnano le icone, giocano da fermi, lasciano il posto a musica e timer | utente 30/12 | L | P1 | fatto |
+| I-76 | Musica: tempo che manca a destra della copertina | utente 30/12 | S | P1 | fatto; da confermare con un lettore vero |
+| I-77 | Impostazioni divise in cinque sezioni | utente 30/12 | M | P1 | fatto |
+| I-78 | Altre scenette: app appena installata, sveglia spenta, rimbalzo al ritorno in Home, elastico al bordo | proposte 30/12 | S | P3 | da valutare, una per volta |
+| I-79 | Un interruttore solo per i giochi degli occhi | revisione 30/12 | S | P3 | solo se qualcuno lo chiede |
 | I-09 | Island sopra tutte le app (servizio di accessibilità) | iOS | L | chiuso | non serve: nelle altre app c\'è già l\'isola di sistema Motorola |
 
 ## Verso la 1.0

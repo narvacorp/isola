@@ -41,3 +41,13 @@
 - **Notizie:** edizione di Google News della lingua scelta, inglese dove non esiste. Le testate italiane sono proposte solo in italiano.
 - **Nomi:** nei testi «Dynamic Island» è diventato «Island», perché il primo è un marchio di Apple.
 - **Android 10 minimo:** Isola non si installa piu su Android 7, 8 e 9 (decisione dell'utente). Tre chiamate non protette sui sistemi vecchi corrette durante il controllo.
+
+## 2026-12-30: versione 1.1, gli occhi prendono vita
+
+- **Occhi:** si riempiono d'acqua con un avanzamento, saltano a tempo, scendono ad accompagnare l'icona trascinata, giocano quando la Home è ferma, si svegliano al mattino, si abbagliano con la torcia, cercano anche loro quando la ricerca è a vuoto. Tolte le palpebre inclinate, sembravano cattivi. Sorriso ridisegnato, senza guance.
+- **Musica, timer e batteria:** la pillola è tutta per loro. A destra della copertina c'è il tempo che manca.
+- **Impostazioni** divise in cinque sezioni. Colori di grafite e comandi neutri, carattere Space Grotesk.
+- **App riconosciute dal loro nome di categoria**, scorciatoie delle app nel menu della pressione lunga.
+- **Trovati in revisione e corretti:** un'animazione interrotta fermava gli occhi per sempre; il sorriso arrivava anche se l'avviso veniva tolto a mano; scritture da destra a sinistra.
+- **Prove:** 123 su 123, lint pulito. Visti su emulatore Android: acqua, giochi, trascinamento, cartella, ricerca, mattino, torcia, musica.
+- **Ancora da provare:** consumo di una giornata con gli occhi nuovi, lettore musicale vero, trascinamento nella barra in basso.

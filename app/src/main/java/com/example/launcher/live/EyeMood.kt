@@ -1,7 +1,7 @@
 package com.example.launcher.live
 
 /** Le espressioni degli occhi della Island. */
-enum class EyeMood { HAPPY, LOVE, LAUGH, CURIOUS, WOW, SLEEPY, WINK }
+enum class EyeMood { CALM, TENDER, HAPPY, LOVE, LAUGH, CURIOUS, WOW, SLEEPY, WINK }
 
 /** Un'occhiata a chi sta usando il telefono; [look] e la direzione, -1 a sinistra e 1 a destra. */
 data class EyeCue(val mood: EyeMood, val look: Int, val at: Long)
@@ -31,4 +31,58 @@ fun eyeMood(text: String, hour: Int): EyeMood = when {
     hour >= 23 || hour < 6 -> EyeMood.SLEEPY
     '?' in text -> EyeMood.CURIOUS
     else -> EyeMood.HAPPY
+}
+
+/** Il ritmo che un'app racconta nella sua notifica: [start] e un primo battito della misura, in SystemClock.elapsedRealtime(). */
+data class Pulse(val bpm: Int, val beats: Int, val start: Long)
+
+/** I numeri arrivano da altre app: quelli impossibili non fanno ballare nessuno. */
+fun pulseOf(bpm: Int, beats: Int, start: Long, now: Long): Pulse? =
+    if (bpm in 20..400 && start in 0..now + 60_000L) Pulse(bpm, beats.coerceIn(1, 16), start) else null
+
+/** Fra quanti millisecondi cade il prossimo battito e che posto ha nella misura, 0 il primo. */
+fun Pulse.next(now: Long): Pair<Long, Int> {
+    val period = 60_000.0 / bpm
+    val index = Math.floor((now - start) / period).toLong() + 1
+    return Math.ceil(start + index * period - now).toLong().coerceAtLeast(1L) to Math.floorMod(index, beats.toLong()).toInt()
+}
+
+/** L'espressione a riposo: racconta come sta il telefono e cambia solo quando cambia lui. */
+fun restingMood(quiet: Boolean, charging: Boolean, hour: Int, tired: Boolean = false): EyeMood = when {
+    tired && !charging -> EyeMood.TENDER
+    quiet || charging -> EyeMood.SLEEPY
+    hour >= 23 || hour < 6 -> EyeMood.SLEEPY
+    else -> EyeMood.CALM
+}
+
+/** Una volta al giorno, solo fra le 5 e le 11: chi si sveglia piu tardi non ha voglia di scherzi. */
+fun isNewMorning(lastDay: Long, today: Long, hour: Int): Boolean = lastDay != today && hour in 5..10
+
+/** Con che cosa giocano quando la Home e ferma da un po'. */
+enum class Toy(val millis: Int) { YOYO(7_000), PLANE(5_200) }
+
+/** Quanto e srotolato lo yo-yo, da 0 in mano a 1 in fondo: tre lanci, l'ultimo resta giu a girare. */
+fun yoyo(time: Float): Float {
+    val throws = time.coerceIn(0f, 1f) * 4
+    return when {
+        throws < 2 -> Math.sin(Math.PI * (throws % 1)).toFloat()
+        throws < 2.5f -> Math.sin(Math.PI * (throws - 2)).toFloat()
+        throws < 3.5f -> 1f
+        else -> Math.sin(Math.PI * (throws - 3)).toFloat().coerceAtLeast(0f)
+    }
+}
+
+/** I capricci di chi non ha nulla da fare. */
+enum class EyeWhim { BLINK, BLINK_TWICE, LOOK_AROUND, PEEK_DOWN, TILT, HOP, WINK, TENDER }
+
+/** Quasi sempre un battito di ciglia: il resto fa sorridere solo se e raro. [dice] da 0 a 99. */
+fun eyeWhim(dice: Int): EyeWhim = when {
+    dice < 40 -> EyeWhim.BLINK
+    dice < 52 -> EyeWhim.BLINK_TWICE
+    dice < 68 -> EyeWhim.LOOK_AROUND
+    dice < 78 -> EyeWhim.PEEK_DOWN
+    dice < 88 -> EyeWhim.TILT
+    dice < 93 -> EyeWhim.HOP
+    dice < 96 -> EyeWhim.TENDER
+    else -> EyeWhim.WINK
 }

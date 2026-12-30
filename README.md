@@ -15,7 +15,7 @@ A message arrives and the space around the camera wakes up: two eyes, a heart if
 
 ## What it does
 
-- **The pill** shows messages, calls, music and timers while you are on the Home screen. One tap opens it. Its two eyes react to what comes in. It adapts to punch holes, notches and full screens, and you can move and resize it.
+- **The pill** shows messages, calls, music and timers while you are on the Home screen. One tap opens it. Its two eyes react to what happens: they fill up while a file downloads, follow along when you move an icon, and make room for cover and time when you play music. It adapts to punch holes, notches and full screens, and you can move and resize it.
 - **The Home fills itself** with the apps you use most. If you prefer, you choose: icons, folders, dock and pages.
 - **Widgets** from Isola and from other apps on the same page, in the order you want.
 - **Search** finds apps, opens settings ("wifi"), starts timers ("timer 10") and does sums.
@@ -107,6 +107,6 @@ Working notes are in Italian: [decisions](docs/decisioni.md), [backlog](docs/BAC
 
 Isola is free software under [GPL-3.0](LICENSE): you can use, study and change it; if you redistribute it, the code must stay open. No warranty.
 
-The Inter, Plus Jakarta Sans and JetBrains Mono fonts belong to their authors and follow the SIL Open Font License.
+The Inter, Space Grotesk and JetBrains Mono fonts belong to their authors and follow the SIL Open Font License.
 
 Isola is an independent project, not affiliated with Google, Apple or Motorola.

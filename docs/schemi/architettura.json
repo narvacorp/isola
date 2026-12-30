@@ -1,0 +1,214 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "Isola, com'è fatta",
+  "locale": "en",
+  "output": "architettura.html",
+  "quality_profile": "standard",
+  "legend": {
+   "entries": {
+    "frontend": {
+     "label": "Schermate"
+    },
+    "backend": {
+     "label": "Logica"
+    },
+    "database": {
+     "label": "Dati sul telefono"
+    },
+    "external": {
+     "label": "Fuori dall'app"
+    },
+    "cloud": {
+     "label": "In rete"
+    },
+    "security": {
+     "label": "Protezione"
+    }
+   }
+  }
+ },
+ "layout": {
+  "mode": "grid"
+ },
+ "components": [
+  {
+   "id": "home",
+   "type": "frontend",
+   "icon": "mobile",
+   "label": "Home e pagine",
+   "sublabel": "app, cartelle, widget",
+   "row": 0,
+   "col": 0
+  },
+  {
+   "id": "vm",
+   "type": "backend",
+   "icon": "brain",
+   "label": "LauncherViewModel",
+   "sublabel": "stato della Home",
+   "row": 0,
+   "col": 1
+  },
+  {
+   "id": "apps",
+   "type": "backend",
+   "icon": "search",
+   "label": "App installate",
+   "sublabel": "categorie e uso",
+   "row": 0,
+   "col": 2
+  },
+  {
+   "id": "android",
+   "type": "external",
+   "icon": "server",
+   "label": "Android",
+   "sublabel": "app e scorciatoie",
+   "row": 0,
+   "col": 3
+  },
+  {
+   "id": "pill",
+   "type": "frontend",
+   "icon": "star",
+   "label": "Pillola",
+   "sublabel": "occhi, schede, comandi",
+   "row": 1,
+   "col": 0
+  },
+  {
+   "id": "feed",
+   "type": "backend",
+   "icon": "sync",
+   "label": "IslandFeed",
+   "sublabel": "che cosa viene prima",
+   "row": 1,
+   "col": 1
+  },
+  {
+   "id": "listen",
+   "type": "backend",
+   "icon": "bell",
+   "label": "Ascolto notifiche",
+   "sublabel": "riconosce il tipo",
+   "row": 1,
+   "col": 2
+  },
+  {
+   "id": "others",
+   "type": "external",
+   "icon": "mobile",
+   "label": "Altre app",
+   "sublabel": "avvisi e avanzamento",
+   "row": 1,
+   "col": 3
+  },
+  {
+   "id": "safe",
+   "type": "security",
+   "icon": "lock",
+   "label": "SafeStart",
+   "sublabel": "Home di emergenza",
+   "row": 2,
+   "col": 0
+  },
+  {
+   "id": "pref",
+   "type": "database",
+   "icon": "database",
+   "label": "Preferenze",
+   "sublabel": "disposizione e copie",
+   "row": 2,
+   "col": 1
+  },
+  {
+   "id": "live",
+   "type": "backend",
+   "icon": "globe",
+   "label": "Meteo e notizie",
+   "sublabel": "solo se richiesti",
+   "row": 2,
+   "col": 2
+  },
+  {
+   "id": "net",
+   "type": "cloud",
+   "icon": "cloud",
+   "label": "Open-Meteo, Google",
+   "sublabel": "città o argomento",
+   "row": 2,
+   "col": 3
+  }
+ ],
+ "connections": [
+  {
+   "from": "home",
+   "to": "vm",
+   "label": "gesti",
+   "variant": "emphasis"
+  },
+  {
+   "from": "vm",
+   "to": "apps",
+   "label": "elenco"
+  },
+  {
+   "from": "apps",
+   "to": "android",
+   "label": "chiede"
+  },
+  {
+   "from": "feed",
+   "to": "pill",
+   "label": "mostra",
+   "variant": "emphasis"
+  },
+  {
+   "from": "listen",
+   "to": "feed",
+   "label": "avvisi",
+   "variant": "emphasis"
+  },
+  {
+   "from": "others",
+   "to": "listen",
+   "label": "notifiche"
+  },
+  {
+   "from": "vm",
+   "to": "pref",
+   "label": "salva"
+  },
+  {
+   "from": "vm",
+   "to": "live",
+   "label": "aggiorna"
+  },
+  {
+   "from": "live",
+   "to": "net",
+   "label": "Internet",
+   "variant": "security"
+  }
+ ],
+ "cards": [
+  {
+   "dot": "emerald",
+   "title": "Regole",
+   "items": [
+    "Le notifiche restano sul telefono.",
+    "A Home ferma non disegna e non calcola nulla."
+   ]
+  },
+  {
+   "dot": "amber",
+   "title": "Attenzione",
+   "items": [
+    "La pillola si vede solo sulla Home.",
+    "Un'app nuova si vede nella pillola se usa gli avvisi normali di Android."
+   ]
+  }
+ ]
+}

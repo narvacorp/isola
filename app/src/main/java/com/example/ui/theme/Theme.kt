@@ -52,7 +52,7 @@ private val LightGlassPalette = GlassPalette(
     content = Color(0xFF0E1424),
     subContent = Color(0xD933415C),
     dockFill = Color(0x94F0F5FF),
-    accentCyan = Color(0xFF0077C2),
+    accentCyan = Color(0xFF00666D),
     accentViolet = Color(0xFF5D46D4),
     accentCoral = Color(0xFFD94158),
     accentMint = Color(0xFF0B9D6D),
@@ -61,11 +61,17 @@ private val LightGlassPalette = GlassPalette(
 
 val LocalGlassPalette = staticCompositionLocalOf { DarkGlassPalette }
 
+// I comandi sono neutri apposta: l'unica luce colorata e quella degli occhi e di cio che accade.
 private val DarkColorScheme = darkColorScheme(
-    primary = AuroraCyan,
-    onPrimary = Color(0xFF042030),
-    secondary = IrisViolet,
-    onSecondary = Color(0xFF1A1047),
+    primary = Color(0xFFF1F4F8),
+    onPrimary = Color(0xFF12181F),
+    primaryContainer = Color(0xFF394656),
+    onPrimaryContainer = Color(0xFFF3F6F9),
+    secondary = AuroraCyan,
+    onSecondary = Color(0xFF002022),
+    secondaryContainer = Color(0xFF252F3B),
+    onSecondaryContainer = DarkOnSurface,
+    surfaceContainerHighest = Color(0xFF252F3B),
     tertiary = EmeraldMint,
     background = DarkBackground,
     onBackground = DarkOnSurface,
@@ -78,10 +84,15 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF0077C2),
+    primary = Color(0xFF17212D),
     onPrimary = Color.White,
-    secondary = Color(0xFF5D46D4),
+    primaryContainer = Color(0xFFD9E1EA),
+    onPrimaryContainer = Color(0xFF0F172A),
+    secondary = Color(0xFF00666D),
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD0F7F9),
+    onSecondaryContainer = Color(0xFF002D30),
+    surfaceContainerHighest = Color(0xFFE9EFF5),
     tertiary = Color(0xFF0B9D6D),
     background = LightBackground,
     onBackground = LightOnSurface,
@@ -95,9 +106,9 @@ private val LightColorScheme = lightColorScheme(
 
 val AppShapes = Shapes(
     small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(22.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(18.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 object IsolaTheme {
@@ -118,7 +129,7 @@ fun IsolaLauncherTheme(
         else -> lerp(accent, Color.Black, 0.45f)
     }
     val animated by animateColorAsState(target, tween(600), label = "accent")
-    val colorScheme = (if (darkTheme) DarkColorScheme else LightColorScheme).copy(primary = animated)
+    val colorScheme = (if (darkTheme) DarkColorScheme else LightColorScheme).copy(secondary = animated)
     val glassPalette = (if (darkTheme) DarkGlassPalette else LightGlassPalette).copy(accentCyan = animated)
 
     CompositionLocalProvider(LocalGlassPalette provides glassPalette) {

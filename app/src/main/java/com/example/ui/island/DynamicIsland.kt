@@ -1,5 +1,6 @@
 package com.example.ui.island
 
+import androidx.compose.foundation.layout.absoluteOffset
 import com.example.R
 import com.example.localizedContext
 
@@ -8,6 +9,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import com.example.launcher.live.EyeCue
 import com.example.launcher.live.eyeMood
+import com.example.launcher.live.restingMood
+import com.example.launcher.LiveNotifications
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -126,6 +130,10 @@ fun DynamicIslandOverlay(
     nowPlaying: NowPlaying?,
     mood: IslandMood,
     cue: EyeCue?,
+    /** Dove guardano gli occhi: x da -1 a 1, y da 0 (qui) a 1 (in fondo allo schermo). */
+    gaze: () -> Offset,
+    /** Vero se la Home e libera, senza altro aperto sopra: solo li gli occhi giocano. */
+    homeFree: Boolean,
     onTools: () -> Unit,
     onTouched: () -> Unit,
     onToggleExpand: () -> Unit,
@@ -168,17 +176,48 @@ fun DynamicIslandOverlay(
         if (cue != null) delay(1_900L)
         glance = null
     }
-    val eyes = if (tuning) TuningCue else glance?.takeIf {
-        mood.lively && !mood.quiet && mood.focusEndsAt == null && !isExpanded && greeting == null &&
-            primary?.type != IslandType.INCOMING_CALL && primary?.type != IslandType.ACTIVE_CALL
+    val eyes = if (tuning) TuningCue else null
+    // Un file arrivato, una stampa finita: un sorriso, una volta sola.
+    val finished by LiveNotifications.finished.collectAsState()
+    var smiling by remember { mutableStateOf(false) }
+    LaunchedEffect(finished) {
+        smiling = SystemClock.elapsedRealtime() - finished < 3_000L
+        if (smiling) delay(2_400L)
+        smiling = false
     }
+    // Copertina, tempi e batteria hanno la pillola tutta per se. Gli occhi restano solo dove sono loro a raccontare:
+    // si riempiono con un avanzamento e battono il tempo del metronomo.
+    val company = mood.lively && primary != null && !tuning && (primary.type == IslandType.PROGRESS || primary.notification?.pulse != null)
+    // Il solletico: a toccarli ridono.
+    var tickle by remember { mutableIntStateOf(0) }
+    val feeling = when {
+        // Un avanzamento passa davanti a tutto: gli occhi sono il bicchiere.
+        primary?.type == IslandType.PROGRESS -> EyeMood.CALM
+        smiling -> EyeMood.HAPPY
+        !mood.quiet && mood.focusEndsAt == null && glance != null -> glance!!.mood
+        else -> restingMood(
+            mood.quiet || mood.focusEndsAt != null, mood.charge != null,
+            java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+            tired = primary?.type == IslandType.BATTERY && !primary.isCharging,
+        )
+    }
+    val carried = LocalCarriedIcon.current
+    val density = LocalDensity.current
+    val play = rememberIslandPlay(
+        homeFree && !carried.eyesOut && mood.lively && primary == null && alwaysVisible && !tuning && !mood.quiet && mood.focusEndsAt == null && !mood.hasSides && !smiling, gaze,
+    )
+    // Chi tocca lo schermo passa davanti al gioco.
+    val watching = remember(gaze, play) { { gaze().takeIf { it != Offset.Zero } ?: play.gaze } }
+    // Si allarga solo se resta centrata sul foro: con la fotocamera di lato gli occhi ci finirebbero sotto.
+    val roomy = geometry.compactWidth + EYES_ROOM
+    val pillWidth = if ((company || (primary == null && mood.hasSides)) && geometry.offsetFor(roomy) == geometry.offsetFor(geometry.compactWidth)) roomy else geometry.compactWidth
     // Con caratteri grandi la scheda cresce insieme al testo.
     val fontGrowth = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     val shouldShow = alwaysVisible || primary != null || tuning
 
     val targetWidth = when {
         isExpanded && primary != null -> minOf(356.dp, LocalConfiguration.current.screenWidthDp.dp - 16.dp)
-        primary != null || eyes != null -> geometry.compactWidth
+        primary != null || eyes != null || mood.hasSides -> pillWidth
         else -> geometry.idleWidth
     }
     val targetHeight = when {
@@ -212,6 +251,7 @@ fun DynamicIslandOverlay(
     }
     val haloAlpha = halo.value
 
+    val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
 
@@ -219,9 +259,18 @@ fun DynamicIslandOverlay(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        if (!tuning) IslandTrip(
+            carried,
+            home = { with(density) { Offset(screen.width / 2f + geometry.offsetFor(animWidth).toPx(), (geometry.compactTop + geometry.height / 2).toPx()) } },
+            enabled = mood.lively && primary == null && !isExpanded,
+        )
+        IslandPlayground(
+            play, geometry.offsetFor(animWidth), geometry.compactTop, geometry.compactTop + geometry.height, geometry.holeWidth,
+            Modifier.fillMaxWidth().height(geometry.compactTop + geometry.height + 200.dp),
+        )
         AnimatedVisibility(
             visible = shouldShow,
-            modifier = Modifier.offset { IntOffset(geometry.offsetFor(animWidth).roundToPx(), geometry.compactTop.roundToPx()) },
+            modifier = Modifier.absoluteOffset { IntOffset(geometry.offsetFor(animWidth).roundToPx(), geometry.compactTop.roundToPx()) },
             enter = scaleIn(spring(dampingRatio = 0.68f)) + fadeIn(),
             exit = scaleOut(tween(150)) + fadeOut(tween(120)),
         ) {
@@ -247,6 +296,7 @@ fun DynamicIslandOverlay(
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                tickle++
                                 onTouched()
                             }
                         }
@@ -368,14 +418,14 @@ fun DynamicIslandOverlay(
                             IslandEyes(geometry.holeWidth, face.mood, face.look)
                         } else if (primary != null) {
                             if (primary.id == greeting) {
-                                val feeling = remember(primary.id) {
+                                val greet = remember(primary.id) {
                                     eyeMood(primary.notification?.text.orEmpty(), java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
                                 }
-                                IslandEyes(geometry.holeWidth, feeling)
+                                IslandEyes(geometry.holeWidth, greet)
                             }
-                            else CompactIslandPill(primary = primary, holeWidth = geometry.holeWidth)
-                        } else {
-                            IdleIslandPill(mood, geometry.holeWidth)
+                            else CompactIslandPill(primary, nowPlaying, geometry.holeWidth, feeling.takeIf { company }, gaze, tickle)
+                        } else if (!carried.eyesOut) {
+                            IdleIslandPill(mood, geometry.holeWidth, if (play.toy != null) EyeMood.CALM else feeling, watching, tickle)
                         }
                     }
                 }
@@ -383,7 +433,7 @@ fun DynamicIslandOverlay(
                 // Detached trailing mini-bubble when 2+ activities exist in compact mode
                 AnimatedVisibility(
                     visible = !isExpanded && secondary != null && activities.size >= 2,
-                    modifier = Modifier.offset(x = bubbleOffset(geometry)),
+                    modifier = Modifier.absoluteOffset(x = bubbleOffset(geometry, pillWidth)),
                     enter = scaleIn(spring(dampingRatio = 0.62f)) + fadeIn(),
                     exit = scaleOut(tween(140)) + fadeOut(tween(100)),
                 ) {
@@ -419,9 +469,9 @@ fun DynamicIslandOverlay(
 private val TuningCue = EyeCue(EyeMood.HAPPY, 0, 0L)
 
 /** La bollicina del secondo avviso sta a destra; se li non c'e posto, a sinistra. */
-private fun bubbleOffset(geometry: IslandGeometry): Dp {
-    val reach = geometry.compactWidth / 2 + 20.dp
-    val right = geometry.offsetFor(geometry.compactWidth) + reach + 20.dp
+private fun bubbleOffset(geometry: IslandGeometry, width: Dp): Dp {
+    val reach = width / 2 + 20.dp
+    val right = geometry.offsetFor(width) + reach + 20.dp
     return if (right <= geometry.screenWidth / 2) reach else -reach
 }
 
@@ -437,7 +487,11 @@ private fun expandedHeightFor(activity: IslandActivity) = when (activity.type) {
 
 /** Contenuto ai due lati del foro: a sinistra chi, a destra cosa. Al centro resta la fotocamera. */
 @Composable
-private fun CompactIslandPill(primary: IslandActivity, holeWidth: androidx.compose.ui.unit.Dp) {
+private fun CompactIslandPill(primary: IslandActivity, nowPlaying: NowPlaying?, holeWidth: Dp, eyes: EyeMood?, gaze: () -> Offset, tickle: Int) {
+    if (eyes != null) LivingEyes(
+        holeWidth, eyes, EYES_SMALL, gaze, tickle, primary.notification?.pulse,
+        primary.progress?.takeIf { primary.type == IslandType.PROGRESS }?.coerceIn(0f, 1f), primary.id,
+    )
     Row(
         modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -445,11 +499,16 @@ private fun CompactIslandPill(primary: IslandActivity, holeWidth: androidx.compo
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             IslandMiniVisual(activity = primary, sizeDp = 23)
         }
-        Spacer(Modifier.width(holeWidth + 4.dp))
+        Spacer(Modifier.width(holeWidth + if (eyes != null) EYES_ROOM * 2 else 4.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             val clock = rememberChronometer(primary.chronometerBase, primary.countDown)
             when {
-                primary.type == IslandType.MUSIC -> EqualizerBars(primary.isPlaying, primary.accent)
+                primary.type == IslandType.MUSIC -> {
+                    val left = nowPlaying?.let { rememberTimeLeft(it) }
+                    // Oltre l'ora i numeri non ci stanno: restano le barrette.
+                    if (left != null && left < 3_600_000L) CompactText(formatSeconds(localizedContext(), (left / 1_000L).toInt()), primary.accent)
+                    else EqualizerBars(primary.isPlaying, primary.accent)
+                }
                 primary.type == IslandType.BATTERY || primary.type == IslandType.HINT -> CompactText(primary.badgeText, primary.accent)
                 clock != null -> CompactText(clock, primary.accent)
                 primary.notification?.critical != null -> CompactText(primary.notification.critical, primary.accent)
@@ -509,6 +568,24 @@ internal fun rememberChronometer(base: Long?, countDown: Boolean): String? {
     }
     val seconds = (if (countDown) base - now else now - base).coerceAtLeast(0L) / 1_000L
     return formatSeconds(localizedContext(), seconds.toInt())
+}
+
+/** Quanto manca alla fine del brano, un aggiornamento al secondo; null se il lettore non dice la durata. */
+@Composable
+private fun rememberTimeLeft(playing: NowPlaying): Long? {
+    if (playing.durationMs <= 0) return null
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(playing.isPlaying, playing.positionUpdatedAtElapsed, owner) {
+        now = SystemClock.elapsedRealtime()
+        if (playing.isPlaying) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = SystemClock.elapsedRealtime()
+                delay(1_000L)
+            }
+        }
+    }
+    return (playing.durationMs - playing.positionAt(now)).coerceAtLeast(0L)
 }
 
 @Composable

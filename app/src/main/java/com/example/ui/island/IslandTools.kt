@@ -1,5 +1,6 @@
 package com.example.ui.island
 
+import androidx.compose.foundation.layout.absoluteOffset
 import com.example.R
 import com.example.localizedContext
 
@@ -154,7 +155,7 @@ fun IslandToolsOverlay(
         ) {
             val shape = RoundedCornerShape(36.dp)
             Column(
-                Modifier.offset { IntOffset(geometry.offsetFor(width + (full - 236.dp) * breath.value).roundToPx(), geometry.compactTop.roundToPx()) }
+                Modifier.absoluteOffset { IntOffset(geometry.offsetFor(width + (full - 236.dp) * breath.value).roundToPx(), geometry.compactTop.roundToPx()) }
                     .width(width + (full - 236.dp) * breath.value).height(height + 70.dp * breath.value)
                     .clip(shape).background(IslandObsidian).border(1.dp, Color.White.copy(alpha = 0.16f), shape)
                     .clickable(remember { MutableInteractionSource() }, null) {}

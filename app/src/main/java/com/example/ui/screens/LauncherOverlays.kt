@@ -1,5 +1,27 @@
 package com.example.ui.screens
 
+import com.example.ui.island.LivingEyes
+import com.example.launcher.live.EyeMood
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.RemoveRedEye
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import com.example.localizedContext
 
 import com.example.launcher.orderedPages
@@ -474,371 +496,475 @@ fun SettingsBottomSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
+        // Un menu corto e una pagina per argomento: nessuno deve scorrere trenta voci per trovarne una.
+        var section by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+        BackHandler(section != null) { section = null }
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = {
+                val way = if (targetState != null) 1 else -1
+                (slideInHorizontally(tween(220)) { way * it / 5 } + fadeIn(tween(220))) togetherWith fadeOut(tween(90))
+            },
+            label = "settingsSection",
+        ) { open ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            // Wallpapers
-            Text(textContext.getString(R.string.home_wallpaper), style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WallpaperThumb(
-                    label = textContext.getString(R.string.aurora),
-                    resId = R.drawable.img_wallpaper_aurora,
-                    selected = state.prefs.wallpaperPreset == WallpaperPreset.AURORA,
-                    onClick = { onSelectWallpaper(WallpaperPreset.AURORA, "") },
-                    modifier = Modifier.weight(1f),
-                )
-                WallpaperThumb(
-                    label = textContext.getString(R.string.sunset),
-                    resId = R.drawable.img_wallpaper_dusk,
-                    selected = state.prefs.wallpaperPreset == WallpaperPreset.DUSK,
-                    onClick = { onSelectWallpaper(WallpaperPreset.DUSK, "") },
-                    modifier = Modifier.weight(1f),
-                )
-                WallpaperThumb(
-                    label = textContext.getString(R.string.emerald),
-                    resId = R.drawable.img_wallpaper_emerald,
-                    selected = state.prefs.wallpaperPreset == WallpaperPreset.EMERALD,
-                    onClick = { onSelectWallpaper(WallpaperPreset.EMERALD, "") },
-                    modifier = Modifier.weight(1f),
-                )
-                Surface(
-                    onClick = {
-                        onPickPhoto()
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(86.dp)
-                        .border(if (state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM) 2.5.dp else 1.dp,
-                            if (state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            RoundedCornerShape(16.dp)),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(Icons.Rounded.PhotoLibrary, textContext.getString(R.string.gallery), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(textContext.getString(R.string.photos), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (open != null) IconButton({ section = null }, Modifier.offset(x = (-12).dp).testTag("settings_back")) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, textContext.getString(R.string.settings_back), tint = MaterialTheme.colorScheme.onSurface)
                 }
+                Text(
+                    text = textContext.getString(open?.title ?: R.string.settings_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
             }
-
-            // Grid Columns
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(textContext.getString(R.string.home_icon_columns), style = MaterialTheme.typography.titleSmall)
-                    Text(textContext.getString(R.string.compact_4_columns_or_wide_5_columns), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(4, 5).forEach { cols ->
-                        Surface(
-                            onClick = { onSetGridColumns(cols) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (state.prefs.gridColumns == cols) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        ) {
-                            Text(
-                                text = textContext.resources.getQuantityString(R.plurals.columns, cols, cols),
-                                color = if (state.prefs.gridColumns == cols) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 14.dp),
-                            )
+            when (open) {
+                null -> {
+                    // Cio che manca perche Isola funzioni bene sta in cima, e sparisce una volta fatto.
+                    if (!state.isDefaultLauncher) {
+                        ActionSettingCard(
+                            title = stringResource(R.string.default_launcher_title),
+                            description = stringResource(R.string.default_launcher_desc),
+                            buttonLabel = stringResource(R.string.default_launcher_action),
+                            icon = Icons.Rounded.Home,
+                            onClick = onRequestDefaultLauncher,
+                        )
+                    }
+                    if (!state.notifAccessGranted) {
+                        ActionSettingCard(
+                            title = stringResource(R.string.permission_notif_title),
+                            description = stringResource(R.string.permission_notif_desc),
+                            buttonLabel = stringResource(R.string.permission_notif_action),
+                            icon = Icons.Rounded.NotificationsActive,
+                            onClick = onOpenNotifAccess,
+                        )
+                    }
+                    SettingsCard {
+                        SettingsSection.entries.forEach { item ->
+                            SectionRow(
+                                textContext.getString(item.title), item.about.joinToString(", ") { textContext.getString(it) }, item.icon,
+                            ) { section = item }
                         }
                     }
                 }
-            }
-
-            // Curved Edge Margin selector (Motorola Edge 60 6.67" quad-curved display)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(textContext.getString(R.string.curved_screen_margins), style = MaterialTheme.typography.titleSmall)
-                    Text(textContext.getString(R.string.protects_icons_and_gestures_at_the_edges), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(14 to R.string.basic, 20 to R.string.edge, 26 to R.string.wide).forEach { (dpVal, label) ->
+                SettingsSection.LOOK -> {
+                    // Wallpapers
+                    Text(textContext.getString(R.string.home_wallpaper), style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        WallpaperThumb(
+                            label = textContext.getString(R.string.aurora),
+                            resId = R.drawable.img_wallpaper_aurora,
+                            selected = state.prefs.wallpaperPreset == WallpaperPreset.AURORA,
+                            onClick = { onSelectWallpaper(WallpaperPreset.AURORA, "") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WallpaperThumb(
+                            label = textContext.getString(R.string.sunset),
+                            resId = R.drawable.img_wallpaper_dusk,
+                            selected = state.prefs.wallpaperPreset == WallpaperPreset.DUSK,
+                            onClick = { onSelectWallpaper(WallpaperPreset.DUSK, "") },
+                            modifier = Modifier.weight(1f),
+                        )
+                        WallpaperThumb(
+                            label = textContext.getString(R.string.emerald),
+                            resId = R.drawable.img_wallpaper_emerald,
+                            selected = state.prefs.wallpaperPreset == WallpaperPreset.EMERALD,
+                            onClick = { onSelectWallpaper(WallpaperPreset.EMERALD, "") },
+                            modifier = Modifier.weight(1f),
+                        )
                         Surface(
-                            onClick = { onSetEdgeMargin(dpVal) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (state.prefs.edgeSafeMarginDp == dpVal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        ) {
-                            Text(
-                                text = textContext.getString(label),
-                                color = if (state.prefs.edgeSafeMarginDp == dpVal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 10.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Dock Height & Vertical Offset sliders
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(textContext.getString(R.string.dock_height), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = textContext.getString(R.string.dimension_dp, state.prefs.dockHeightDp),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 12.sp,
-                        fontFamily = MonoFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Slider(
-                    value = state.prefs.dockHeightDp.toFloat(),
-                    onValueChange = { onSetDockHeight(it.toInt().coerceIn(60, 104)) },
-                    valueRange = 60f..104f,
-                    modifier = Modifier.testTag("settings_dock_height_slider").semantics { contentDescription = textContext.getString(R.string.dock_height) },
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(textContext.getString(R.string.vertical_dock_position), style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = textContext.getString(R.string.dimension_dp, state.prefs.dockBottomOffsetDp),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 12.sp,
-                        fontFamily = MonoFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Slider(
-                    value = state.prefs.dockBottomOffsetDp.toFloat(),
-                    onValueChange = { onSetDockBottomOffset(it.toInt().coerceIn(0, 120)) },
-                    valueRange = 0f..120f,
-                    modifier = Modifier.testTag("settings_dock_offset_slider").semantics { contentDescription = textContext.getString(R.string.vertical_dock_position) },
-                )
-            }
-
-            // Live Icon Shape Preview + Slider + Presets
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val shapeLabel = when {
-                    state.prefs.iconCornerPercent <= 16 -> textContext.getString(R.string.square)
-                    state.prefs.iconCornerPercent <= 34 -> textContext.getString(R.string.rounded)
-                    else -> textContext.getString(R.string.round)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(textContext.getString(R.string.icon_shape), style = MaterialTheme.typography.titleSmall)
-                    Text(shapeLabel, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(vertical = 12.dp, horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val previewColors = listOf(AuroraCyan, IrisViolet, EmeraldMint, DuskCoral)
-                    val previewIcons = listOf(Icons.Rounded.Wifi, Icons.Rounded.MusicNote, Icons.Rounded.Call, Icons.Rounded.Timer)
-                    val previewShape = RoundedCornerShape(percent = state.prefs.iconCornerPercent.coerceIn(6, 50))
-                    previewColors.forEachIndexed { idx, col ->
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(previewShape)
-                                .background(col.copy(alpha = 0.28f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(previewIcons[idx], null, tint = col, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-
-                Slider(
-                    value = state.prefs.iconCornerPercent.toFloat(),
-                    onValueChange = { onSetIconCorner(it.toInt()) },
-                    valueRange = 6f..50f,
-                    modifier = Modifier.semantics { contentDescription = textContext.getString(R.string.icon_shape) },
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ICON_SHAPES.forEach { (pct, label) ->
-                        Surface(
-                            onClick = { onSetIconCorner(pct) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (kotlin.math.abs(state.prefs.iconCornerPercent - pct) <= 3) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
+                            onClick = {
+                                onPickPhoto()
                             },
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(86.dp)
+                                .border(if (state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM) 2.5.dp else 1.dp,
+                                    if (state.prefs.wallpaperPreset == WallpaperPreset.CUSTOM) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    RoundedCornerShape(16.dp)),
                         ) {
-                            Text(
-                                text = textContext.getString(label),
-                                color = if (kotlin.math.abs(state.prefs.iconCornerPercent - pct) <= 3) {
-                                    MaterialTheme.colorScheme.onPrimary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
-                            )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(Icons.Rounded.PhotoLibrary, textContext.getString(R.string.gallery), tint = MaterialTheme.colorScheme.primary)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(textContext.getString(R.string.photos), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
                         }
                     }
-                }
-            }
-
-            SettingSwitchRow(textContext.getString(R.string.app_name_labels), state.prefs.showLabels, onSetShowLabels)
-            SettingSwitchRow(textContext.getString(R.string.most_used_apps_on_home), state.prefs.homeAuto, onSetHomeAuto)
-            SettingSwitchRow(textContext.getString(R.string.open_keyboard_with_app_list), state.prefs.instantSearch, onSetInstantSearch)
-            SettingSwitchRow(textContext.getString(R.string.dim_wallpaper_at_night), state.prefs.nightDim, onSetNightDim)
-            SettingSwitchRow(textContext.getString(R.string.colors_from_wallpaper), state.prefs.wallpaperAccent, onSetWallpaperAccent)
-            ActionSettingCard(
-                title = textContext.getString(R.string.weather),
-                description = state.prefs.weatherCity?.name ?: textContext.getString(R.string.choose_your_city),
-                buttonLabel = textContext.getString(R.string.change),
-                icon = Icons.Rounded.LocationOn,
-                onClick = onChooseCity,
-            )
-            ActionSettingCard(
-                title = textContext.getString(R.string.most_used_apps),
-                description = if (state.usageAccessGranted) textContext.getString(R.string.usage_access_enabled) else textContext.getString(R.string.allow_usage_access),
-                buttonLabel = if (state.usageAccessGranted) textContext.getString(R.string.manage) else textContext.getString(R.string.permission_notif_action),
-                icon = Icons.Rounded.Android,
-                onClick = onOpenUsageAccess,
-            )
-
-            Text(textContext.getString(R.string.pages_left_to_right), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            val order = state.prefs.orderedPages()
-            for (id in order) key(id) {
-                val theme = ThematicPage.entries.firstOrNull { it.name == id }
-                val own = state.prefs.customPages.firstOrNull { it.id == id }
-                val title = theme?.let { textContext.getString(it.labelRes) } ?: own?.title ?: if (id == HOME_PAGE) textContext.getString(R.string.page_home) else textContext.getString(R.string.edit_mode_add_widget)
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ onMovePage(id, -1) }, enabled = id != order.first()) { Icon(Icons.Rounded.KeyboardArrowUp, textContext.getString(R.string.move_earlier_2, title)) }
-                    IconButton({ onMovePage(id, 1) }, enabled = id != order.last()) { Icon(Icons.Rounded.KeyboardArrowDown, textContext.getString(R.string.move_later_2, title)) }
-                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        if (theme != null) Text(textContext.getString(theme.subtitleRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SettingsCard {
+                        SettingSwitchRow(textContext.getString(R.string.colors_from_wallpaper), state.prefs.wallpaperAccent, onSetWallpaperAccent)
+                        SettingSwitchRow(textContext.getString(R.string.dim_wallpaper_at_night), state.prefs.nightDim, onSetNightDim)
                     }
-                    if (theme != null) Switch(
-                        checked = theme in state.prefs.enabledThematicPages, onCheckedChange = { onToggleThematicPage(theme, it) },
-                        modifier = Modifier.semantics { contentDescription = title },
+                    // Live Icon Shape Preview + Slider + Presets
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val shapeLabel = when {
+                            state.prefs.iconCornerPercent <= 16 -> textContext.getString(R.string.square)
+                            state.prefs.iconCornerPercent <= 34 -> textContext.getString(R.string.rounded)
+                            else -> textContext.getString(R.string.round)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(textContext.getString(R.string.icon_shape), style = MaterialTheme.typography.titleSmall)
+                            Text(shapeLabel, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(vertical = 12.dp, horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val previewColors = listOf(AuroraCyan, IrisViolet, EmeraldMint, DuskCoral)
+                            val previewIcons = listOf(Icons.Rounded.Wifi, Icons.Rounded.MusicNote, Icons.Rounded.Call, Icons.Rounded.Timer)
+                            val previewShape = RoundedCornerShape(percent = state.prefs.iconCornerPercent.coerceIn(6, 50))
+                            previewColors.forEachIndexed { idx, col ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(previewShape)
+                                        .background(col.copy(alpha = 0.28f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(previewIcons[idx], null, tint = col, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+
+                        Slider(
+                            value = state.prefs.iconCornerPercent.toFloat(),
+                            onValueChange = { onSetIconCorner(it.toInt()) },
+                            valueRange = 6f..50f,
+                            modifier = Modifier.semantics { contentDescription = textContext.getString(R.string.icon_shape) },
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ICON_SHAPES.forEach { (pct, label) ->
+                                Surface(
+                                    onClick = { onSetIconCorner(pct) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (kotlin.math.abs(state.prefs.iconCornerPercent - pct) <= 3) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                ) {
+                                    Text(
+                                        text = textContext.getString(label),
+                                        color = if (kotlin.math.abs(state.prefs.iconCornerPercent - pct) <= 3) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 12.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    SettingsCard {
+                        SettingSwitchRow(textContext.getString(R.string.app_name_labels), state.prefs.showLabels, onSetShowLabels)
+                    }
+                }
+                SettingsSection.HOME -> {
+                    // Grid Columns
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(textContext.getString(R.string.home_icon_columns), style = MaterialTheme.typography.titleSmall)
+                            Text(textContext.getString(R.string.compact_4_columns_or_wide_5_columns), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(4, 5).forEach { cols ->
+                                Surface(
+                                    onClick = { onSetGridColumns(cols) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (state.prefs.gridColumns == cols) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Text(
+                                        text = textContext.resources.getQuantityString(R.plurals.columns, cols, cols),
+                                        color = if (state.prefs.gridColumns == cols) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 14.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Curved Edge Margin selector (Motorola Edge 60 6.67" quad-curved display)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(textContext.getString(R.string.curved_screen_margins), style = MaterialTheme.typography.titleSmall)
+                            Text(textContext.getString(R.string.protects_icons_and_gestures_at_the_edges), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(14 to R.string.basic, 20 to R.string.edge, 26 to R.string.wide).forEach { (dpVal, label) ->
+                                Surface(
+                                    onClick = { onSetEdgeMargin(dpVal) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (state.prefs.edgeSafeMarginDp == dpVal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                ) {
+                                    Text(
+                                        text = textContext.getString(label),
+                                        color = if (state.prefs.edgeSafeMarginDp == dpVal) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 10.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Dock Height & Vertical Offset sliders
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(textContext.getString(R.string.dock_height), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = textContext.getString(R.string.dimension_dp, state.prefs.dockHeightDp),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Slider(
+                            value = state.prefs.dockHeightDp.toFloat(),
+                            onValueChange = { onSetDockHeight(it.toInt().coerceIn(60, 104)) },
+                            valueRange = 60f..104f,
+                            modifier = Modifier.testTag("settings_dock_height_slider").semantics { contentDescription = textContext.getString(R.string.dock_height) },
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(textContext.getString(R.string.vertical_dock_position), style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = textContext.getString(R.string.dimension_dp, state.prefs.dockBottomOffsetDp),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                fontFamily = MonoFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Slider(
+                            value = state.prefs.dockBottomOffsetDp.toFloat(),
+                            onValueChange = { onSetDockBottomOffset(it.toInt().coerceIn(0, 120)) },
+                            valueRange = 0f..120f,
+                            modifier = Modifier.testTag("settings_dock_offset_slider").semantics { contentDescription = textContext.getString(R.string.vertical_dock_position) },
+                        )
+                    }
+                    SettingsCard {
+                        SettingSwitchRow(textContext.getString(R.string.most_used_apps_on_home), state.prefs.homeAuto, onSetHomeAuto)
+                        SettingSwitchRow(textContext.getString(R.string.open_keyboard_with_app_list), state.prefs.instantSearch, onSetInstantSearch)
+                    }
+                    // Senza il permesso le app piu usate non si possono sapere: si chiede qui, dove serve.
+                    if (state.prefs.homeAuto || state.usageAccessGranted) ActionSettingCard(
+                        title = textContext.getString(R.string.most_used_apps),
+                        description = if (state.usageAccessGranted) textContext.getString(R.string.usage_access_enabled) else textContext.getString(R.string.allow_usage_access),
+                        buttonLabel = if (state.usageAccessGranted) textContext.getString(R.string.manage) else textContext.getString(R.string.permission_notif_action),
+                        icon = Icons.Rounded.Android,
+                        onClick = onOpenUsageAccess,
                     )
-                    if (own != null) TextButton({ onEditPage(own) }) { Text(textContext.getString(R.string.edit_2)) }
+                    ActionSettingCard(
+                        title = textContext.getString(R.string.weather),
+                        description = state.prefs.weatherCity?.name ?: textContext.getString(R.string.choose_your_city),
+                        buttonLabel = textContext.getString(R.string.change),
+                        icon = Icons.Rounded.LocationOn,
+                        onClick = onChooseCity,
+                    )
                 }
-            }
-            if (state.prefs.customPages.size < MAX_CUSTOM_PAGES) Button(onCreatePage, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(textContext.getString(R.string.create_a_page)) }
-
-            Text(textContext.getString(R.string.dynamic_island_2), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            ActionSettingCard(
-                title = textContext.getString(R.string.position_and_size),
-                description = if (state.prefs.islandTune == IslandTune()) textContext.getString(R.string.automatic_around_the_camera) else textContext.getString(R.string.adjusted_manually),
-                buttonLabel = textContext.getString(R.string.adjust),
-                icon = Icons.Rounded.Tune,
-                onClick = onTuneIsland,
-            )
-            SettingSwitchRow(textContext.getString(R.string.always_show_pill), state.prefs.islandAlwaysVisible, onSetIslandAlways)
-            SettingSwitchRow(textContext.getString(R.string.expand_new_notifications), state.prefs.islandAutoExpand, onSetIslandAutoExpand)
-            SettingSwitchRow(textContext.getString(R.string.lively_island_moon_charging_eyes), state.prefs.islandLively, onSetIslandLively)
-            SettingSwitchRow(textContext.getString(R.string.hide_codes_and_amounts), state.prefs.islandMask, onSetIslandMask)
-            SettingSwitchRow(textContext.getString(R.string.water_and_posture_reminders), state.prefs.islandCare, onSetIslandCare)
-            SettingSwitchRow(textContext.getString(R.string.haptic_feedback), state.prefs.islandHaptics, onSetIslandHaptics)
-            SettingSwitchRow(textContext.getString(R.string.system_status_bar), state.prefs.systemStatusBar, onSetSystemStatusBar)
-            Text(textContext.getString(R.string.with_the_system_status_bar_on_the),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            ActionSettingCard(
-                title = stringResource(R.string.permission_notif_title),
-                description = if (state.notifAccessGranted) stringResource(R.string.permission_notif_granted) else stringResource(R.string.permission_notif_desc),
-                buttonLabel = if (state.notifAccessGranted) textContext.getString(R.string.manage) else stringResource(R.string.permission_notif_action),
-                icon = Icons.Rounded.NotificationsActive,
-                onClick = onOpenNotifAccess,
-            )
-
-            ActionSettingCard(
-                title = stringResource(R.string.default_launcher_title),
-                description = if (state.isDefaultLauncher) textContext.getString(R.string.isola_is_your_home_you_can_switch) else stringResource(R.string.default_launcher_desc),
-                buttonLabel = if (state.isDefaultLauncher) textContext.getString(R.string.change) else stringResource(R.string.default_launcher_action),
-                icon = Icons.Rounded.Home,
-                onClick = { if (state.isDefaultLauncher) onChangeLauncher() else onRequestDefaultLauncher() },
-            )
-            ActionSettingCard(
-                title = textContext.getString(R.string.setup_guide),
-                description = textContext.getString(R.string.review_permissions_city_and_island_one_step),
-                buttonLabel = textContext.getString(R.string.island_open),
-                icon = Icons.Rounded.AutoAwesome,
-                onClick = onOpenSetup,
-            )
-            var history by remember { mutableStateOf<List<LayoutSnapshot>?>(null) }
-            ActionSettingCard(
-                title = textContext.getString(R.string.undo_a_change),
-                description = textContext.getString(R.string.restore_home_dock_and_pages_to_an),
-                buttonLabel = if (history == null) textContext.getString(R.string.show_2) else textContext.getString(R.string.close),
-                icon = Icons.Rounded.Restore,
-                onClick = { if (history == null) historyScope.launch { history = loadHistory() } else history = null },
-            )
-            history?.let { list ->
-                val context = LocalContext.current
-                if (list.isEmpty()) Text(textContext.getString(R.string.no_changes_to_undo), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (snapshot in list) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onRestoreLayout(snapshot); history = null }
-                        .heightIn(min = 48.dp).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(textContext.getString(R.string.before, snapshot.displayLabel(textContext)), style = MaterialTheme.typography.bodyLarge)
-                        Text(android.text.format.DateUtils.formatDateTime(context, snapshot.at,
-                            android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_ALL),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SettingsSection.PAGES -> {
+                    Text(textContext.getString(R.string.pages_left_to_right), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    val order = state.prefs.orderedPages()
+                    for (id in order) key(id) {
+                        val theme = ThematicPage.entries.firstOrNull { it.name == id }
+                        val own = state.prefs.customPages.firstOrNull { it.id == id }
+                        val title = theme?.let { textContext.getString(it.labelRes) } ?: own?.title ?: if (id == HOME_PAGE) textContext.getString(R.string.page_home) else textContext.getString(R.string.edit_mode_add_widget)
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton({ onMovePage(id, -1) }, enabled = id != order.first()) { Icon(Icons.Rounded.KeyboardArrowUp, textContext.getString(R.string.move_earlier_2, title)) }
+                            IconButton({ onMovePage(id, 1) }, enabled = id != order.last()) { Icon(Icons.Rounded.KeyboardArrowDown, textContext.getString(R.string.move_later_2, title)) }
+                            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                                Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                                if (theme != null) Text(textContext.getString(theme.subtitleRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (theme != null) Switch(
+                                checked = theme in state.prefs.enabledThematicPages, onCheckedChange = { onToggleThematicPage(theme, it) },
+                                modifier = Modifier.semantics { contentDescription = title },
+                            )
+                            if (own != null) TextButton({ onEditPage(own) }) { Text(textContext.getString(R.string.edit_2)) }
+                        }
                     }
-                    Text(textContext.getString(R.string.reset), color = MaterialTheme.colorScheme.primary)
+                    if (state.prefs.customPages.size < MAX_CUSTOM_PAGES) Button(onCreatePage, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(textContext.getString(R.string.create_a_page)) }
+                }
+                SettingsSection.ISLAND -> {
+                    if (state.prefs.islandLively) EyesPreview()
+                    SettingsCard {
+                        SettingSwitchRow(textContext.getString(R.string.lively_island_moon_charging_eyes), state.prefs.islandLively, onSetIslandLively)
+                        SettingSwitchRow(textContext.getString(R.string.always_show_pill), state.prefs.islandAlwaysVisible, onSetIslandAlways)
+                        SettingSwitchRow(textContext.getString(R.string.expand_new_notifications), state.prefs.islandAutoExpand, onSetIslandAutoExpand)
+                        SettingSwitchRow(textContext.getString(R.string.haptic_feedback), state.prefs.islandHaptics, onSetIslandHaptics)
+                    }
+                    ActionSettingCard(
+                        title = textContext.getString(R.string.position_and_size),
+                        description = if (state.prefs.islandTune == IslandTune()) textContext.getString(R.string.automatic_around_the_camera) else textContext.getString(R.string.adjusted_manually),
+                        buttonLabel = textContext.getString(R.string.adjust),
+                        icon = Icons.Rounded.Tune,
+                        onClick = onTuneIsland,
+                    )
+                    SettingsCard {
+                        SettingSwitchRow(textContext.getString(R.string.hide_codes_and_amounts), state.prefs.islandMask, onSetIslandMask)
+                        SettingSwitchRow(textContext.getString(R.string.water_and_posture_reminders), state.prefs.islandCare, onSetIslandCare)
+                        SettingSwitchRow(textContext.getString(R.string.system_status_bar), state.prefs.systemStatusBar, onSetSystemStatusBar)
+                    }
+                    Text(textContext.getString(R.string.with_the_system_status_bar_on_the),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                SettingsSection.CARE -> {
+                    ActionSettingCard(
+                        title = stringResource(R.string.permission_notif_title),
+                        description = if (state.notifAccessGranted) stringResource(R.string.permission_notif_granted) else stringResource(R.string.permission_notif_desc),
+                        buttonLabel = if (state.notifAccessGranted) textContext.getString(R.string.manage) else stringResource(R.string.permission_notif_action),
+                        icon = Icons.Rounded.NotificationsActive,
+                        onClick = onOpenNotifAccess,
+                    )
+                    ActionSettingCard(
+                        title = stringResource(R.string.default_launcher_title),
+                        description = if (state.isDefaultLauncher) textContext.getString(R.string.isola_is_your_home_you_can_switch) else stringResource(R.string.default_launcher_desc),
+                        buttonLabel = if (state.isDefaultLauncher) textContext.getString(R.string.change) else stringResource(R.string.default_launcher_action),
+                        icon = Icons.Rounded.Home,
+                        onClick = { if (state.isDefaultLauncher) onChangeLauncher() else onRequestDefaultLauncher() },
+                    )
+                    ActionSettingCard(
+                        title = textContext.getString(R.string.setup_guide),
+                        description = textContext.getString(R.string.review_permissions_city_and_island_one_step),
+                        buttonLabel = textContext.getString(R.string.island_open),
+                        icon = Icons.Rounded.AutoAwesome,
+                        onClick = onOpenSetup,
+                    )
+                    var history by remember { mutableStateOf<List<LayoutSnapshot>?>(null) }
+                    ActionSettingCard(
+                        title = textContext.getString(R.string.undo_a_change),
+                        description = textContext.getString(R.string.restore_home_dock_and_pages_to_an),
+                        buttonLabel = if (history == null) textContext.getString(R.string.show_2) else textContext.getString(R.string.close),
+                        icon = Icons.Rounded.Restore,
+                        onClick = { if (history == null) historyScope.launch { history = loadHistory() } else history = null },
+                    )
+                    history?.let { list ->
+                        val context = LocalContext.current
+                        if (list.isEmpty()) Text(textContext.getString(R.string.no_changes_to_undo), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        for (snapshot in list) Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onRestoreLayout(snapshot); history = null }
+                                .heightIn(min = 48.dp).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(textContext.getString(R.string.before, snapshot.displayLabel(textContext)), style = MaterialTheme.typography.bodyLarge)
+                                Text(android.text.format.DateUtils.formatDateTime(context, snapshot.at,
+                                    android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_ABBREV_ALL),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(textContext.getString(R.string.reset), color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    ActionSettingCard(
+                        title = textContext.getString(R.string.save_configuration),
+                        description = textContext.getString(R.string.save_home_apps_dock_appearance_city_and),
+                        buttonLabel = textContext.getString(R.string.save),
+                        icon = Icons.Rounded.Save,
+                        onClick = { runCatching { saveConfig.launch(textContext.getString(R.string.isola_configuration_json)) } },
+                    )
+                    ActionSettingCard(
+                        title = textContext.getString(R.string.restore_configuration),
+                        description = textContext.getString(R.string.replace_your_current_settings_with_those_from),
+                        buttonLabel = textContext.getString(R.string.choose),
+                        icon = Icons.Rounded.Restore,
+                        onClick = { runCatching { openConfig.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } },
+                    )
                 }
             }
-            ActionSettingCard(
-                title = textContext.getString(R.string.save_configuration),
-                description = textContext.getString(R.string.save_home_apps_dock_appearance_city_and),
-                buttonLabel = textContext.getString(R.string.save),
-                icon = Icons.Rounded.Save,
-                onClick = { runCatching { saveConfig.launch(textContext.getString(R.string.isola_configuration_json)) } },
-            )
-            ActionSettingCard(
-                title = textContext.getString(R.string.restore_configuration),
-                description = textContext.getString(R.string.replace_your_current_settings_with_those_from),
-                buttonLabel = textContext.getString(R.string.choose),
-                icon = Icons.Rounded.Restore,
-                onClick = { runCatching { openConfig.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) } },
-            )
         }
+        }
+    }
+}
+
+/** Gli argomenti delle impostazioni, dal piu cercato. */
+private enum class SettingsSection(val title: Int, val icon: ImageVector, vararg val about: Int) {
+    LOOK(R.string.appearance, Icons.Rounded.Palette, R.string.edit_mode_wallpaper, R.string.icon_shape, R.string.app_name_labels),
+    HOME(R.string.page_home, Icons.Rounded.Home, R.string.home_icon_columns, R.string.dock, R.string.weather),
+    PAGES(R.string.pages, Icons.Rounded.ViewCarousel, R.string.pages_left_to_right),
+    ISLAND(R.string.dynamic_island_2, Icons.Rounded.RemoveRedEye, R.string.position_and_size, R.string.hide_codes_and_amounts),
+    CARE(R.string.backup_and_permissions, Icons.Rounded.Restore, R.string.setup_guide, R.string.undo_a_change, R.string.save_configuration),
+}
+
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) = Surface(
+    shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth(),
+) { Column(Modifier.padding(vertical = 4.dp), content = content) }
+
+@Composable
+private fun SectionRow(title: String, about: String, icon: ImageVector, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(22.dp))
+    }
+    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Gli occhi in persona, da stuzzicare con un dito. */
+@Composable
+private fun EyesPreview() {
+    var tickle by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(150.dp, 60.dp).clip(CircleShape).background(Color.Black)
+                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                .clearAndSetSemantics { }.clickable(remember { MutableInteractionSource() }, null) { tickle++ },
+        ) { LivingEyes(18.dp, EyeMood.CALM, 1.5f, { Offset.Zero }, tickle) }
     }
 }
 
@@ -899,13 +1025,14 @@ private fun SettingSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    // Si tocca tutta la riga, non solo l'interruttore.
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, modifier = Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.semantics { contentDescription = title })
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -926,7 +1053,7 @@ private fun ActionSettingCard(
             modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            Icon(icon, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(26.dp))
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)

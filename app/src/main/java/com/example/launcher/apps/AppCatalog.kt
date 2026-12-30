@@ -36,7 +36,7 @@ object AppCatalog {
             it.rainet tv.pluto.android com.google.android.youtube com.google.android.videos
             com.google.android.apps.photos com.amazon.clouddrive.photos com.motorola.camera com.niksoftware.snapseed
             np.com.njs.autophotos com.google.android.apps.books com.ultimateguitar.tabs com.songsterr
-            org.cohortor.gstrings com.aistudio.cybertuner com.motorola.audiorecorder""")
+            org.cohortor.gstrings org.narvacorp.narvaltuner com.motorola.audiorecorder""")
         add(AppCategory.PRODUCTIVITY, """
             com.microsoft.office com.microsoft.teams com.google.android.apps.docs com.google.android.apps.tasks
             com.google.android.keep com.google.android.calendar com.adobe. com.dropbox.android
@@ -70,9 +70,10 @@ object AppCatalog {
             com.amazon.dee.app com.google.android.apps.chromecast.app com.afar.osaio com.amazon.tails
             com.ants360.yicamera com.dlink.mydlinkunified com.immediasemi.android.blink com.nothing.smartcenter
             com.tplink. com.tuya.smartlife com.verisure. com.vson.smarthome com.xiaomi.smarthome
-            techlife.qh.com.techlifepro com.fimi.app.gh2 com.threedrop.three_drop com.aistudio.klipperslice
+            techlife.qh.com.techlifepro com.fimi.app.gh2 com.threedrop.three_drop
             com.motorola.motobuds com.facebook.stella com.facebook.aura io.homeassistant.companion""")
         add(AppCategory.TOOLS, """
+            org.narvacorp.
             com.android.settings com.android.vending com.android.chrome com.brave. com.microsoft.emmx
             org.torproject.torbrowser abdelrahman.wifianalyzerpro com.epson. epson.print jp.co.canon
             com.frogtosea.tinyPrint ru.a402d.rawbtprinter com.google.android.apps.adm

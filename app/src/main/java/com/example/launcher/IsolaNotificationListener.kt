@@ -1,5 +1,7 @@
 package com.example.launcher
 
+import com.example.launcher.live.Pulse
+import com.example.launcher.live.pulseOf
 import com.example.launcher.live.FocusSession
 import android.app.ActivityOptions
 import android.app.Notification
@@ -48,6 +50,9 @@ data class LiveNotification(
     /** Base in millisecondi di SystemClock.elapsedRealtime(). */
     val chronometerBase: Long? = null,
     val countDown: Boolean = false,
+    /** Un ritmo da seguire con gli occhi. */
+    val pulse: Pulse? = null,
+    /** L'avanzamento e qualcosa che arriva, non che parte. */
     /** Il dato che conta, gia pronto da mostrare ("Al ritiro", timer in pausa). */
     val critical: String? = null,
     /** I pulsanti veri della notifica, esclusi quelli che chiedono un testo. */
@@ -155,6 +160,10 @@ object LiveNotifications {
     private val latest = MutableStateFlow<List<LiveNotification>>(emptyList())
     private val badges = MutableStateFlow<Map<String, Int>>(emptyMap())
     private val online = MutableStateFlow(false)
+    private val arrivals = MutableStateFlow(0L)
+    /** Quando e finito bene l'ultimo avanzamento. */
+    val finished: StateFlow<Long> = arrivals.asStateFlow()
+    internal fun onFinished() { arrivals.value = SystemClock.elapsedRealtime() }
     val items: StateFlow<List<LiveNotification>> = latest.asStateFlow()
     val counts: StateFlow<Map<String, Int>> = badges.asStateFlow()
     val connected: StateFlow<Boolean> = online.asStateFlow()
@@ -302,8 +311,9 @@ class IsolaNotificationListener : NotificationListenerService() {
         if (listening && accept(sbn, rankingMap)) publish()
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (remove(sbn.key)) publish()
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        // Solo l'app che toglie il suo avviso puo aver finito: chi lo scorre via o lo nasconde non e arrivato in fondo.
+        if (remove(sbn.key, ended = reason == REASON_APP_CANCEL || reason == REASON_APP_CANCEL_ALL)) publish()
     }
 
     override fun onNotificationRankingUpdate(rankingMap: RankingMap) {
@@ -336,11 +346,16 @@ class IsolaNotificationListener : NotificationListenerService() {
         )
     }
 
-    private fun remove(key: String): Boolean {
+    private fun remove(key: String, done: Boolean = false, ended: Boolean = done): Boolean {
         hidden.remove(key)
-        pending.remove(key)?.let { handler.removeCallbacks(it) }
+        val last = pending.remove(key)
+        last?.let { handler.removeCallbacks(it) }
         lastProgress.remove(key)
-        return active.remove(key) != null
+        val old = active.remove(key) ?: return false
+        if (old.kind == Kind.PROGRESS && (done || ended && maxOf(old.progress ?: 0f, runCatching { last?.latest?.notification?.extras?.fraction() }.getOrNull() ?: 0f) >= 0.95f)) {
+            LiveNotifications.onFinished()
+        }
+        return true
     }
 
     private fun accept(sbn: StatusBarNotification, ranking: RankingMap, seed: Boolean = false): Boolean {
@@ -366,7 +381,7 @@ class IsolaNotificationListener : NotificationListenerService() {
                 promoted = Build.VERSION.SDK_INT >= 36 && n.flags and Notification.FLAG_PROMOTED_ONGOING != 0,
                 timeMetric = timeMetric(n) != null,
             ))
-        }.getOrNull() ?: return remove(key)
+        }.getOrNull() ?: return remove(key, done = runCatching { extras.getBoolean(LIVE_DONE) }.getOrDefault(false), ended = true)
         if (n.visibility == Notification.VISIBILITY_SECRET) return remove(key)
         if (!ranking.allows(key, kind)) {
             val removed = remove(key)
@@ -402,7 +417,6 @@ class IsolaNotificationListener : NotificationListenerService() {
         val drawable = runCatching { n.getLargeIcon()?.loadDrawable(this) }.getOrNull()
             ?: runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
         val icon = runCatching { drawable?.toBitmap(96, 96)?.asImageBitmap() }.getOrNull()
-        val max = extras.getInt(Notification.EXTRA_PROGRESS_MAX)
         val base = if (extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` > 0L) {
             SystemClock.elapsedRealtime() + (n.`when` - System.currentTimeMillis())
         } else null
@@ -423,9 +437,10 @@ class IsolaNotificationListener : NotificationListenerService() {
             title = text(Notification.EXTRA_TITLE).ifBlank { metric?.label.orEmpty() },
             text = text(Notification.EXTRA_BIG_TEXT).ifBlank { text(Notification.EXTRA_TEXT) },
             postTime = sbn.postTime, kind = kind,
-            progress = if (max > 0 && !extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) {
-                (extras.getInt(Notification.EXTRA_PROGRESS).toFloat() / max).coerceIn(0f, 1f)
-            } else null,
+            progress = extras.fraction(),
+            pulse = extras.getInt(LIVE_BPM).let {
+                pulseOf(it, extras.getInt(LIVE_BEATS, 4), extras.getLong(LIVE_START), SystemClock.elapsedRealtime())
+            },
             icon = icon, contentIntent = n.contentIntent,
             replyAction = n.actions?.firstOrNull { it.freeInput() != null },
             answerAction = action(Notification.EXTRA_ANSWER_INTENT),
@@ -443,6 +458,12 @@ class IsolaNotificationListener : NotificationListenerService() {
             conversationId = conversationId,
             conversationTitle = text(Notification.EXTRA_CONVERSATION_TITLE),
         )
+    }
+
+    private fun Bundle.fraction(): Float? {
+        val max = getInt(Notification.EXTRA_PROGRESS_MAX)
+        if (max <= 0 || getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) return null
+        return (getInt(Notification.EXTRA_PROGRESS).toFloat() / max).coerceIn(0f, 1f)
     }
 
     private class TimeMetric(val label: String, val base: Long?, val countDown: Boolean, val paused: String?)
@@ -465,6 +486,12 @@ class IsolaNotificationListener : NotificationListenerService() {
     }
 
     companion object {
+        /** Quello che qualunque app puo raccontare agli occhi della Island, negli extra della sua notifica. */
+        const val LIVE_BPM = "org.narvacorp.live.bpm"
+        const val LIVE_BEATS = "org.narvacorp.live.beats"
+        const val LIVE_START = "org.narvacorp.live.start"
+        const val LIVE_DONE = "org.narvacorp.live.done"
+
         fun isAccessEnabled(context: Context): Boolean = runCatching {
             val target = ComponentName(context, IsolaNotificationListener::class.java)
             Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
