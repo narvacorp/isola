@@ -13,6 +13,7 @@ import com.example.launcher.live.pulseOf
 import com.example.launcher.live.restingMood
 import com.example.launcher.live.yoyo
 import androidx.compose.ui.geometry.Offset
+import com.example.ui.island.DISGUISED
 import com.example.ui.island.EyeStage
 import com.example.ui.island.beside
 import org.junit.Assert.assertEquals
@@ -100,7 +101,7 @@ class LivingEyesTest {
     @Test fun `durante lo scherzo i tocchi non aprono altro, durante una chiamata non si scherza`() {
         val stage = EyeStage()
         assertEquals(listOf(false, false, false, true, true), listOf(10_000L, 10_300L, 10_600L, 10_900L, 11_500L).map(stage::answers))
-        assertFalse(stage.answers(14_000L))
+        assertFalse(stage.answers(10_900L + DISGUISED))
         stage.discreet = true
         assertTrue((1..6).none { stage.answers(20_000L + it * 200L) })
     }

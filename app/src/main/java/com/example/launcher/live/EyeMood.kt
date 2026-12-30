@@ -72,7 +72,7 @@ fun steadyProp(torchOn: Boolean, reading: Boolean): EyeProp? = when {
 fun insisting(taps: List<Long>): Boolean = taps.size >= 4 && taps.last() - taps[taps.size - 4] <= 2_500L
 
 /** Con che cosa giocano quando la Home e ferma da un po'. */
-enum class Toy(val millis: Int) { YOYO(7_000), PLANE(5_200) }
+enum class Toy(val millis: Int) { YOYO(9_500), PLANE(7_500) }
 
 /** Quanto e srotolato lo yo-yo, da 0 in mano a 1 in fondo: tre lanci, l'ultimo resta giu a girare. */
 fun yoyo(time: Float): Float {

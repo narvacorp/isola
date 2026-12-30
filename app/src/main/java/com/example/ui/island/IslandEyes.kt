@@ -16,6 +16,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -69,7 +71,7 @@ private val SleepBlue = Color(0xFF9DB4FF)
 
 /**
  * Occhi luminosi da robottino, senza pupille: si aprono, danno un'occhiata, sbattono le palpebre e poi prendono
- * l'espressione del messaggio. Durano poco piu di un secondo e mezzo e finiscono da soli.
+ * l'espressione del messaggio. Durano circa due secondi e finiscono da soli.
  */
 @Composable
 internal fun IslandEyes(holeWidth: Dp, mood: EyeMood, glance: Int = 0) {
@@ -78,23 +80,23 @@ internal fun IslandEyes(holeWidth: Dp, mood: EyeMood, glance: Int = 0) {
     val look = remember { Animatable(0f) }
     val feel = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        lid.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
+        lid.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = LIVELY))
         if (glance != 0) {
             // Segue il dito verso la pagina nuova.
-            look.animateTo(glance * 1.5f, tween(140))
-            delay(330)
+            look.animateTo(glance * 1.5f, tween(190))
+            delay(450)
         } else {
-            look.animateTo(-1f, tween(110))
-            delay(90)
-            look.animateTo(1f, tween(150))
-            delay(90)
+            look.animateTo(-1f, tween(150))
+            delay(120)
+            look.animateTo(1f, tween(200))
+            delay(120)
         }
-        look.animateTo(0f, tween(90))
-        lid.animateTo(0.1f, tween(60))
+        look.animateTo(0f, tween(120))
+        lid.animateTo(0.1f, tween(80))
         // Cambia espressione a occhi chiusi, come fa chiunque.
         feel.snapTo(0.35f)
-        lid.animateTo(1f, tween(90))
-        feel.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+        lid.animateTo(1f, tween(120))
+        feel.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = LIVELY))
     }
     Canvas(Modifier.fillMaxSize()) {
         val away = holeWidth.toPx() / 2 + 20.dp.toPx()
@@ -142,16 +144,16 @@ internal fun LivingEyes(
     // Cambia espressione a occhi chiusi.
     LaunchedEffect(mood) {
         if (mood == face) return@LaunchedEffect
-        yielding { lid.animateTo(0.1f, tween(70)) }
+        yielding { lid.animateTo(0.1f, tween(100)) }
         face = mood
         feel.snapTo(0.35f)
-        launch { lid.animateTo(1f, tween(100)) }
-        feel.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium))
+        launch { lid.animateTo(1f, tween(150)) }
+        feel.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = LIVELY))
     }
     LaunchedEffect(news) {
         if (news != null) {
-            look.animateTo(Offset(-0.7f, 0f), tween(160))
-            delay(500)
+            look.animateTo(Offset(-0.7f, 0f), tween(240))
+            delay(750)
             look.animateTo(Offset.Zero, soft())
         }
     }
@@ -161,7 +163,7 @@ internal fun LivingEyes(
             // Il dito cambia a ogni fotogramma e ogni volta la molla ripartirebbe da ferma: un passo subito, il resto poi.
             yielding {
                 look.snapTo(look.value + (target - look.value) * 0.3f)
-                look.animateTo(target, soft())
+                look.animateTo(target, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow))
             }
         }
     }
@@ -172,13 +174,13 @@ internal fun LivingEyes(
         if (tickle == touched || fill != null) return@LaunchedEffect
         face = EyeMood.HAPPY
         feel.snapTo(1f)
-        repeat(3) { tilt.animateTo(if (it % 2 == 0) 1f else -1f, tween(80)) }
+        repeat(3) { tilt.animateTo(if (it % 2 == 0) 1f else -1f, tween(120)) }
         launch { stretch.boing(0.35f) }
         tilt.animateTo(0f, soft())
-        delay(900)
-        yielding { lid.animateTo(0.1f, tween(60)) }
+        delay(1350)
+        yielding { lid.animateTo(0.1f, tween(90)) }
         face = resting
-        lid.animateTo(1f, tween(100))
+        lid.animateTo(1f, tween(150))
     }
     // Un accessorio per volta: quello del momento vince su quello che portano gia.
     var borrowed by remember { mutableStateOf<EyeProp?>(null) }
@@ -189,9 +191,9 @@ internal fun LivingEyes(
     val wanted = if (pulse != null || fill != null || stage.discreet) null else borrowed ?: stage.steady
     LaunchedEffect(wanted) {
         val next = wanted.takeIf { ValueAnimator.areAnimatorsEnabled() }
-        if (worn != next && worn != null) wear.animateTo(0f, tween(150))
+        if (worn != next && worn != null) wear.animateTo(0f, tween(220))
         worn = next
-        if (next != null) wear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+        if (next != null) wear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = CALM))
     }
     val act = stage.act
     LaunchedEffect(act) {
@@ -203,9 +205,9 @@ internal fun LivingEyes(
                 EyeScene.SEARCH -> {
                     lens.snapTo(-1f)
                     borrowed = EyeProp.MAGNIFIER
-                    delay(650)
-                    lens.animateTo(1f, tween(700))
-                    delay(500)
+                    delay(980)
+                    lens.animateTo(1f, tween(1050))
+                    delay(750)
                 }
                 EyeScene.DISGUISE -> {
                     borrowed = EyeProp.DISGUISE
@@ -214,16 +216,16 @@ internal fun LivingEyes(
                 EyeScene.NOT_FOUND -> {
                     lens.snapTo(1f)
                     borrowed = EyeProp.DETECTIVE
-                    delay(500)
+                    delay(750)
                     yielding {
                     // Di qua no, di la nemmeno. Poco, perche la lente resti dentro la pillola.
-                    look.animateTo(Offset(-0.5f, 0f), tween(170))
-                    delay(140)
-                    look.animateTo(Offset(0.4f, 0f), tween(240))
-                    delay(140)
+                    look.animateTo(Offset(-0.5f, 0f), tween(260))
+                    delay(210)
+                    look.animateTo(Offset(0.4f, 0f), tween(360))
+                    delay(210)
                     look.animateTo(Offset.Zero, soft())
                     }
-                    delay(700)
+                    delay(1050)
                 }
             }
         } finally {
@@ -237,14 +239,14 @@ internal fun LivingEyes(
     LaunchedEffect(Unit) {
         snapshotFlow { poured }.conflate().collect { to ->
             if (to == null) { level.snapTo(1f); return@collect }
-            if (level.value > to) level.animateTo(to, tween(350))
+            if (level.value > to) level.animateTo(to, tween(520))
             if (to == level.value) return@collect
             drop.snapTo(0f)
-            drop.animateTo(1f, tween(260, easing = FastOutLinearInEasing))
+            drop.animateTo(1f, tween(390, easing = FastOutLinearInEasing))
             drop.snapTo(0f)
-            launch { level.animateTo(to, tween(400)) }
-            slosh.animateTo(1f, tween(90))
-            slosh.animateTo(0f, spring(dampingRatio = 0.16f, stiffness = Spring.StiffnessMediumLow))
+            launch { level.animateTo(to, tween(600)) }
+            slosh.animateTo(1f, tween(140))
+            slosh.animateTo(0f, spring(dampingRatio = 0.16f, stiffness = CALM))
         }
     }
     LaunchedEffect(owner) {
@@ -253,10 +255,10 @@ internal fun LivingEyes(
             if (!ValueAnimator.areAnimatorsEnabled()) { lid.snapTo(1f); return@repeatOnLifecycle }
             // Si svegliano di scatto, con un piccolo rimbalzo.
             launch { stretch.boing(0.3f) }
-            yielding { lid.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium)) }
+            yielding { lid.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = LIVELY)) }
             suspend fun blink() {
-                lid.animateTo(0.08f, tween(70))
-                lid.animateTo(1f, tween(110))
+                lid.animateTo(0.08f, tween(100))
+                lid.animateTo(1f, tween(160))
             }
             var alone = 0
             while (true) {
@@ -279,26 +281,26 @@ internal fun LivingEyes(
                     EyeWhim.LOOK_AROUND -> {
                         val way = if (Random.nextBoolean()) 1f else -1f
                         look.animateTo(Offset(way * 0.9f, 0f), soft())
-                        delay(500)
+                        delay(750)
                         blink()
                         look.animateTo(Offset(-way * 0.9f, 0f), soft())
-                        delay(400)
+                        delay(600)
                         look.animateTo(Offset.Zero, soft())
                     }
                     EyeWhim.PEEK_DOWN -> {
                         look.animateTo(Offset(0f, 1f), soft())
-                        delay(700)
+                        delay(1050)
                         blink()
                         look.animateTo(Offset.Zero, soft())
                     }
                     EyeWhim.TILT -> {
                         tilt.animateTo(if (Random.nextBoolean()) 1f else -1f, soft())
-                        delay(600)
+                        delay(900)
                         blink()
                         tilt.animateTo(0f, soft())
                     }
                     EyeWhim.HOP -> hops.forEachIndexed { eye, hop ->
-                        launch { delay(eye * 90L); hop.animateTo(1f, tween(110)); hop.animateTo(0f, tween(150)); if (eye == 1) stretch.boing(-0.25f) }
+                        launch { delay(eye * 140L); hop.animateTo(1f, tween(160)); hop.animateTo(0f, tween(220)); if (eye == 1) stretch.boing(-0.25f) }
                     }
                     EyeWhim.WINK, EyeWhim.TENDER -> {
                         val before = face
@@ -306,7 +308,7 @@ internal fun LivingEyes(
                         face = act
                         feel.snapTo(0.3f)
                         feel.animateTo(1f, soft())
-                        delay(if (act == EyeMood.WINK) 350 else 1_200)
+                        delay(if (act == EyeMood.WINK) 520 else 1_600)
                         if (face == act) face = before
                         feel.snapTo(1f)
                     }
@@ -331,32 +333,32 @@ internal fun LivingEyes(
             }
         }
     }
-    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) {
-        val middle = size.height / 2
-        val water = if (fill == null) null else Water(level.value, slosh.value, drop.value)
+    val place: DrawScope.(Int) -> Offset = { side ->
+        val away = holeWidth.toPx() / 2 + (if (scale < 0.75f) 12.dp else 17.dp).toPx()
+        val gone = if (fill == null) look.value else Offset.Zero
+        // Il berretto ha bisogno di un po' di posto sopra.
         val hat = if (worn == EyeProp.DETECTIVE) 2.5.dp.toPx() * scale * wear.value else 0f
-        fun place(side: Int): Offset {
-            val away = holeWidth.toPx() / 2 + (if (scale < 0.75f) 12.dp else 17.dp).toPx()
-            val gone = if (fill == null) look.value else Offset.Zero
-            return Offset(
-                size.width / 2 + side * away + gone.x * 6.dp.toPx() * scale,
-                middle + hat - hops[if (side < 0) 0 else 1].value * 5.dp.toPx() + gone.y * 3.dp.toPx() * scale + side * tilt.value * 3.dp.toPx() * scale,
-            )
-        }
-        val both: DrawScope.() -> Unit = {
-            for (side in intArrayOf(-1, 1)) {
-                val centre = place(side)
-                // Chi guarda di lato ha l'occhio lontano un poco piu piccolo, chi salta si allunga.
-                val tall = stretch.value + hops[if (side < 0) 0 else 1].value / 4
-                val near = 1f + (if (fill == null) side * look.value.x else 0f) * 0.10f
-                // Piega la testa: tutti e due gli occhi ruotano insieme.
-                rotate(tilt.value * 13f + side * LEAN, centre) {
-                    scale(scale * near * (1f - tall * 0.5f), scale * near * (1f + tall), centre) { eye(centre, side, face, tint, (lid.value * (1f - shut[if (side < 0) 0 else 1].value)).coerceAtLeast(0.06f), feel.value, water) }
-                }
+        Offset(
+            size.width / 2 + side * away + gone.x * 6.dp.toPx() * scale,
+            size.height / 2 + hat - hops[if (side < 0) 0 else 1].value * 5.dp.toPx() + gone.y * 3.dp.toPx() * scale + side * tilt.value * 3.dp.toPx() * scale,
+        )
+    }
+    val both: DrawScope.() -> Unit = {
+        val water = if (fill == null) null else Water(level.value, slosh.value, drop.value)
+        for (side in intArrayOf(-1, 1)) {
+            val centre = place(side)
+            // Chi guarda di lato ha l'occhio lontano un poco piu piccolo, chi salta si allunga.
+            val tall = stretch.value + hops[if (side < 0) 0 else 1].value / 4
+            val near = 1f + (if (fill == null) side * look.value.x else 0f) * 0.10f
+            // Piega la testa: tutti e due gli occhi ruotano insieme.
+            rotate(tilt.value * 13f + side * LEAN, centre) {
+                scale(scale * near * (1f - tall * 0.5f), scale * near * (1f + tall), centre) { eye(centre, side, face, tint, (lid.value * (1f - shut[if (side < 0) 0 else 1].value)).coerceAtLeast(0.06f), feel.value, water) }
             }
         }
-        both()
-        val prop = worn ?: return@Canvas
+    }
+    // Gli accessori stanno sopra la pillola e possono uscirne: li disegna [IslandGear], con le stesse misure.
+    val gear: DrawScope.() -> Unit = gear@{
+        val prop = worn ?: return@gear
         val left = place(-1)
         val right = place(1)
         wearBetween(prop, left, right, holeWidth.toPx(), scale, wear.value)
@@ -365,12 +367,26 @@ internal fun LivingEyes(
         }
         if (prop == EyeProp.MAGNIFIER || prop == EyeProp.DETECTIVE) {
             val centre = left + (right - left) * ((lens.value + 1) / 2)
-            magnifier(centre, scale, wear.value.coerceIn(0f, 1.1f)) { scale(1.35f, 1.35f, centre, both) }
+            magnifier(centre, lens.value, scale, wear.value.coerceIn(0f, 1.1f)) { scale(1.35f, 1.35f, centre, both) }
         }
     }
+    SideEffect { stage.gear = EyeStage.Gear(wear, gear) }
+    DisposableEffect(stage) { onDispose { if (stage.gear?.owner === wear) stage.gear = null } }
+    Canvas(Modifier.fillMaxSize().clearAndSetSemantics { }) { both() }
+}
+
+/** Gli accessori degli occhi, sopra la pillola e senza ritaglio. Va messo grande quanto lei; non riceve tocchi. */
+@Composable
+internal fun IslandGear(modifier: Modifier) {
+    val stage = LocalEyeStage.current
+    Canvas(modifier.clearAndSetSemantics { }) { stage.gear?.draw?.invoke(this) }
 }
 
 internal class Water(val level: Float, val slosh: Float, val drop: Float)
+
+/** Quanto sono rigide le molle: piu basso, piu calmo. */
+private const val CALM = 200f
+private const val LIVELY = 700f
 
 /** Circa ottanta secondi di battiti di ciglia. */
 private const val NAP_AFTER = 19
@@ -380,11 +396,11 @@ private suspend inline fun yielding(act: () -> Unit) {
     try { act() } catch (_: CancellationException) { currentCoroutineContext().ensureActive() }
 }
 
-private fun <T> soft() = spring<T>(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow)
+private fun <T> soft() = spring<T>(dampingRatio = 0.5f, stiffness = CALM)
 
 private suspend fun Animatable<Float, AnimationVector1D>.boing(by: Float) {
-    animateTo(by, tween(90))
-    animateTo(0f, spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessMedium))
+    animateTo(by, tween(140))
+    animateTo(0f, spring(dampingRatio = 0.3f, stiffness = LIVELY))
 }
 
 /** Quanto spazio tengono per se, per lato, quando dividono la pillola con altro. */

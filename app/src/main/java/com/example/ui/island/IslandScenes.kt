@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
 enum class EyeScene { MORNING, DAZZLED, SEARCH, NOT_FOUND, DISGUISE }
 
 /** Quanto dura il travestimento. */
-internal const val DISGUISED = 2_600L
+internal const val DISGUISED = 3_800L
 
 /** Chi vede succedere qualcosa lo racconta qui, gli occhi recitano. Se in quel momento non ci sono, pazienza. */
 class EyeStage {
@@ -57,6 +58,10 @@ class EyeStage {
 
     internal var act by mutableStateOf<Act?>(null)
         private set
+
+    /** Come disegnare gli accessori: lo sa chi disegna gli occhi, [owner] dice quali. */
+    internal class Gear(val owner: Any, val draw: DrawScope.() -> Unit)
+    internal var gear by mutableStateOf<Gear?>(null)
 
     /** Quello che portano finche dura, senza disegnare nulla da fermi. */
     internal var steady by mutableStateOf<EyeProp?>(null)
@@ -100,7 +105,7 @@ internal fun WatchScenes(stage: EyeStage, torchOn: Boolean, reading: Boolean) {
     LaunchedEffect(torchOn, reading) {
         val next = steadyProp(torchOn, reading)
         // Prima strizzano gli occhi, poi si mettono gli occhiali. E sfogliando le pagine non li mettono e tolgono di corsa.
-        if (next != null) delay(450)
+        if (next != null) delay(600)
         stage.steady = next
     }
     LaunchedEffect(owner) {
@@ -120,16 +125,16 @@ internal fun WatchScenes(stage: EyeStage, torchOn: Boolean, reading: Boolean) {
 /** [shut] sono le due palpebre, 1 chiusa. */
 internal suspend fun wakeUp(shut: List<Animatable<Float, AnimationVector1D>>, stretch: Animatable<Float, AnimationVector1D>) = coroutineScope {
     shut.forEach { it.snapTo(1f) }
-    delay(250)
-    launch { shut[0].animateTo(0f, tween(280)) }
-    delay(320)
-    launch { shut[1].animateTo(0f, tween(280)) }
-    delay(200)
+    delay(380)
+    launch { shut[0].animateTo(0f, tween(420)) }
+    delay(480)
+    launch { shut[1].animateTo(0f, tween(420)) }
+    delay(300)
     // Si stiracchiano.
-    stretch.animateTo(0.3f, tween(260))
-    stretch.animateTo(0f, tween(220))
+    stretch.animateTo(0.3f, tween(390))
+    stretch.animateTo(0f, tween(330))
 }
 
 internal suspend fun dazzle(shut: List<Animatable<Float, AnimationVector1D>>) = coroutineScope {
-    shut.forEach { launch { it.animateTo(0.85f, tween(70)); delay(300); it.animateTo(0f, tween(480)) } }
+    shut.forEach { launch { it.animateTo(0.85f, tween(100)); delay(450); it.animateTo(0f, tween(720)) } }
 }

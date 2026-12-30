@@ -1325,7 +1325,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private companion object {
         const val FRESH_MS = 7_000L
         const val BANNER_MS = 6_000L
-        const val EYES_MS = 1_800L
+        const val EYES_MS = 2_300L
         val COMMON_APPS = listOf(
             "com.google.android.apps.maps", "com.google.android.calendar", "com.google.android.gm",
             "com.google.android.apps.photos", "com.google.android.youtube", "com.spotify.music",

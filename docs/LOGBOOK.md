@@ -42,6 +42,13 @@
 - **Nomi:** nei testi «Dynamic Island» è diventato «Island», perché il primo è un marchio di Apple.
 - **Android 10 minimo:** Isola non si installa piu su Android 7, 8 e 9 (decisione dell'utente). Tre chiamate non protette sui sistemi vecchi corrette durante il controllo.
 
+## 2026-12-30: versione 1.1.1, accessori sopra la pillola
+
+- **Accessori:** non vengono più ritagliati. Li disegna un livello sopra la pillola (`IslandGear`), con le stesse misure degli occhi. Il manico della lente va verso l'esterno, il naso finto gira tutto attorno alla fotocamera e il ponte degli occhiali le passa sopra.
+- **Ritmo:** animazioni degli occhi circa una volta e mezzo più lente. Il metronomo resta a tempo e lo sguardo segue il dito come prima.
+- **Prove:** prove e lint puliti. Visti su emulatore con un foro simulato di 28 dp: lente, berretto, occhiali da sole, naso finto.
+- **Ancora da provare:** il foro vero di un telefono.
+
 ## 2026-12-30: versione 1.1, gli occhi prendono vita
 
 - **Occhi:** si riempiono d'acqua con un avanzamento, saltano a tempo, scendono ad accompagnare l'icona trascinata, giocano quando la Home è ferma, si svegliano al mattino, si abbagliano con la torcia, cercano anche loro quando la ricerca è a vuoto. Tolte le palpebre inclinate, sembravano cattivi. Sorriso ridisegnato, senza guance.

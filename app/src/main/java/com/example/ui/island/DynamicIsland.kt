@@ -166,7 +166,7 @@ fun DynamicIslandOverlay(
     val arrival = primary?.takeIf { mood.lively && (it.type == IslandType.MESSAGE || it.type == IslandType.REAL_NOTIFICATION) }?.id
     var greeted by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(arrival) {
-        if (arrival != null) delay(1_500L)
+        if (arrival != null) delay(1_950L)
         greeted = arrival
     }
     val greeting = arrival?.takeIf { it != greeted }
@@ -174,7 +174,7 @@ fun DynamicIslandOverlay(
     var glance by remember { mutableStateOf<EyeCue?>(null) }
     LaunchedEffect(cue) {
         glance = cue
-        if (cue != null) delay(1_900L)
+        if (cue != null) delay(2_400L)
         glance = null
     }
     val eyes = if (tuning) TuningCue else null
@@ -435,6 +435,8 @@ fun DynamicIslandOverlay(
                         }
                     }
                 }
+
+                if (!isExpanded) IslandGear(Modifier.width(animWidth).height(animHeight))
 
                 // Detached trailing mini-bubble when 2+ activities exist in compact mode
                 AnimatedVisibility(

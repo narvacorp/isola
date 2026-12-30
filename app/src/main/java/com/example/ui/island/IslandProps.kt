@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -71,22 +72,34 @@ private fun DrawScope.cap(base: Offset, dp: Float, alpha: Float) {
 }
 
 /**
- * Quello che unisce i due occhi. In mezzo c'e spesso la fotocamera: il ponte ci passa dietro, e con il travestimento
- * e proprio lei a fare il naso.
+ * Quello che unisce i due occhi. In mezzo c'e spesso la fotocamera, dove non si vede nulla: il ponte le gira sopra,
+ * e il naso finto le sta tutto attorno.
  */
 internal fun DrawScope.wearBetween(prop: EyeProp, left: Offset, right: Offset, hole: Float, scale: Float, on: Float) {
     val dp = 1.dp.toPx()
     val fall = Offset(0f, (1 - on) * 30 * dp)
     val alpha = (on * 2).coerceIn(0f, 1f)
     val half = 10.5f * dp * scale
+    val centre = (left + right) / 2f - fall
     if (prop == EyeProp.SUNGLASSES || prop == EyeProp.READING || prop == EyeProp.DISGUISE) {
-        val rise = Offset(0f, 2 * dp * scale)
-        drawLine(Frame, left + Offset(half, 0f) - rise - fall, right - Offset(half, 0f) - rise - fall, 1.7f * dp * scale, alpha = alpha)
+        val rise = 2 * dp * scale
+        val from = left + Offset(half, -rise) - fall
+        val to = right - Offset(half, rise) - fall
+        val thick = 1.7f * dp * scale
+        val round = hole / 2 + 2 * dp
+        val bridge = Path().apply {
+            moveTo(from.x, from.y)
+            if (hole > 0f && prop != EyeProp.DISGUISE && centre.x - round > from.x) {
+                val lean = Math.toDegrees(kotlin.math.asin((rise / round).coerceIn(0f, 1f)).toDouble()).toFloat()
+                arcTo(Rect(centre, round), 180f + lean, 180f - 2 * lean, false)
+            }
+            lineTo(to.x, to.y)
+        }
+        drawPath(bridge, Frame, alpha, Stroke(thick, join = StrokeJoin.Round))
     }
     if (prop != EyeProp.DISGUISE) return
-    val centre = (left + right) / 2f - fall
-    val radius = (hole / 2 + 1.5f * dp).coerceIn(5.5f * dp, size.height / 2 - 5 * dp)
-    val under = centre.y + radius * 0.72f
+    val radius = (hole / 2 + 5 * dp).coerceAtLeast(6.5f * dp)
+    val under = centre.y + radius * 0.8f
     val wide = (right.x - left.x) / 2 - 1 * dp
     for (way in intArrayOf(-1, 1)) drawPath(Path().apply {
         moveTo(centre.x, under - 2.5f * dp)
@@ -95,16 +108,19 @@ internal fun DrawScope.wearBetween(prop: EyeProp, left: Offset, right: Offset, h
         close()
     }, Tweed, alpha)
     drawCircle(Nose, radius, centre, alpha)
-    drawCircle(Color.White, radius * 0.16f, centre + Offset(-radius * 0.62f, -radius * 0.55f), alpha * 0.8f)
+    // Il riflesso sta sulla parte che si vede.
+    val shine = if (hole > 0f) (radius + hole / 2) / 2 else radius * 0.75f
+    drawCircle(Color.White, (radius * 0.16f).coerceAtMost(1.2f * dp), centre + Offset(-shine * 0.74f, -shine * 0.67f), alpha * 0.8f)
 }
 
-/** La lente: quello che sta sotto, disegnato da [eyes], si vede piu grande. */
-internal fun DrawScope.magnifier(centre: Offset, size: Float, on: Float, eyes: DrawScope.() -> Unit) {
+/** La lente: quello che sta sotto, disegnato da [eyes], si vede piu grande. Il manico va verso l'esterno: [side] e -1 a sinistra, 1 a destra. */
+internal fun DrawScope.magnifier(centre: Offset, side: Float, size: Float, on: Float, eyes: DrawScope.() -> Unit) {
     val dp = 1.dp.toPx() * size
     val radius = 13 * dp * on
     if (radius < 1f) return
-    val rim = centre + Offset(radius * 0.72f, radius * 0.72f)
-    drawLine(TweedShade, rim, rim + Offset(7 * dp, 7 * dp), 4 * dp, StrokeCap.Round)
+    val out = side.coerceIn(-1f, 1f) * 0.72f
+    val way = Offset(out, kotlin.math.sqrt(1 - out * out))
+    drawLine(TweedShade, centre + way * radius, centre + way * (radius + 12 * dp), 4.4f * dp, StrokeCap.Round)
     val glass = Path().apply { addOval(Rect(centre, radius)) }
     drawPath(glass, IslandObsidian)
     clipPath(glass) {
